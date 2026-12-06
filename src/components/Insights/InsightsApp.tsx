@@ -1,0 +1,691 @@
+import React, { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  Copy,
+  Download,
+  ExternalLink,
+  Plus,
+  RefreshCw,
+  Save,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { api } from '../../api/client.ts';
+import type { Survey, SurveyResponse, TrackedLink } from '../../types/models.ts';
+
+interface InsightsAppProps {
+  activeNav: string;
+  surveys: Survey[];
+  trackedLinks: TrackedLink[];
+  onRefresh: () => Promise<void>;
+}
+
+type InsightsSubTab =
+  | 'dashboard'
+  | 'feed'
+  | 'people'
+  | 'departments'
+  | 'titles'
+  | 'cities'
+  | 'notifications';
+
+export const InsightsApp: React.FC<InsightsAppProps> = ({
+  activeNav,
+  surveys,
+  trackedLinks,
+  onRefresh,
+}) => {
+  const [selectedSurveyId, setSelectedSurveyId] = useState(surveys[0]?.id || '');
+  const [days, setDays] = useState(30);
+  const [subTab, setSubTab] = useState<InsightsSubTab>('dashboard');
+  const [sentimentFilter, setSentimentFilter] = useState<'all' | 'positive' | 'neutral' | 'negative'>('all');
+  const [insights, setInsights] = useState<Awaited<ReturnType<typeof api.getInsights>> | null>(null);
+  const [wizardSurvey, setWizardSurvey] = useState<Partial<Survey> | null>(null);
+  const [notifSaved, setNotifSaved] = useState(false);
+
+  useEffect(() => {
+    if (!selectedSurveyId && surveys[0]) {
+      setSelectedSurveyId(surveys[0].id);
+    }
+  }, [surveys]);
+
+  const loadInsights = async () => {
+    if (!selectedSurveyId) return;
+    const data = await api.getInsights(selectedSurveyId, days);
+    setInsights(data);
+  };
+
+  useEffect(() => {
+    loadInsights().catch(() => {});
+  }, [selectedSurveyId, days, surveys]);
+
+  const activeSurvey = surveys.find((s) => s.id === selectedSurveyId) ?? surveys[0];
+
+  if (activeNav === 'link-clicks') {
+    return (
+      <div className="p-6 max-w-5xl space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-bold text-[#111827]">Link &amp; Banner Click Tracking</h2>
+            <p className="text-xs text-gray-500">
+              Links inserted with local tracking (/t/...) record real click counts and preserve UTM tags for Google Analytics, Woopra, or Matomo.
+            </p>
+          </div>
+          <button
+            onClick={onRefresh}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-gray-300 rounded text-xs font-semibold hover:bg-gray-50 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> Refresh
+          </button>
+        </div>
+        <div className="border border-gray-200 rounded-md overflow-hidden">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-gray-50 border-b border-gray-200 text-xs text-gray-500">
+              <tr>
+                <th className="py-2.5 px-4">Label</th>
+                <th className="py-2.5 px-4">Destination &amp; UTM</th>
+                <th className="py-2.5 px-4">Provider</th>
+                <th className="py-2.5 px-4 text-right">Clicks</th>
+                <th className="py-2.5 px-4 text-right">Test Redirect</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {trackedLinks.map((l) => (
+                <tr key={l.id}>
+                  <td className="py-3 px-4 font-semibold">{l.label}</td>
+                  <td className="py-3 px-4 text-xs text-gray-600">
+                    <div>{l.destinationUrl}</div>
+                    {l.utmCampaign && (
+                      <div className="text-gray-400">
+                        utm_campaign={l.utmCampaign} &middot; utm_source={l.utmSource}
+                      </div>
+                    )}
+                  </td>
+                  <td className="py-3 px-4 text-xs">{l.trackingProvider.replace('_', ' ')}</td>
+                  <td className="py-3 px-4 text-right font-bold text-[#2563eb]">{l.clicks}</td>
+                  <td className="py-3 px-4 text-right">
+                    <a
+                      href={`/t/${l.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => setTimeout(onRefresh, 600)}
+                      className="inline-flex items-center gap-1 text-xs text-[#2563eb] hover:underline"
+                    >
+                      Test click <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
+  if (activeNav === 'surveys') {
+    return (
+      <div className="p-6 max-w-5xl space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-bold text-[#111827]">One-click CSAT surveys</h2>
+            <p className="text-xs text-gray-500">
+              Create interactive rating surveys, customize the live Thank You page, and embed them in email signatures.
+            </p>
+          </div>
+          <button
+            onClick={() =>
+              setWizardSurvey({
+                name: 'New CSAT Survey',
+                scale: 5,
+                iconStyle: 'smileys',
+                iconSize: 28,
+                questionText: 'How satisfied are you with our response?',
+                labels: ['Very unhappy', 'Unhappy', 'Neutral', 'Happy', 'Very happy'],
+                thankYou: {
+                  logoUrl: '',
+                  title: 'Thank you for rating us!',
+                  message: 'Your response helps us continually improve our service.',
+                  allowComments: true,
+                  commentPrompt: 'Optional: share additional details:',
+                },
+              })
+            }
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563eb] text-white text-xs font-semibold rounded cursor-pointer"
+          >
+            <Plus className="w-4 h-4" /> CREATE SURVEY
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {surveys.map((s) => (
+            <div key={s.id} className="border border-gray-200 rounded-lg p-4 bg-white space-y-3">
+              <div className="flex items-start justify-between">
+                <div>
+                  <h3 className="font-bold text-[#111827]">{s.name}</h3>
+                  <div className="text-xs text-gray-500">
+                    {s.scale}-point scale &middot; {s.iconStyle}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => setWizardSurvey(structuredClone(s))}
+                    className="px-2.5 py-1 border border-gray-300 rounded text-xs hover:bg-gray-50 cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={async () => {
+                      await api.cloneSurvey(s.id);
+                      await onRefresh();
+                    }}
+                    className="p-1.5 border border-gray-300 rounded text-gray-600 hover:bg-gray-50 cursor-pointer"
+                    title="Clone"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={async () => {
+                      await api.deleteSurvey(s.id);
+                      await onRefresh();
+                    }}
+                    className="p-1.5 border border-gray-300 rounded text-red-600 hover:bg-red-50 cursor-pointer"
+                    title="Delete survey"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-3 bg-gray-50 rounded border border-gray-100 text-xs space-y-2">
+                <div className="font-semibold text-gray-800">{s.questionText}</div>
+                <div className="flex items-center gap-3">
+                  {Array.from({ length: s.scale }, (_, i) => i + 1).map((score) => (
+                    <a
+                      key={score}
+                      href={`/survey/${s.id}/rate?score=${score}&sender=marcus.chen@northwind.io`}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => setTimeout(loadInsights, 700)}
+                      className="px-2.5 py-1 bg-white border border-gray-200 rounded hover:border-[#2563eb] text-gray-700 font-semibold"
+                    >
+                      Rate {score}/{s.scale}
+                    </a>
+                  ))}
+                </div>
+                <div className="text-[11px] text-gray-500">
+                  Click any rating button above to test the live public Thank You page and record a rating in Insights!
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Survey Builder Modal */}
+        {wizardSurvey && (
+          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-md shadow-2xl w-full max-w-xl p-5 space-y-4 text-sm max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between border-b border-gray-200 pb-3">
+                <h4 className="font-bold text-base">
+                  {wizardSurvey.id ? 'Edit One-Click Survey' : 'Create One-Click Survey'}
+                </h4>
+                <button onClick={() => setWizardSurvey(null)} className="text-gray-400 cursor-pointer">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="space-y-3 text-xs">
+                <div>
+                  <label className="block font-semibold text-gray-600 mb-1">Survey Name</label>
+                  <input
+                    value={wizardSurvey.name || ''}
+                    onChange={(e) => setWizardSurvey({ ...wizardSurvey, name: e.target.value })}
+                    className="w-full px-3 py-1.5 border border-gray-300 rounded"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-gray-600 mb-1">
+                      Rating Scale {wizardSurvey.id && '(locked after creation)'}
+                    </label>
+                    <select
+                      disabled={Boolean(wizardSurvey.id)}
+                      value={wizardSurvey.scale || 5}
+                      onChange={(e) =>
+                        setWizardSurvey({ ...wizardSurvey, scale: Number(e.target.value) as 3 | 4 | 5 })
+                      }
+                      className="w-full px-3 py-1.5 border border-gray-300 rounded disabled:bg-gray-100"
+                    >
+                      <option value={3}>3-point</option>
+                      <option value={4}>4-point</option>
+                      <option value={5}>5-point</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-gray-600 mb-1">Icon Style</label>
+                    <select
+                      value={wizardSurvey.iconStyle || 'smileys'}
+                      onChange={(e) =>
+                        setWizardSurvey({
+                          ...wizardSurvey,
+                          iconStyle: e.target.value as Survey['iconStyle'],
+                        })
+                      }
+                      className="w-full px-3 py-1.5 border border-gray-300 rounded"
+                    >
+                      <option value="smileys">Smileys</option>
+                      <option value="stars">Stars</option>
+                      <option value="thumbs">Thumbs</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-600 mb-1">Survey Prompt Question</label>
+                  <input
+                    value={wizardSurvey.questionText || ''}
+                    onChange={(e) => setWizardSurvey({ ...wizardSurvey, questionText: e.target.value })}
+                    className="w-full px-3 py-1.5 border border-gray-300 rounded"
+                  />
+                </div>
+                <div className="border-t border-gray-100 pt-3 space-y-2">
+                  <div className="font-bold text-gray-800">Thank You Page Design</div>
+                  <input
+                    value={wizardSurvey.thankYou?.title || ''}
+                    onChange={(e) =>
+                      setWizardSurvey({
+                        ...wizardSurvey,
+                        thankYou: { ...wizardSurvey.thankYou!, title: e.target.value },
+                      })
+                    }
+                    placeholder="Thank you title"
+                    className="w-full px-3 py-1.5 border border-gray-300 rounded"
+                  />
+                  <textarea
+                    rows={2}
+                    value={wizardSurvey.thankYou?.message || ''}
+                    onChange={(e) =>
+                      setWizardSurvey({
+                        ...wizardSurvey,
+                        thankYou: { ...wizardSurvey.thankYou!, message: e.target.value },
+                      })
+                    }
+                    placeholder="Thank you message"
+                    className="w-full px-3 py-1.5 border border-gray-300 rounded"
+                  />
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={wizardSurvey.thankYou?.allowComments ?? true}
+                      onChange={(e) =>
+                        setWizardSurvey({
+                          ...wizardSurvey,
+                          thankYou: { ...wizardSurvey.thankYou!, allowComments: e.target.checked },
+                        })
+                      }
+                    />
+                    Allow respondents to submit follow-up comments
+                  </label>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button onClick={() => setWizardSurvey(null)} className="px-4 py-1.5 text-xs text-gray-600 cursor-pointer">
+                  CANCEL
+                </button>
+                <button
+                  onClick={async () => {
+                    if (wizardSurvey.id) {
+                      await api.updateSurvey(wizardSurvey.id, wizardSurvey);
+                    } else {
+                      await api.createSurvey(wizardSurvey);
+                    }
+                    setWizardSurvey(null);
+                    await onRefresh();
+                  }}
+                  className="px-4 py-1.5 text-xs font-semibold bg-[#2563eb] text-white rounded cursor-pointer"
+                >
+                  SAVE SURVEY
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Main Insights Dashboard
+  const summary = insights?.summary;
+  const feed = (insights?.feed ?? []).filter((r) =>
+    sentimentFilter === 'all' ? true : r.sentiment === sentimentFilter
+  );
+
+  const renderGroupTable = (
+    rows: { label: string; positive: number; neutral: number; negative: number; total: number; csatPercent: number }[]
+  ) => (
+    <div className="border border-gray-200 rounded-md overflow-hidden">
+      <table className="w-full text-left text-sm">
+        <thead className="bg-gray-50 border-b border-gray-200 text-xs text-gray-500">
+          <tr>
+            <th className="py-2.5 px-4">Group / Name</th>
+            <th className="py-2.5 px-4 text-right">Total</th>
+            <th className="py-2.5 px-4 text-right text-emerald-700">Positive</th>
+            <th className="py-2.5 px-4 text-right text-amber-600">Neutral</th>
+            <th className="py-2.5 px-4 text-right text-red-600">Negative</th>
+            <th className="py-2.5 px-4 w-48">CSAT Score</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-100">
+          {rows.map((r) => (
+            <tr key={r.label}>
+              <td className="py-2.5 px-4 font-semibold">{r.label}</td>
+              <td className="py-2.5 px-4 text-right">{r.total}</td>
+              <td className="py-2.5 px-4 text-right text-emerald-700">{r.positive}</td>
+              <td className="py-2.5 px-4 text-right text-amber-600">{r.neutral}</td>
+              <td className="py-2.5 px-4 text-right text-red-600">{r.negative}</td>
+              <td className="py-2.5 px-4">
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500"
+                      style={{ width: `${r.csatPercent}%` }}
+                    />
+                  </div>
+                  <span className="text-xs font-bold w-10 text-right">{r.csatPercent}%</span>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  return (
+    <div className="p-6 max-w-6xl space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h2 className="text-lg font-bold text-[#111827]">ZedTwo Insights</h2>
+          <select
+            value={selectedSurveyId}
+            onChange={(e) => setSelectedSurveyId(e.target.value)}
+            className="px-3 py-1.5 border border-gray-300 rounded text-sm bg-white font-medium"
+          >
+            {surveys.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <select
+            value={days}
+            onChange={(e) => setDays(Number(e.target.value))}
+            className="px-3 py-1.5 border border-gray-300 rounded text-xs bg-white"
+          >
+            <option value={7}>Last 7 days</option>
+            <option value={30}>Last 30 days</option>
+            <option value={90}>Last 90 days</option>
+            <option value={365}>Last 12 months</option>
+          </select>
+          <a
+            href={`/api/insights/${selectedSurveyId}/export.csv`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#2563eb] text-[#2563eb] hover:bg-blue-50 rounded text-xs font-semibold"
+          >
+            <Download className="w-3.5 h-3.5" /> Export CSV
+          </a>
+        </div>
+      </div>
+
+      {/* Sub-navigation tabs */}
+      <div className="border-b border-gray-200 flex flex-wrap gap-5 text-sm">
+        {(
+          [
+            ['dashboard', 'Dashboard'],
+            ['feed', 'Feed'],
+            ['people', 'People'],
+            ['departments', 'Departments'],
+            ['titles', 'Job titles'],
+            ['cities', 'Cities'],
+            ['notifications', 'Notifications'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            onClick={() => setSubTab(id)}
+            className={`pb-2.5 border-b-2 transition-colors cursor-pointer ${
+              subTab === id
+                ? 'border-[#2563eb] text-[#1d4ed8] font-bold'
+                : 'border-transparent text-gray-600 hover:text-[#111827]'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {subTab === 'dashboard' && summary && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="border border-gray-200 rounded-lg p-4 bg-white">
+              <div className="text-xs text-gray-500 font-semibold">Overall CSAT Score</div>
+              <div className="text-3xl font-bold text-emerald-600 mt-1">{summary.csatPercent}%</div>
+              <div className="text-[11px] text-gray-400 mt-1">
+                {summary.positiveCount} positive of {summary.totalValid} valid
+              </div>
+            </div>
+            <div className="border border-gray-200 rounded-lg p-4 bg-white">
+              <div className="text-xs text-gray-500 font-semibold">Positive Ratings</div>
+              <div className="text-3xl font-bold text-[#111827] mt-1">{summary.positiveCount}</div>
+            </div>
+            <div className="border border-gray-200 rounded-lg p-4 bg-white">
+              <div className="text-xs text-gray-500 font-semibold">Neutral Ratings</div>
+              <div className="text-3xl font-bold text-amber-600 mt-1">{summary.neutralCount}</div>
+            </div>
+            <div className="border border-gray-200 rounded-lg p-4 bg-white">
+              <div className="text-xs text-gray-500 font-semibold">Negative Ratings</div>
+              <div className="text-3xl font-bold text-red-600 mt-1">{summary.negativeCount}</div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="border border-gray-200 rounded-lg p-4 bg-white">
+              <h4 className="font-bold text-sm mb-3">Department Performance</h4>
+              {renderGroupTable(insights?.byDepartment ?? [])}
+            </div>
+            <div className="border border-gray-200 rounded-lg p-4 bg-white">
+              <h4 className="font-bold text-sm mb-3">Recent Comments &amp; Ratings</h4>
+              <div className="space-y-2.5 max-h-72 overflow-y-auto">
+                {(insights?.feed ?? []).slice(0, 6).map((r) => (
+                  <div key={r.id} className="p-2.5 rounded border border-gray-100 bg-gray-50 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold">{r.senderName}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded font-semibold ${
+                          r.sentiment === 'positive'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : r.sentiment === 'neutral'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-red-100 text-red-800'
+                        }`}
+                      >
+                        {r.score}/{activeSurvey?.scale || 5} &middot; {r.sentiment}
+                      </span>
+                    </div>
+                    {r.comment && <p className="text-gray-700 mt-1">&ldquo;{r.comment}&rdquo;</p>}
+                    <div className="text-[11px] text-gray-400 mt-1">
+                      From {r.recipientEmail} &middot; {new Date(r.createdAt).toLocaleString()}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {subTab === 'feed' && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="font-semibold text-gray-600">Filter sentiment:</span>
+            {(['all', 'positive', 'neutral', 'negative'] as const).map((s) => (
+              <button
+                key={s}
+                onClick={() => setSentimentFilter(s)}
+                className={`px-3 py-1 rounded border cursor-pointer capitalize ${
+                  sentimentFilter === s
+                    ? 'bg-[#2563eb] text-white border-[#2563eb]'
+                    : 'bg-white text-gray-700 border-gray-300'
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-2">
+            {feed.map((r: SurveyResponse) => (
+              <div
+                key={r.id}
+                className={`border rounded-md p-3.5 text-sm flex flex-wrap items-center justify-between gap-3 ${
+                  r.markedFalse ? 'bg-gray-50 border-gray-200 opacity-60' : 'bg-white border-gray-200'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`px-2 py-0.5 rounded text-xs font-bold ${
+                        r.sentiment === 'positive'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : r.sentiment === 'neutral'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-red-100 text-red-800'
+                      }`}
+                    >
+                      Score {r.score}
+                    </span>
+                    <span className="font-bold text-[#111827]">{r.senderName}</span>
+                    <span className="text-xs text-gray-500">
+                      ({r.senderDepartment} &bull; {r.senderCity})
+                    </span>
+                    {r.markedFalse && (
+                      <span className="text-xs text-red-600 font-semibold">[Marked false]</span>
+                    )}
+                  </div>
+                  {r.comment && <p className="text-gray-700 text-xs mt-1.5">&ldquo;{r.comment}&rdquo;</p>}
+                  <div className="text-[11px] text-gray-400 mt-1">
+                    Rated by {r.recipientEmail} &middot; Rule: {r.ruleName} &middot;{' '}
+                    {new Date(r.createdAt).toLocaleString()}
+                  </div>
+                </div>
+                <button
+                  onClick={async () => {
+                    await api.markSurveyResponseFalse(
+                      r.id,
+                      !r.markedFalse,
+                      !r.markedFalse ? 'Admin flagged' : ''
+                    );
+                    await loadInsights();
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 border border-gray-300 rounded text-xs text-gray-600 hover:bg-gray-100 cursor-pointer"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  {r.markedFalse ? 'Restore rating' : 'Mark as false rating'}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {subTab === 'people' && renderGroupTable(insights?.byPerson ?? [])}
+      {subTab === 'departments' && renderGroupTable(insights?.byDepartment ?? [])}
+      {subTab === 'titles' && renderGroupTable(insights?.byTitle ?? [])}
+      {subTab === 'cities' && renderGroupTable(insights?.byCity ?? [])}
+
+      {subTab === 'notifications' && activeSurvey && (
+        <div className="max-w-lg border border-gray-200 rounded-lg p-5 bg-white space-y-3 text-sm">
+          <h4 className="font-bold">Survey Alert &amp; Digest Notifications</h4>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={activeSurvey.notifications.enabled}
+              onChange={async (e) => {
+                await api.updateSurvey(activeSurvey.id, {
+                  notifications: { ...activeSurvey.notifications, enabled: e.target.checked },
+                });
+                await onRefresh();
+              }}
+            />
+            Enable email digest / threshold notifications
+          </label>
+          <div className="text-xs space-y-2">
+            <div>
+              <label className="block font-semibold text-gray-600 mb-1">Frequency</label>
+              <select
+                value={activeSurvey.notifications.frequency}
+                onChange={async (e) => {
+                  await api.updateSurvey(activeSurvey.id, {
+                    notifications: {
+                      ...activeSurvey.notifications,
+                      frequency: e.target.value as Survey['notifications']['frequency'],
+                    },
+                  });
+                  await onRefresh();
+                }}
+                className="w-full px-3 py-1.5 border border-gray-300 rounded bg-white"
+              >
+                <option value="hourly">Hourly</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-gray-600 mb-1">
+                Recipient emails (up to 5, comma-separated)
+              </label>
+              <input
+                value={activeSurvey.notifications.recipients.join(', ')}
+                onChange={async (e) => {
+                  const list = e.target.value
+                    .split(',')
+                    .map((x) => x.trim())
+                    .filter(Boolean)
+                    .slice(0, 5);
+                  await api.updateSurvey(activeSurvey.id, {
+                    notifications: { ...activeSurvey.notifications, recipients: list },
+                  });
+                  setNotifSaved(true);
+                  await onRefresh();
+                }}
+                className="w-full px-3 py-1.5 border border-gray-300 rounded"
+              />
+            </div>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={activeSurvey.notifications.onlyNegativeOrNeutral}
+                onChange={async (e) => {
+                  await api.updateSurvey(activeSurvey.id, {
+                    notifications: {
+                      ...activeSurvey.notifications,
+                      onlyNegativeOrNeutral: e.target.checked,
+                    },
+                  });
+                  await onRefresh();
+                }}
+              />
+              Notify only on negative or neutral ratings
+            </label>
+          </div>
+          {notifSaved && (
+            <div className="text-xs text-emerald-700 font-medium flex items-center gap-1">
+              <Save className="w-3.5 h-3.5" /> Notification rules updated.
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

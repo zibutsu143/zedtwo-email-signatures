@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #f3f4f6;
+    color: #111827;
+  }
+
+  /* Keep inline images inside email signature anchors/paragraphs horizontal (overriding Preflight block) */
+  a > img,
+  [data-zedtwo-visible] img,
+  [data-codetwo-visible] img,
+  .sig-thumb-inner img,
+  .editor-canvas img {
+    display: inline-block;
+  }
+}
+
+/* Signature Editor visual gridlines for table layouts (visible only inside the editor canvas) */
+.editor-canvas table td,
+.editor-canvas table th {
+  outline: 1px dashed #9ca3af;
+  outline-offset: -1px;
+  min-width: 24px;
+  min-height: 18px;
+}
+
+.editor-canvas table td.selected-cell {
+  outline: 2px solid #2563eb;
+  background-color: rgba(37, 99, 235, 0.08);
+}
+
+/* Subtle miniature signature thumbnail scaling */
+.sig-thumb-box {
+  width: 170px;
+  height: 76px;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  background: #ffffff;
+  position: relative;
+}
+
+.sig-thumb-inner {
+  transform: scale(0.32);
+  transform-origin: top left;
+  width: 520px;
+  pointer-events: none;
+  padding: 8px;
+}

@@ -1,0 +1,151 @@
+import { Router } from 'express';
+import crypto from 'node:crypto';
+import {
+  deleteAdmin,
+  getDb,
+  listAdmins,
+  listTenants,
+  saveAdmin,
+  saveTenant,
+} from '../db.ts';
+import { testSmtpConnection } from '../services/mailer.ts';
+import type { AdminMember, Tenant } from '../../src/types/models.ts';
+
+export const tenantsRouter = Router();
+
+tenantsRouter.get('/tenants', (_req, res) => {
+  const db = getDb();
+  res.json({ tenants: listTenants(db) });
+});
+
+tenantsRouter.post('/tenants', (req, res) => {
+  const db = getDb();
+  const body = req.body as Partial<Tenant>;
+  if (!body.name?.trim()) {
+    res.status(400).json({ error: 'Tenant name is required' });
+    return;
+  }
+  const existing = listTenants(db)[0];
+  const tenant: Tenant = {
+    id: `tenant-${crypto.randomUUID().slice(0, 8)}`,
+    name: body.name.trim(),
+    primaryDomain: body.primaryDomain?.trim() || body.name.trim(),
+    region: body.region || 'US East (Virginia)',
+    plan: body.plan || 'Enterprise Annual',
+    subscriptionStatus: body.subscriptionStatus || 'Trial (14 days left)',
+    licensesTotal: Number(body.licensesTotal) || 50,
+    licensesUsed: 0,
+    signatureMode: body.signatureMode || 'combo',
+    autoresponderEnabled: body.autoresponderEnabled ?? true,
+    surveysEnabled: body.surveysEnabled ?? true,
+    sentItemsUpdateEnabled: body.sentItemsUpdateEnabled ?? true,
+    lastEntraSyncAt: new Date().toISOString(),
+    outlookAddin: existing?.outlookAddin ?? {
+      mobileEnabled: true,
+      disableNativeSignatures: true,
+      matchFromAddress: true,
+      allowPreferredSignature: true,
+      allowSwitchCloudOutlook: true,
+      hideUserInfoLink: false,
+      composeNotifications: true,
+    },
+    smtp: existing?.smtp ?? {
+      enabled: false,
+      host: 'smtp.mailprovider.example',
+      port: 587,
+      secure: false,
+      user: '',
+      pass: '',
+      fromName: body.name.trim(),
+      fromEmail: `signatures@${body.primaryDomain?.trim() || body.name.trim()}`,
+    },
+  };
+  saveTenant(db, tenant);
+  res.status(201).json({ tenant });
+});
+
+tenantsRouter.patch('/tenants/:id', (req, res) => {
+  const db = getDb();
+  const tenants = listTenants(db);
+  const current = tenants.find((t) => t.id === req.params.id);
+  if (!current) {
+    res.status(404).json({ error: 'Tenant not found' });
+    return;
+  }
+  const patch = req.body as Partial<Tenant>;
+  const updated: Tenant = {
+    ...current,
+    ...patch,
+    outlookAddin: patch.outlookAddin ? { ...current.outlookAddin, ...patch.outlookAddin } : current.outlookAddin,
+    smtp: patch.smtp ? { ...current.smtp, ...patch.smtp } : current.smtp,
+  };
+  saveTenant(db, updated);
+  res.json({ tenant: updated });
+});
+
+tenantsRouter.post('/tenants/:id/sync-directory', (req, res) => {
+  const db = getDb();
+  const current = listTenants(db).find((t) => t.id === req.params.id);
+  if (!current) {
+    res.status(404).json({ error: 'Tenant not found' });
+    return;
+  }
+  const updated = { ...current, lastEntraSyncAt: new Date().toISOString() };
+  saveTenant(db, updated);
+  res.json({ tenant: updated, message: 'Directory cache updated.' });
+});
+
+tenantsRouter.post('/tenants/:id/test-smtp', async (req, res) => {
+  const db = getDb();
+  const current = listTenants(db).find((t) => t.id === req.params.id);
+  const smtp = req.body?.smtp ?? current?.smtp;
+  if (!smtp) {
+    res.status(400).json({ ok: false, message: 'SMTP config missing' });
+    return;
+  }
+  const result = await testSmtpConnection(smtp);
+  res.json(result);
+});
+
+tenantsRouter.get('/admins', (_req, res) => {
+  const db = getDb();
+  res.json({ admins: listAdmins(db) });
+});
+
+tenantsRouter.post('/admins', (req, res) => {
+  const db = getDb();
+  const body = req.body as Partial<AdminMember>;
+  if (!body.email?.trim()) {
+    res.status(400).json({ error: 'Email is required' });
+    return;
+  }
+  const admin: AdminMember = {
+    id: `adm-${crypto.randomUUID().slice(0, 8)}`,
+    name: body.name?.trim() || body.email.split('@')[0],
+    email: body.email.trim(),
+    role: body.role || 'Signature rule admin',
+    isGlobalAdmin: Boolean(body.isGlobalAdmin),
+    allowedRuleIds: body.allowedRuleIds ?? [],
+    createdAt: new Date().toISOString(),
+  };
+  saveAdmin(db, admin);
+  res.status(201).json({ admin });
+});
+
+tenantsRouter.patch('/admins/:id', (req, res) => {
+  const db = getDb();
+  const existing = listAdmins(db).find((a) => a.id === req.params.id);
+  if (!existing) {
+    res.status(404).json({ error: 'Admin not found' });
+    return;
+  }
+  const updated = { ...existing, ...(req.body as Partial<AdminMember>) };
+  saveAdmin(db, updated);
+  res.json({ admin: updated });
+});
+
+tenantsRouter.delete('/admins/:id', (req, res) => {
+  const db = getDb();
+  deleteAdmin(db, req.params.id);
+  res.json({ ok: true });
+});

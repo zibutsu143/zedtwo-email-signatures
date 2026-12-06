@@ -1,0 +1,1220 @@
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import QRCode from 'qrcode';
+import { htmlToPlainText } from '../server/engine/htmlToPlainText.ts';
+import { resolvePlaceholders } from '../server/engine/placeholderEngine.ts';
+import { evaluateRules } from '../server/engine/ruleEngine.ts';
+import { buildEmlDocument } from '../server/services/emlBuilder.ts';
+import { generateOutlookManifestXml, renderOutlookTaskpaneHtml } from '../server/services/outlookAddin.ts';
+import type {
+  AdminMember,
+  AttributeConfig,
+  ConditionalPlaceholder,
+  DirectoryUser,
+  MailMessage,
+  RuleKind,
+  SignatureRule,
+  SignatureTemplate,
+  Survey,
+  SurveyResponse,
+  Tenant,
+  TrackedLink,
+} from '../src/types/models.ts';
+import {
+  d1DeleteAdmin,
+  d1DeleteConditional,
+  d1DeleteRule,
+  d1DeleteSurvey,
+  d1DeleteTemplate,
+  d1DeleteUser,
+  d1FindUserByEmail,
+  d1GetPrimaryTenant,
+  d1GetRule,
+  d1GetSurvey,
+  d1GetTrackedLink,
+  d1InsertAutoresponderLog,
+  d1ListAdmins,
+  d1ListAttributes,
+  d1ListAutoresponderLogs,
+  d1ListConditionals,
+  d1ListMailMessages,
+  d1ListRules,
+  d1ListSurveyResponses,
+  d1ListSurveys,
+  d1ListTemplates,
+  d1ListTenants,
+  d1ListTrackedLinks,
+  d1ListUsers,
+  d1SaveAdmin,
+  d1SaveAttribute,
+  d1SaveConditional,
+  d1SaveMailMessage,
+  d1SaveRule,
+  d1SaveSurvey,
+  d1SaveSurveyResponse,
+  d1SaveTemplate,
+  d1SaveTenant,
+  d1SaveTrackedLink,
+  d1SaveUser,
+  ensureD1Seeded,
+  type D1DatabaseLike,
+} from './dbD1.ts';
+
+interface Bindings {
+  DB: D1DatabaseLike;
+  ASSETS: { fetch: (req: Request) => Promise<Response> };
+}
+
+const app = new Hono<{ Bindings: Bindings }>();
+app.use('/api/*', cors());
+
+app.use('*', async (c, next) => {
+  const path = new URL(c.req.url).pathname;
+  if (
+    path.startsWith('/api') ||
+    path.startsWith('/survey') ||
+    path.startsWith('/t/') ||
+    path.startsWith('/outlook-addin')
+  ) {
+    await ensureD1Seeded(c.env.DB);
+  }
+  await next();
+});
+
+function getBaseUrl(url: string): string {
+  return new URL(url).origin;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function computeSentiment(score: number, scale: 3 | 4 | 5): 'positive' | 'neutral' | 'negative' {
+  if (scale === 3) {
+    if (score >= 3) return 'positive';
+    if (score === 2) return 'neutral';
+    return 'negative';
+  }
+  if (scale === 4) {
+    return score >= 3 ? 'positive' : 'negative';
+  }
+  if (score >= 4) return 'positive';
+  if (score === 3) return 'neutral';
+  return 'negative';
+}
+
+function buildTrackedDestinationUrl(link: TrackedLink): string {
+  try {
+    const u = new URL(
+      /^https?:\/\//i.test(link.destinationUrl) ? link.destinationUrl : `https://${link.destinationUrl}`
+    );
+    if (link.trackingProvider !== 'none') {
+      if (link.utmCampaign) u.searchParams.set('utm_campaign', link.utmCampaign);
+      if (link.utmSource) u.searchParams.set('utm_source', link.utmSource);
+      if (link.utmMedium) u.searchParams.set('utm_medium', link.utmMedium);
+      if (link.utmContent) u.searchParams.set('utm_content', link.utmContent);
+      if (link.utmTerm) u.searchParams.set('utm_term', link.utmTerm);
+    }
+    return u.toString();
+  } catch {
+    return link.destinationUrl;
+  }
+}
+
+function escapeCsvCell(val: string): string {
+  if (val.includes(',') || val.includes('"') || val.includes('\n')) {
+    return `"${val.replaceAll('"', '""')}"`;
+  }
+  return val;
+}
+
+function parseCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      out.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
+function buildBlankRule(kind: RuleKind, priority: number, name?: string): SignatureRule {
+  return {
+    id: `rule-${crypto.randomUUID().slice(0, 8)}`,
+    kind,
+    name:
+      name?.trim() ||
+      (kind === 'autoresponder'
+        ? 'New autoresponder'
+        : kind === 'outlook'
+        ? 'New client signature'
+        : 'New signature'),
+    description: '',
+    published: false,
+    priority,
+    lastEditedAt: new Date().toISOString(),
+    lastEditedBy: 'Elena Rostova',
+    senders: {
+      include: [{ id: `c-${Date.now()}`, type: 'all_senders', label: 'All senders', values: [] }],
+      exceptions: [],
+    },
+    recipients: {
+      include: [{ id: `r-${Date.now()}`, type: 'all_recipients', label: 'All recipients', values: [] }],
+      exceptions: [],
+    },
+    keywords: { triggers: [], suppressions: [] },
+    scheduler: {
+      enabled: false,
+      startDate: new Date().toISOString().slice(0, 10),
+      endDate: '2027-12-31',
+      daysOfWeek: [1, 2, 3, 4, 5],
+      timeFrom: '00:00',
+      timeTo: '23:59',
+      timezone: 'UTC',
+    },
+    limiter: { enabled: kind === 'autoresponder', maxCount: 1, perUnit: 'day' },
+    logic: { ifApplied: 'stop', ifNotApplied: 'next', defaultForNew: false, defaultForReplies: false },
+    design: {
+      conversationMode: 'same_every',
+      convertPlainTextToHtml: true,
+      signaturePosition: 'under_latest_reply',
+      primaryHtml: '',
+      primaryPlainText: '',
+      subsequentHtml: '',
+      subsequentPlainText: '',
+      headerHtml: '',
+      leftBannerHtml: '',
+      rightBannerHtml: '',
+      sectionBehaviors: {
+        signature: { enabled: true, repeatMode: 'every_email', position: 'under_latest_reply' },
+        header: { enabled: false, repeatMode: 'first_only', position: 'under_latest_reply' },
+        leftBanner: { enabled: false, repeatMode: 'first_only', position: 'under_latest_reply' },
+        rightBanner: { enabled: false, repeatMode: 'first_only', position: 'under_latest_reply' },
+      },
+      ...(kind === 'autoresponder'
+        ? {
+            autoReply: {
+              fromMode: 'original_recipient',
+              fromAddress: '',
+              toMode: 'original_sender',
+              cc: '',
+              bcc: '',
+              subject: 'Re: {Message subject}',
+              originalEmailBehavior: 'keep_below',
+            },
+          }
+        : {}),
+    },
+  };
+}
+
+// Health
+app.get('/api/health', (c) =>
+  c.json({
+    ok: true,
+    service: 'ZedTwo Email Signatures Studio',
+    regions: [
+      { name: 'US East (Virginia)', status: 'Operational', latencyMs: 14 },
+      { name: 'North Europe (Dublin)', status: 'Operational', latencyMs: 26 },
+      { name: 'UAE North (Dubai)', status: 'Operational', latencyMs: 21 },
+      { name: 'Australia East (Sydney)', status: 'Operational', latencyMs: 36 },
+    ],
+    timestamp: new Date().toISOString(),
+  })
+);
+
+// Tenants & Admins
+app.get('/api/tenants', async (c) => c.json({ tenants: await d1ListTenants(c.env.DB) }));
+
+app.post('/api/tenants', async (c) => {
+  const body = (await c.req.json()) as Partial<Tenant>;
+  if (!body.name?.trim()) return c.json({ error: 'Tenant name is required' }, 400);
+  const existing = (await d1ListTenants(c.env.DB))[0];
+  const tenant: Tenant = {
+    id: `tenant-${crypto.randomUUID().slice(0, 8)}`,
+    name: body.name.trim(),
+    primaryDomain: body.primaryDomain?.trim() || body.name.trim(),
+    region: body.region || 'US East (Virginia)',
+    plan: body.plan || 'Enterprise Annual',
+    subscriptionStatus: body.subscriptionStatus || 'Trial (14 days left)',
+    licensesTotal: Number(body.licensesTotal) || 50,
+    licensesUsed: 0,
+    signatureMode: body.signatureMode || 'combo',
+    autoresponderEnabled: body.autoresponderEnabled ?? true,
+    surveysEnabled: body.surveysEnabled ?? true,
+    sentItemsUpdateEnabled: body.sentItemsUpdateEnabled ?? true,
+    lastEntraSyncAt: new Date().toISOString(),
+    outlookAddin: existing?.outlookAddin ?? {
+      mobileEnabled: true,
+      disableNativeSignatures: true,
+      matchFromAddress: true,
+      allowPreferredSignature: true,
+      allowSwitchCloudOutlook: true,
+      hideUserInfoLink: false,
+      composeNotifications: true,
+    },
+    smtp: existing?.smtp ?? {
+      enabled: false,
+      host: 'smtp.mailprovider.example',
+      port: 587,
+      secure: false,
+      user: '',
+      pass: '',
+      fromName: body.name.trim(),
+      fromEmail: `signatures@${body.primaryDomain || 'northwind.io'}`,
+    },
+  };
+  await d1SaveTenant(c.env.DB, tenant);
+  return c.json({ tenant }, 201);
+});
+
+app.patch('/api/tenants/:id', async (c) => {
+  const tenants = await d1ListTenants(c.env.DB);
+  const current = tenants.find((t) => t.id === c.req.param('id'));
+  if (!current) return c.json({ error: 'Tenant not found' }, 404);
+  const patch = (await c.req.json()) as Partial<Tenant>;
+  const updated: Tenant = {
+    ...current,
+    ...patch,
+    id: current.id,
+    outlookAddin: patch.outlookAddin ? { ...current.outlookAddin, ...patch.outlookAddin } : current.outlookAddin,
+    smtp: patch.smtp ? { ...current.smtp, ...patch.smtp } : current.smtp,
+  };
+  await d1SaveTenant(c.env.DB, updated);
+  return c.json({ tenant: updated });
+});
+
+app.post('/api/tenants/:id/sync-directory', async (c) => {
+  const tenants = await d1ListTenants(c.env.DB);
+  const current = tenants.find((t) => t.id === c.req.param('id'));
+  if (!current) return c.json({ error: 'Tenant not found' }, 404);
+  const updated = { ...current, lastEntraSyncAt: new Date().toISOString() };
+  await d1SaveTenant(c.env.DB, updated);
+  return c.json({ tenant: updated, message: 'Directory attribute cache synchronized.' });
+});
+
+app.post('/api/tenants/:id/test-smtp', async (c) => {
+  const body = (await c.req.json()) as { smtp?: Tenant['smtp'] };
+  const smtp = body.smtp;
+  if (!smtp?.host || !smtp?.port) {
+    return c.json({ ok: false, message: 'SMTP host and port are required.' });
+  }
+  return c.json({
+    ok: false,
+    message:
+      'Configuration validated. Note: Direct raw SMTP TCP sockets require running locally (`npm start`); use the Mail Simulator or 1-Click Copy on Cloudflare Workers.',
+  });
+});
+
+app.get('/api/admins', async (c) => c.json({ admins: await d1ListAdmins(c.env.DB) }));
+
+app.post('/api/admins', async (c) => {
+  const body = (await c.req.json()) as Partial<AdminMember>;
+  if (!body.email?.trim()) return c.json({ error: 'Admin email is required' }, 400);
+  const admin: AdminMember = {
+    id: `adm-${crypto.randomUUID().slice(0, 8)}`,
+    name: body.name?.trim() || body.email.split('@')[0],
+    email: body.email.trim(),
+    role: body.role || 'Signature rule admin',
+    isGlobalAdmin: Boolean(body.isGlobalAdmin),
+    allowedRuleIds: body.allowedRuleIds ?? [],
+    createdAt: new Date().toISOString(),
+  };
+  await d1SaveAdmin(c.env.DB, admin);
+  return c.json({ admin }, 201);
+});
+
+app.patch('/api/admins/:id', async (c) => {
+  const current = (await d1ListAdmins(c.env.DB)).find((a) => a.id === c.req.param('id'));
+  if (!current) return c.json({ error: 'Admin not found' }, 404);
+  const updated = { ...current, ...((await c.req.json()) as Partial<AdminMember>), id: current.id };
+  await d1SaveAdmin(c.env.DB, updated);
+  return c.json({ admin: updated });
+});
+
+app.delete('/api/admins/:id', async (c) => {
+  await d1DeleteAdmin(c.env.DB, c.req.param('id'));
+  return c.json({ ok: true });
+});
+
+// Rules
+app.get('/api/rules', async (c) => c.json({ rules: await d1ListRules(c.env.DB) }));
+
+app.post('/api/rules', async (c) => {
+  const incoming = (await c.req.json()) as Partial<SignatureRule>;
+  const kind: RuleKind = incoming.kind || 'cloud';
+  const sameKind = (await d1ListRules(c.env.DB)).filter((r) => r.kind === kind);
+  const maxPriority = sameKind.reduce((m, r) => Math.max(m, r.priority), 0);
+  const base = buildBlankRule(kind, maxPriority + 1, incoming.name);
+  const rule: SignatureRule = {
+    ...base,
+    ...incoming,
+    id: incoming.id || base.id,
+    lastEditedAt: new Date().toISOString(),
+  };
+  await d1SaveRule(c.env.DB, rule);
+  return c.json({ rule }, 201);
+});
+
+app.put('/api/rules/:id', async (c) => {
+  const existing = await d1GetRule(c.env.DB, c.req.param('id'));
+  if (!existing) return c.json({ error: 'Rule not found' }, 404);
+  const updated: SignatureRule = {
+    ...existing,
+    ...((await c.req.json()) as Partial<SignatureRule>),
+    id: existing.id,
+    lastEditedAt: new Date().toISOString(),
+  };
+  await d1SaveRule(c.env.DB, updated);
+  return c.json({ rule: updated });
+});
+
+app.delete('/api/rules/:id', async (c) => {
+  await d1DeleteRule(c.env.DB, c.req.param('id'));
+  return c.json({ ok: true });
+});
+
+app.post('/api/rules/:id/clone', async (c) => {
+  const existing = await d1GetRule(c.env.DB, c.req.param('id'));
+  if (!existing) return c.json({ error: 'Rule not found' }, 404);
+  const sameKind = (await d1ListRules(c.env.DB)).filter((r) => r.kind === existing.kind);
+  const maxPriority = sameKind.reduce((m, r) => Math.max(m, r.priority), 0);
+  const cloned: SignatureRule = {
+    ...structuredClone(existing),
+    id: `rule-${crypto.randomUUID().slice(0, 8)}`,
+    name: `${existing.name} - copy`,
+    published: false,
+    priority: maxPriority + 1,
+    lastEditedAt: new Date().toISOString(),
+  };
+  await d1SaveRule(c.env.DB, cloned);
+  return c.json({ rule: cloned }, 201);
+});
+
+app.post('/api/rules/:id/convert', async (c) => {
+  const existing = await d1GetRule(c.env.DB, c.req.param('id'));
+  if (!existing) return c.json({ error: 'Rule not found' }, 404);
+  if (existing.kind === 'autoresponder') return c.json({ error: 'Autoresponders cannot be converted' }, 400);
+  const targetKind: RuleKind = existing.kind === 'cloud' ? 'outlook' : 'cloud';
+  const sameKind = (await d1ListRules(c.env.DB)).filter((r) => r.kind === targetKind);
+  const maxPriority = sameKind.reduce((m, r) => Math.max(m, r.priority), 0);
+  const converted: SignatureRule = {
+    ...existing,
+    kind: targetKind,
+    priority: maxPriority + 1,
+    published: false,
+    lastEditedAt: new Date().toISOString(),
+  };
+  await d1SaveRule(c.env.DB, converted);
+  return c.json({ rule: converted });
+});
+
+app.post('/api/rules/reorder', async (c) => {
+  const { orderedIds } = (await c.req.json()) as { orderedIds: string[] };
+  if (!Array.isArray(orderedIds)) return c.json({ error: 'orderedIds array required' }, 400);
+  for (let idx = 0; idx < orderedIds.length; idx += 1) {
+    const r = await d1GetRule(c.env.DB, orderedIds[idx]);
+    if (r) await d1SaveRule(c.env.DB, { ...r, priority: idx + 1 });
+  }
+  return c.json({ rules: await d1ListRules(c.env.DB) });
+});
+
+app.post('/api/rules/import', async (c) => {
+  const payload = (await c.req.json()) as { rules?: SignatureRule[] };
+  if (!Array.isArray(payload.rules)) return c.json({ error: 'Expected { rules: [...] }' }, 400);
+  const imported: SignatureRule[] = [];
+  for (const r of payload.rules) {
+    const newRule: SignatureRule = {
+      ...r,
+      id: `rule-${crypto.randomUUID().slice(0, 8)}`,
+      published: false,
+      lastEditedAt: new Date().toISOString(),
+    };
+    await d1SaveRule(c.env.DB, newRule);
+    imported.push(newRule);
+  }
+  return c.json({ imported, rules: await d1ListRules(c.env.DB) }, 201);
+});
+
+app.post('/api/rules/:id/render', async (c) => {
+  const rule = await d1GetRule(c.env.DB, c.req.param('id'));
+  if (!rule) return c.json({ error: 'Rule not found' }, 404);
+  const { userEmail, htmlOverride, plainOverride, subject, recipientEmail } = (await c.req.json()) as {
+    userEmail?: string;
+    htmlOverride?: string;
+    plainOverride?: string;
+    subject?: string;
+    recipientEmail?: string;
+  };
+  const users = await d1ListUsers(c.env.DB);
+  const user = (userEmail ? await d1FindUserByEmail(c.env.DB, userEmail) : null) ?? users[0] ?? null;
+  const conditionals = await d1ListConditionals(c.env.DB);
+  const baseUrl = getBaseUrl(c.req.url);
+  const sourceHtml = htmlOverride ?? rule.design.primaryHtml;
+  const sourcePlain = plainOverride ?? rule.design.primaryPlainText;
+  const ctx = { subject, recipientEmail, baseUrl, ruleId: rule.id };
+  const html = await resolvePlaceholders(sourceHtml, user, conditionals, ctx, 'html');
+  const plainText = sourcePlain
+    ? await resolvePlaceholders(sourcePlain, user, conditionals, ctx, 'plain')
+    : htmlToPlainText(html);
+  return c.json({ html, plainText, user });
+});
+
+app.post('/api/rules/simulate', async (c) => {
+  const { fromEmail, toEmails, subject, bodyHtml, isReply, sendAt, modeFilter } =
+    (await c.req.json()) as {
+      fromEmail: string;
+      toEmails: string[];
+      subject: string;
+      bodyHtml: string;
+      isReply?: boolean;
+      sendAt?: string;
+      modeFilter?: 'cloud' | 'outlook' | 'autoresponder' | 'all';
+    };
+  const result = await evaluateRules(
+    {
+      fromEmail: fromEmail || '',
+      toEmails: Array.isArray(toEmails) ? toEmails : [],
+      subject: subject || '',
+      bodyHtml: bodyHtml || '<p>Hello,</p><p>Sample test email message.</p>',
+      isReply,
+      sendAt: sendAt ? new Date(sendAt) : new Date(),
+      modeFilter: modeFilter || 'all',
+      baseUrl: getBaseUrl(c.req.url),
+    },
+    {
+      tenant: await d1GetPrimaryTenant(c.env.DB),
+      rules: await d1ListRules(c.env.DB),
+      users: await d1ListUsers(c.env.DB),
+      conditionals: await d1ListConditionals(c.env.DB),
+    }
+  );
+  return c.json(result);
+});
+
+// Templates & Editor tools
+app.get('/api/templates', async (c) => c.json({ templates: await d1ListTemplates(c.env.DB) }));
+
+app.post('/api/templates', async (c) => {
+  const body = (await c.req.json()) as Partial<SignatureTemplate>;
+  if (!body.name?.trim() || !body.html) return c.json({ error: 'Template name and html are required' }, 400);
+  const tpl: SignatureTemplate = {
+    id: body.id || `tpl-custom-${crypto.randomUUID().slice(0, 8)}`,
+    name: body.name.trim(),
+    category: body.category || 'Custom',
+    tags: body.tags?.length ? body.tags : ['Custom'],
+    description: body.description || 'User-saved custom signature template.',
+    html: body.html,
+    plainText: body.plainText ?? htmlToPlainText(body.html),
+    isBuiltIn: false,
+    createdAt: new Date().toISOString(),
+  };
+  await d1SaveTemplate(c.env.DB, tpl);
+  return c.json({ template: tpl }, 201);
+});
+
+app.delete('/api/templates/:id', async (c) => {
+  const tpl = (await d1ListTemplates(c.env.DB)).find((t) => t.id === c.req.param('id'));
+  if (tpl?.isBuiltIn) return c.json({ error: 'Built-in templates cannot be deleted' }, 400);
+  await d1DeleteTemplate(c.env.DB, c.req.param('id'));
+  return c.json({ ok: true });
+});
+
+app.post('/api/editor/html-to-text', async (c) => {
+  const { html } = (await c.req.json()) as { html?: string };
+  return c.json({ plainText: htmlToPlainText(html ?? '') });
+});
+
+app.post('/api/editor/preview-html', async (c) => {
+  const { html, plainText, userEmail, subject, recipientEmail } = (await c.req.json()) as {
+    html?: string;
+    plainText?: string;
+    userEmail?: string;
+    subject?: string;
+    recipientEmail?: string;
+  };
+  const users = await d1ListUsers(c.env.DB);
+  const user = (userEmail ? await d1FindUserByEmail(c.env.DB, userEmail) : null) ?? users[0] ?? null;
+  const conditionals = await d1ListConditionals(c.env.DB);
+  const baseUrl = getBaseUrl(c.req.url);
+  const renderedHtml = await resolvePlaceholders(
+    html ?? '',
+    user,
+    conditionals,
+    { subject, recipientEmail, baseUrl },
+    'html'
+  );
+  const renderedPlain = plainText
+    ? await resolvePlaceholders(plainText, user, conditionals, { subject, recipientEmail }, 'plain')
+    : htmlToPlainText(renderedHtml);
+  return c.json({ html: renderedHtml, plainText: renderedPlain, user });
+});
+
+app.post('/api/editor/qr', async (c) => {
+  const { text } = (await c.req.json()) as { text?: string };
+  const payload = text || 'https://www.northwind.io';
+  try {
+    const dataUri = await QRCode.toDataURL(payload, { width: 110, margin: 1 });
+    return c.json({ dataUri });
+  } catch {
+    const svg = await QRCode.toString(payload, { type: 'svg', width: 110, margin: 1 });
+    return c.json({ dataUri: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}` });
+  }
+});
+
+// Conditionals
+app.get('/api/conditionals', async (c) =>
+  c.json({ conditionals: await d1ListConditionals(c.env.DB) })
+);
+
+app.post('/api/conditionals', async (c) => {
+  const body = (await c.req.json()) as Partial<ConditionalPlaceholder>;
+  if (!body.name?.trim()) return c.json({ error: 'Name is required' }, 400);
+  const cp: ConditionalPlaceholder = {
+    id: body.id || `cp-${crypto.randomUUID().slice(0, 8)}`,
+    name: body.name.trim(),
+    branches: body.branches ?? [],
+    fallbackHtml: body.fallbackHtml ?? '',
+    updatedAt: new Date().toISOString(),
+  };
+  await d1SaveConditional(c.env.DB, cp);
+  return c.json({ conditional: cp }, 201);
+});
+
+app.put('/api/conditionals/:id', async (c) => {
+  const existing = (await d1ListConditionals(c.env.DB)).find((x) => x.id === c.req.param('id'));
+  if (!existing) return c.json({ error: 'Not found' }, 404);
+  const updated: ConditionalPlaceholder = {
+    ...existing,
+    ...((await c.req.json()) as Partial<ConditionalPlaceholder>),
+    id: existing.id,
+    updatedAt: new Date().toISOString(),
+  };
+  await d1SaveConditional(c.env.DB, updated);
+  return c.json({ conditional: updated });
+});
+
+app.delete('/api/conditionals/:id', async (c) => {
+  await d1DeleteConditional(c.env.DB, c.req.param('id'));
+  return c.json({ ok: true });
+});
+
+// Directory & Attributes
+app.get('/api/directory/users', async (c) => {
+  const users = await d1ListUsers(c.env.DB);
+  const groups = Array.from(new Set(users.flatMap((u) => u.groups))).sort();
+  return c.json({ users, groups });
+});
+
+app.post('/api/directory/users', async (c) => {
+  const body = (await c.req.json()) as Partial<DirectoryUser>;
+  if (!body.email?.trim()) return c.json({ error: 'Email is required' }, 400);
+  const first = body.firstName?.trim() || '';
+  const last = body.lastName?.trim() || '';
+  const display = body.displayName?.trim() || `${first} ${last}`.trim() || body.email.split('@')[0];
+  const initials = body.initials?.trim() || `${first[0] ?? display[0] ?? 'U'}${last[0] ?? ''}`.toUpperCase();
+  const avatarSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="84" height="84" viewBox="0 0 84 84"><rect width="84" height="84" rx="8" fill="#2563eb"/><text x="42" y="50" text-anchor="middle" font-family="Arial,sans-serif" font-size="28" font-weight="bold" fill="#ffffff">${initials}</text></svg>`;
+
+  const user: DirectoryUser = {
+    id: `usr-${crypto.randomUUID().slice(0, 8)}`,
+    firstName: first,
+    lastName: last,
+    displayName: display,
+    initials,
+    email: body.email.trim(),
+    title: body.title ?? '',
+    department: body.department ?? '',
+    company: body.company ?? 'Northwind Traders',
+    office: body.office ?? '',
+    phone: body.phone ?? '',
+    mobile: body.mobile ?? '',
+    homePhone: body.homePhone ?? '',
+    fax: body.fax ?? '',
+    pager: body.pager ?? '',
+    street: body.street ?? '',
+    city: body.city ?? '',
+    state: body.state ?? '',
+    postalCode: body.postalCode ?? '',
+    country: body.country ?? '',
+    postOfficeBox: body.postOfficeBox ?? '',
+    webPage: body.webPage ?? 'www.northwind.io',
+    notes: body.notes ?? '',
+    photoUrl: body.photoUrl || `data:image/svg+xml;utf8,${encodeURIComponent(avatarSvg)}`,
+    groups: body.groups?.length ? body.groups : ['All Company'],
+    customAttributes: body.customAttributes ?? {},
+    codeTwoAttributes: body.codeTwoAttributes ?? {},
+    preferredOutlookSignatureId: body.preferredOutlookSignatureId,
+  };
+  await d1SaveUser(c.env.DB, user);
+  return c.json({ user }, 201);
+});
+
+app.put('/api/directory/users/:id', async (c) => {
+  const existing = (await d1ListUsers(c.env.DB)).find((u) => u.id === c.req.param('id'));
+  if (!existing) return c.json({ error: 'User not found' }, 404);
+  const patch = (await c.req.json()) as Partial<DirectoryUser>;
+  const updated: DirectoryUser = {
+    ...existing,
+    ...patch,
+    id: existing.id,
+    customAttributes: { ...existing.customAttributes, ...(patch.customAttributes ?? {}) },
+    codeTwoAttributes: { ...existing.codeTwoAttributes, ...(patch.codeTwoAttributes ?? {}) },
+  };
+  await d1SaveUser(c.env.DB, updated);
+  return c.json({ user: updated });
+});
+
+app.patch('/api/directory/my-info/:id', async (c) => {
+  const existing = (await d1ListUsers(c.env.DB)).find((u) => u.id === c.req.param('id'));
+  if (!existing) return c.json({ error: 'User not found' }, 404);
+  const attrs = await d1ListAttributes(c.env.DB);
+  const editableKeys = new Set(attrs.filter((a) => a.editable).map((a) => a.key));
+  const payload = (await c.req.json()) as {
+    fields?: Record<string, string>;
+    codeTwoAttributes?: Record<string, string>;
+    photoUrl?: string;
+    preferredOutlookSignatureId?: string;
+  };
+  const next = structuredClone(existing);
+  if (payload.fields) {
+    for (const [k, v] of Object.entries(payload.fields)) {
+      if (editableKeys.has(k) && k in next) {
+        (next as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+  }
+  if (payload.codeTwoAttributes) {
+    for (const [k, v] of Object.entries(payload.codeTwoAttributes)) {
+      if (editableKeys.has(k)) next.codeTwoAttributes[k] = v;
+    }
+  }
+  if (typeof payload.photoUrl === 'string') next.photoUrl = payload.photoUrl;
+  if (typeof payload.preferredOutlookSignatureId === 'string') {
+    next.preferredOutlookSignatureId = payload.preferredOutlookSignatureId;
+  }
+  await d1SaveUser(c.env.DB, next);
+  return c.json({ user: next });
+});
+
+app.delete('/api/directory/users/:id', async (c) => {
+  await d1DeleteUser(c.env.DB, c.req.param('id'));
+  return c.json({ ok: true });
+});
+
+app.get('/api/directory/attributes', async (c) =>
+  c.json({ attributes: await d1ListAttributes(c.env.DB) })
+);
+
+app.post('/api/directory/attributes', async (c) => {
+  const body = (await c.req.json()) as Partial<AttributeConfig>;
+  const rawKey = body.key?.trim().replace(/[^a-zA-Z0-9_]/g, '') || '';
+  if (!rawKey) return c.json({ error: 'Attribute key is required' }, 400);
+  const attr: AttributeConfig = {
+    key: rawKey,
+    label: body.label?.trim() || rawKey,
+    source: 'codetwo',
+    placeholderTag: `{ZedTwo.${rawKey}}`,
+    visible: body.visible ?? true,
+    editable: body.editable ?? true,
+    defaultValue: body.defaultValue ?? '',
+  };
+  await d1SaveAttribute(c.env.DB, attr);
+  return c.json({ attribute: attr, attributes: await d1ListAttributes(c.env.DB) }, 201);
+});
+
+app.patch('/api/directory/attributes/:key', async (c) => {
+  const existing = (await d1ListAttributes(c.env.DB)).find((a) => a.key === c.req.param('key'));
+  if (!existing) return c.json({ error: 'Attribute not found' }, 404);
+  const updated = { ...existing, ...((await c.req.json()) as Partial<AttributeConfig>), key: existing.key };
+  await d1SaveAttribute(c.env.DB, updated);
+  return c.json({ attribute: updated });
+});
+
+app.get('/api/directory/export.csv', async (c) => {
+  const users = await d1ListUsers(c.env.DB);
+  const codeTwoAttrs = (await d1ListAttributes(c.env.DB))
+    .filter((a) => a.source === 'codetwo')
+    .map((a) => a.key);
+  const baseCols = [
+    'email', 'firstName', 'lastName', 'displayName', 'title', 'department', 'company',
+    'office', 'phone', 'mobile', 'street', 'city', 'state', 'postalCode', 'country', 'webPage',
+  ];
+  const headers = [...baseCols, ...codeTwoAttrs.map((k) => `ZedTwo.${k}`)];
+  const lines = [headers.join(',')];
+  for (const u of users) {
+    const row = [
+      ...baseCols.map((col) => escapeCsvCell(String((u as unknown as Record<string, unknown>)[col] ?? ''))),
+      ...codeTwoAttrs.map((k) => escapeCsvCell(u.codeTwoAttributes[k] ?? '')),
+    ];
+    lines.push(row.join(','));
+  }
+  return c.text(lines.join('\n'), 200, {
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': 'attachment; filename="zedtwo-directory-attributes.csv"',
+  });
+});
+
+app.post('/api/directory/import.csv', async (c) => {
+  const { csvText, mode } = (await c.req.json()) as { csvText: string; mode: 'selective' | 'overwrite' };
+  if (!csvText?.trim()) return c.json({ error: 'csvText is required' }, 400);
+  const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 2) return c.json({ error: 'CSV must include header row and at least 1 data row' }, 400);
+  const headers = parseCsvLine(lines[0]);
+  const emailIdx = headers.findIndex((h) => h.trim().toLowerCase() === 'email');
+  if (emailIdx === -1) return c.json({ error: 'CSV must include an "email" column' }, 400);
+
+  const existingUsers = await d1ListUsers(c.env.DB);
+  let updatedCount = 0;
+
+  for (let r = 1; r < lines.length; r += 1) {
+    const cells = parseCsvLine(lines[r]);
+    const email = (cells[emailIdx] ?? '').trim().toLowerCase();
+    if (!email) continue;
+    const existing = existingUsers.find((u) => u.email.toLowerCase() === email);
+    if (!existing) continue;
+
+    const copy = structuredClone(existing);
+    headers.forEach((header, idx) => {
+      const col = header.trim();
+      if (col.toLowerCase() === 'email') return;
+      const rawVal = (cells[idx] ?? '').trim();
+      if (mode === 'selective' && rawVal === '') return;
+      const value = rawVal === '#empty#' ? '' : rawVal;
+      if (col.startsWith('ZedTwo.') || col.startsWith('CodeTwo.')) {
+        const key = col.slice(col.indexOf('.') + 1);
+        copy.codeTwoAttributes[key] = value;
+      } else if (col in copy) {
+        (copy as unknown as Record<string, unknown>)[col] = value;
+      }
+    });
+    await d1SaveUser(c.env.DB, copy);
+    updatedCount += 1;
+  }
+  return c.json({ updatedCount, users: await d1ListUsers(c.env.DB) });
+});
+
+// Surveys & Insights
+app.get('/api/surveys', async (c) => c.json({ surveys: await d1ListSurveys(c.env.DB) }));
+
+app.post('/api/surveys', async (c) => {
+  const body = (await c.req.json()) as Partial<Survey>;
+  if (!body.name?.trim()) return c.json({ error: 'Survey name is required' }, 400);
+  const scale = (body.scale === 3 || body.scale === 4 || body.scale === 5 ? body.scale : 5) as 3 | 4 | 5;
+  const survey: Survey = {
+    id: body.id || `survey-${crypto.randomUUID().slice(0, 8)}`,
+    name: body.name.trim(),
+    scale,
+    iconStyle: body.iconStyle || 'smileys',
+    iconSize: Number(body.iconSize) || 28,
+    questionText: body.questionText || 'How would you rate our service today?',
+    labels:
+      body.labels?.length === scale
+        ? body.labels
+        : scale === 3
+        ? ['Unhappy', 'Neutral', 'Happy']
+        : scale === 4
+        ? ['Very unhappy', 'Unhappy', 'Happy', 'Very happy']
+        : ['Very unhappy', 'Unhappy', 'Neutral', 'Happy', 'Very happy'],
+    thankYou: {
+      logoUrl: body.thankYou?.logoUrl ?? '',
+      title: body.thankYou?.title || 'Thank you for your feedback!',
+      message: body.thankYou?.message || 'Your rating has been recorded.',
+      allowComments: body.thankYou?.allowComments ?? true,
+      commentPrompt: body.thankYou?.commentPrompt || 'Optional: tell us more about your experience:',
+    },
+    notifications: {
+      enabled: body.notifications?.enabled ?? false,
+      frequency: body.notifications?.frequency || 'daily',
+      recipients: body.notifications?.recipients ?? [],
+      onlyNegativeOrNeutral: body.notifications?.onlyNegativeOrNeutral ?? true,
+      onlyWithComments: body.notifications?.onlyWithComments ?? false,
+    },
+    createdAt: new Date().toISOString(),
+  };
+  await d1SaveSurvey(c.env.DB, survey);
+  return c.json({ survey }, 201);
+});
+
+app.put('/api/surveys/:id', async (c) => {
+  const existing = await d1GetSurvey(c.env.DB, c.req.param('id'));
+  if (!existing) return c.json({ error: 'Survey not found' }, 404);
+  const patch = (await c.req.json()) as Partial<Survey>;
+  const updated: Survey = {
+    ...existing,
+    ...patch,
+    id: existing.id,
+    scale: existing.scale,
+    thankYou: patch.thankYou ? { ...existing.thankYou, ...patch.thankYou } : existing.thankYou,
+    notifications: patch.notifications ? { ...existing.notifications, ...patch.notifications } : existing.notifications,
+  };
+  await d1SaveSurvey(c.env.DB, updated);
+  return c.json({ survey: updated });
+});
+
+app.post('/api/surveys/:id/clone', async (c) => {
+  const existing = await d1GetSurvey(c.env.DB, c.req.param('id'));
+  if (!existing) return c.json({ error: 'Survey not found' }, 404);
+  const cloned: Survey = {
+    ...structuredClone(existing),
+    id: `survey-${crypto.randomUUID().slice(0, 8)}`,
+    name: `${existing.name} (Copy)`,
+    createdAt: new Date().toISOString(),
+  };
+  await d1SaveSurvey(c.env.DB, cloned);
+  return c.json({ survey: cloned }, 201);
+});
+
+app.delete('/api/surveys/:id', async (c) => {
+  await d1DeleteSurvey(c.env.DB, c.req.param('id'));
+  return c.json({ ok: true });
+});
+
+app.get('/api/insights/:surveyId', async (c) => {
+  const survey = await d1GetSurvey(c.env.DB, c.req.param('surveyId'));
+  if (!survey) return c.json({ error: 'Survey not found' }, 404);
+  const days = Number(c.req.query('days') ?? 30);
+  const cutoff = days > 0 ? Date.now() - days * 86400_000 : 0;
+  const allResponses = await d1ListSurveyResponses(c.env.DB, survey.id);
+  const filtered = allResponses.filter((r) => new Date(r.createdAt).getTime() >= cutoff);
+  const valid = filtered.filter((r) => !r.markedFalse);
+
+  const positiveCount = valid.filter((r) => r.sentiment === 'positive').length;
+  const neutralCount = valid.filter((r) => r.sentiment === 'neutral').length;
+  const negativeCount = valid.filter((r) => r.sentiment === 'negative').length;
+  const csatPercent = valid.length ? Math.round((positiveCount / valid.length) * 100) : 0;
+
+  const groupAggregate = (keyFn: (r: SurveyResponse) => string) => {
+    const map = new Map<string, { label: string; positive: number; neutral: number; negative: number; total: number }>();
+    for (const r of valid) {
+      const k = keyFn(r) || 'Unspecified';
+      const entry = map.get(k) ?? { label: k, positive: 0, neutral: 0, negative: 0, total: 0 };
+      entry[r.sentiment] += 1;
+      entry.total += 1;
+      map.set(k, entry);
+    }
+    return Array.from(map.values())
+      .map((e) => ({ ...e, csatPercent: e.total ? Math.round((e.positive / e.total) * 100) : 0 }))
+      .sort((a, b) => b.total - a.total);
+  };
+
+  return c.json({
+    survey,
+    summary: {
+      totalValid: valid.length,
+      totalAll: filtered.length,
+      positiveCount,
+      neutralCount,
+      negativeCount,
+      csatPercent,
+    },
+    feed: filtered,
+    byPerson: groupAggregate((r) => `${r.senderName} (${r.senderEmail})`),
+    byDepartment: groupAggregate((r) => r.senderDepartment),
+    byTitle: groupAggregate((r) => r.senderTitle),
+    byCity: groupAggregate((r) => r.senderCity),
+  });
+});
+
+app.patch('/api/insights/responses/:id/false', async (c) => {
+  const { markedFalse, reason } = (await c.req.json()) as { markedFalse: boolean; reason?: string };
+  const target = (await d1ListSurveyResponses(c.env.DB)).find((r) => r.id === c.req.param('id'));
+  if (!target) return c.json({ error: 'Response not found' }, 404);
+  const updated: SurveyResponse = { ...target, markedFalse: Boolean(markedFalse), falseReason: reason ?? '' };
+  await d1SaveSurveyResponse(c.env.DB, updated);
+  return c.json({ response: updated });
+});
+
+app.get('/api/insights/:surveyId/export.csv', async (c) => {
+  const responses = await d1ListSurveyResponses(c.env.DB, c.req.param('surveyId'));
+  const lines = [
+    'id,createdAt,score,sentiment,senderName,senderEmail,department,title,city,recipientEmail,ruleName,comment,markedFalse',
+  ];
+  for (const r of responses) {
+    const safe = (v: string) => `"${String(v ?? '').replaceAll('"', '""')}"`;
+    lines.push(
+      [
+        safe(r.id), safe(r.createdAt), r.score, safe(r.sentiment), safe(r.senderName),
+        safe(r.senderEmail), safe(r.senderDepartment), safe(r.senderTitle), safe(r.senderCity),
+        safe(r.recipientEmail), safe(r.ruleName), safe(r.comment), r.markedFalse,
+      ].join(',')
+    );
+  }
+  return c.text(lines.join('\n'), 200, {
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': `attachment; filename="insights-${c.req.param('surveyId')}.csv"`,
+  });
+});
+
+app.get('/survey/:surveyId/rate', async (c) => {
+  const survey = await d1GetSurvey(c.env.DB, c.req.param('surveyId'));
+  if (!survey) return c.html('<h1>Survey not found</h1>', 404);
+  const rawScore = Number(c.req.query('score') ?? survey.scale);
+  const score = Math.max(1, Math.min(survey.scale, Number.isFinite(rawScore) ? rawScore : survey.scale));
+  const senderEmail = c.req.query('sender') ?? 'david.johnson@northwind.io';
+  const recipientEmail = c.req.query('recipient') ?? 'customer@example.com';
+  const ruleId = c.req.query('ruleId') ?? '';
+  const user = await d1FindUserByEmail(c.env.DB, senderEmail);
+  const rule = ruleId ? await d1GetRule(c.env.DB, ruleId) : null;
+
+  const response: SurveyResponse = {
+    id: `sr-${crypto.randomUUID().slice(0, 8)}`,
+    surveyId: survey.id,
+    score,
+    sentiment: computeSentiment(score, survey.scale),
+    senderEmail,
+    senderName: user?.displayName || senderEmail.split('@')[0],
+    senderDepartment: user?.department || 'General',
+    senderTitle: user?.title || 'Team Member',
+    senderCity: user?.city || 'Remote',
+    recipientEmail,
+    ruleId: rule?.id || ruleId,
+    ruleName: rule?.name || 'Direct / Signature Survey',
+    comment: '',
+    markedFalse: false,
+    falseReason: '',
+    createdAt: new Date().toISOString(),
+  };
+  await d1SaveSurveyResponse(c.env.DB, response);
+
+  const badgeColor =
+    response.sentiment === 'positive' ? '#16a34a' : response.sentiment === 'neutral' ? '#d97706' : '#dc2626';
+
+  return c.html(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>${escapeHtml(survey.thankYou.title)}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; background: #f3f4f6; margin: 0; padding: 32px 16px; color: #111827; }
+    .card { max-width: 520px; margin: 24px auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 32px; box-shadow: 0 8px 24px rgba(15,23,42,.06); text-align: center; }
+    .pill { display: inline-block; padding: 6px 14px; border-radius: 999px; background: ${badgeColor}15; color: ${badgeColor}; font-weight: 600; font-size: 13px; margin-bottom: 16px; }
+    h1 { font-size: 22px; margin: 0 0 10px; }
+    p { font-size: 14px; color: #4b5563; line-height: 1.55; margin: 0 0 20px; }
+    textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-family: inherit; font-size: 14px; box-sizing: border-box; margin-bottom: 12px; }
+    button { background: #2563eb; color: #fff; border: 0; border-radius: 8px; padding: 10px 18px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    ${survey.thankYou.logoUrl ? `<img src="${escapeHtml(survey.thankYou.logoUrl)}" alt="Logo" style="max-height:54px;margin-bottom:16px;" />` : ''}
+    <div class="pill">Recorded rating: ${score} / ${survey.scale} (${response.sentiment})</div>
+    <h1>${escapeHtml(survey.thankYou.title)}</h1>
+    <p>${escapeHtml(survey.thankYou.message)}</p>
+    ${
+      survey.thankYou.allowComments
+        ? `<form method="POST" action="/survey/${encodeURIComponent(survey.id)}/comment/${encodeURIComponent(response.id)}">
+            <p style="text-align:left;font-weight:600;color:#374151;margin-bottom:8px;">${escapeHtml(survey.thankYou.commentPrompt)}</p>
+            <textarea name="comment" placeholder="Write your feedback here..."></textarea>
+            <button type="submit">Submit Comment</button>
+          </form>`
+        : ''
+    }
+  </div>
+</body>
+</html>`);
+});
+
+app.post('/survey/:surveyId/comment/:responseId', async (c) => {
+  const responses = await d1ListSurveyResponses(c.env.DB, c.req.param('surveyId'));
+  const existing = responses.find((r) => r.id === c.req.param('responseId'));
+  if (existing) {
+    const form = await c.req.parseBody();
+    const comment = String(form.comment ?? '').trim();
+    await d1SaveSurveyResponse(c.env.DB, { ...existing, comment });
+  }
+  return c.html(`<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8" /><title>Comment Saved</title>
+<style>body{font-family:-apple-system,Arial,sans-serif;background:#f3f4f6;padding:48px 16px;text-align:center;}.card{max-width:460px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;border:1px solid #e5e7eb;}</style>
+</head>
+<body>
+  <div class="card">
+    <h2 style="color:#16a34a;margin-top:0;">Feedback Received!</h2>
+    <p style="color:#4b5563;">Thank you for adding your comment. It is now visible in ZedTwo Insights.</p>
+  </div>
+</body>
+</html>`);
+});
+
+// Tracked Links & Mail Delivery
+app.get('/api/links', async (c) => c.json({ links: await d1ListTrackedLinks(c.env.DB) }));
+
+app.post('/api/links', async (c) => {
+  const body = (await c.req.json()) as Partial<TrackedLink>;
+  if (!body.destinationUrl?.trim()) return c.json({ error: 'destinationUrl is required' }, 400);
+  const link: TrackedLink = {
+    id: `lnk-${crypto.randomUUID().slice(0, 8)}`,
+    ruleId: body.ruleId || '',
+    label: body.label?.trim() || body.destinationUrl.trim(),
+    destinationUrl: body.destinationUrl.trim(),
+    trackingProvider: body.trackingProvider || 'google_analytics',
+    utmCampaign: body.utmCampaign || '',
+    utmSource: body.utmSource || 'email_signature',
+    utmMedium: body.utmMedium || 'email',
+    utmContent: body.utmContent || '',
+    utmTerm: body.utmTerm || '',
+    clicks: 0,
+    lastClickedAt: null,
+  };
+  await d1SaveTrackedLink(c.env.DB, link);
+  return c.json({ link, finalUrl: buildTrackedDestinationUrl(link) }, 201);
+});
+
+app.get('/t/:id', async (c) => {
+  const link = await d1GetTrackedLink(c.env.DB, c.req.param('id'));
+  if (!link) return c.text('Tracked link not found', 404);
+  await d1SaveTrackedLink(c.env.DB, {
+    ...link,
+    clicks: link.clicks + 1,
+    lastClickedAt: new Date().toISOString(),
+  });
+  return c.redirect(buildTrackedDestinationUrl(link), 302);
+});
+
+app.get('/api/mail/messages', async (c) => c.json({ messages: await d1ListMailMessages(c.env.DB) }));
+
+app.post('/api/mail/send', async (c) => {
+  const { fromEmail, toEmails, ccEmails, subject, bodyHtml, isReply, modeFilter, deliverVia } =
+    (await c.req.json()) as {
+      fromEmail: string;
+      toEmails: string[];
+      ccEmails?: string[];
+      subject: string;
+      bodyHtml: string;
+      isReply?: boolean;
+      modeFilter?: 'cloud' | 'outlook' | 'all';
+      deliverVia?: 'simulator' | 'smtp';
+    };
+
+  if (!fromEmail?.trim() || !Array.isArray(toEmails) || toEmails.length === 0) {
+    return c.json({ error: 'fromEmail and at least one recipient are required' }, 400);
+  }
+  if (deliverVia === 'smtp') {
+    return c.json(
+      {
+        error:
+          'Direct SMTP TCP sockets are unavailable in Cloudflare Workers. Use the Mail Simulator or 1-Click Copy, or run locally (`npm start`) for direct SMTP relay.',
+      },
+      400
+    );
+  }
+
+  const tenant = await d1GetPrimaryTenant(c.env.DB);
+  const evaluation = await evaluateRules(
+    {
+      fromEmail: fromEmail.trim(),
+      toEmails: toEmails.map((e) => e.trim()).filter(Boolean),
+      subject: subject || '(No subject)',
+      bodyHtml: bodyHtml || '<p></p>',
+      isReply,
+      modeFilter: modeFilter || 'cloud',
+      baseUrl: getBaseUrl(c.req.url),
+    },
+    {
+      tenant,
+      rules: await d1ListRules(c.env.DB),
+      users: await d1ListUsers(c.env.DB),
+      conditionals: await d1ListConditionals(c.env.DB),
+      recentAutoReplies: await d1ListAutoresponderLogs(c.env.DB),
+    }
+  );
+
+  const sentAutoReplies = evaluation.autoReplies.filter((a) => !a.rateLimited);
+  for (const ar of sentAutoReplies) {
+    await d1InsertAutoresponderLog(
+      c.env.DB,
+      `al-${crypto.randomUUID().slice(0, 8)}`,
+      ar.ruleId,
+      fromEmail.trim().toLowerCase(),
+      new Date().toISOString()
+    );
+  }
+
+  const msg: MailMessage = {
+    id: `mail-${crypto.randomUUID().slice(0, 8)}`,
+    fromEmail: fromEmail.trim(),
+    fromName: evaluation.senderUsed?.displayName || fromEmail.trim(),
+    toEmails,
+    ccEmails: ccEmails ?? [],
+    subject: evaluation.cleanedSubject,
+    bodyHtml,
+    bodyPlain: evaluation.cleanedBodyHtml,
+    finalHtml: evaluation.finalHtml,
+    finalPlain: evaluation.finalPlain,
+    isReply: Boolean(isReply),
+    appliedRuleIds: evaluation.appliedRuleIds,
+    appliedRuleNames: evaluation.appliedRuleNames,
+    autoReplies: sentAutoReplies.map((a) => ({
+      ruleName: a.ruleName,
+      to: a.to,
+      subject: a.subject,
+      html: a.html,
+    })),
+    deliveredVia: 'simulator',
+    sentAt: new Date().toISOString(),
+  };
+  await d1SaveMailMessage(c.env.DB, msg);
+  return c.json({ message: msg, evaluation }, 201);
+});
+
+app.post('/api/mail/eml', async (c) => {
+  const { fromName, fromEmail, toEmails, subject, html, text } = (await c.req.json()) as {
+    fromName: string;
+    fromEmail: string;
+    toEmails: string[];
+    subject: string;
+    html: string;
+    text: string;
+  };
+  const eml = buildEmlDocument({
+    fromName: fromName || fromEmail || 'Sender',
+    fromEmail: fromEmail || 'sender@northwind.io',
+    to: toEmails?.length ? toEmails : ['recipient@example.com'],
+    subject: subject || 'Signature Preview Email',
+    html: html || '',
+    text: text || '',
+  });
+  return c.body(eml, 200, {
+    'Content-Type': 'message/rfc822',
+    'Content-Disposition': 'attachment; filename="zedtwo-signature-email.eml"',
+  });
+});
+
+app.get('/outlook-addin/manifest.xml', async (c) => {
+  const tenant = await d1GetPrimaryTenant(c.env.DB);
+  const xml = generateOutlookManifestXml(getBaseUrl(c.req.url), tenant);
+  return c.body(xml, 200, {
+    'Content-Type': 'application/xml; charset=utf-8',
+    'Content-Disposition': 'attachment; filename="zedtwo-mail-addin-manifest.xml"',
+  });
+});
+
+app.get('/outlook-addin/taskpane', (c) => {
+  const isPreview = c.req.query('preview') === '1';
+  return c.html(renderOutlookTaskpaneHtml(getBaseUrl(c.req.url), isPreview));
+});
+
+// Serve static SPA assets
+app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
+
+export default app;

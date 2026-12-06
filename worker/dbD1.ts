@@ -1,0 +1,319 @@
+import type {
+  AdminMember,
+  AttributeConfig,
+  ConditionalPlaceholder,
+  DirectoryUser,
+  MailMessage,
+  SignatureRule,
+  SignatureTemplate,
+  Survey,
+  SurveyResponse,
+  Tenant,
+  TrackedLink,
+} from '../src/types/models.ts';
+import { buildInitialSeed } from '../server/seedData.ts';
+
+export interface D1Prepared {
+  bind(...values: unknown[]): D1Prepared;
+  first<T = Record<string, unknown>>(col?: string): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
+  run(): Promise<unknown>;
+}
+
+export interface D1DatabaseLike {
+  prepare(query: string): D1Prepared;
+  batch(statements: D1Prepared[]): Promise<unknown[]>;
+}
+
+let seededMemo = false;
+
+export async function ensureD1Seeded(db: D1DatabaseLike): Promise<void> {
+  if (seededMemo) return;
+  const row = await db.prepare('SELECT COUNT(*) as cnt FROM tenants').first<{ cnt: number }>();
+  if (row && Number(row.cnt) > 0) {
+    seededMemo = true;
+    return;
+  }
+
+  const seed = buildInitialSeed();
+  const stmts: D1Prepared[] = [];
+
+  for (const t of seed.tenants) {
+    stmts.push(db.prepare('INSERT OR IGNORE INTO tenants (id, data) VALUES (?, ?)').bind(t.id, JSON.stringify(t)));
+  }
+  for (const a of seed.admins) {
+    stmts.push(db.prepare('INSERT OR IGNORE INTO admins (id, data) VALUES (?, ?)').bind(a.id, JSON.stringify(a)));
+  }
+  for (const u of seed.users) {
+    stmts.push(
+      db.prepare('INSERT OR IGNORE INTO directory_users (id, email, data) VALUES (?, ?, ?)').bind(u.id, u.email.toLowerCase(), JSON.stringify(u))
+    );
+  }
+  seed.attributes.forEach((attr, idx) => {
+    stmts.push(
+      db.prepare('INSERT OR IGNORE INTO attribute_configs (key, sort_order, data) VALUES (?, ?, ?)').bind(attr.key, idx, JSON.stringify(attr))
+    );
+  });
+  for (const tpl of seed.templates) {
+    stmts.push(db.prepare('INSERT OR IGNORE INTO templates (id, data) VALUES (?, ?)').bind(tpl.id, JSON.stringify(tpl)));
+  }
+  for (const r of seed.rules) {
+    stmts.push(
+      db.prepare('INSERT OR IGNORE INTO rules (id, kind, priority, data) VALUES (?, ?, ?, ?)').bind(r.id, r.kind, r.priority, JSON.stringify(r))
+    );
+  }
+  for (const cp of seed.conditionals) {
+    stmts.push(
+      db.prepare('INSERT OR IGNORE INTO conditional_placeholders (id, name, data) VALUES (?, ?, ?)').bind(cp.id, cp.name, JSON.stringify(cp))
+    );
+  }
+  for (const s of seed.surveys) {
+    stmts.push(db.prepare('INSERT OR IGNORE INTO surveys (id, data) VALUES (?, ?)').bind(s.id, JSON.stringify(s)));
+  }
+  for (const sr of seed.surveyResponses) {
+    stmts.push(
+      db.prepare('INSERT OR IGNORE INTO survey_responses (id, survey_id, created_at, data) VALUES (?, ?, ?, ?)').bind(sr.id, sr.surveyId, sr.createdAt, JSON.stringify(sr))
+    );
+  }
+  for (const l of seed.trackedLinks) {
+    stmts.push(db.prepare('INSERT OR IGNORE INTO tracked_links (id, data) VALUES (?, ?)').bind(l.id, JSON.stringify(l)));
+  }
+  for (const m of seed.mailMessages) {
+    stmts.push(
+      db.prepare('INSERT OR IGNORE INTO mail_messages (id, sent_at, data) VALUES (?, ?, ?)').bind(m.id, m.sentAt, JSON.stringify(m))
+    );
+  }
+
+  for (let i = 0; i < stmts.length; i += 40) {
+    await db.batch(stmts.slice(i, i + 40));
+  }
+  seededMemo = true;
+}
+
+export async function d1ListTenants(db: D1DatabaseLike): Promise<Tenant[]> {
+  const { results } = await db.prepare('SELECT data FROM tenants').all<{ data: string }>();
+  return results.map((r) => JSON.parse(r.data) as Tenant);
+}
+
+export async function d1GetPrimaryTenant(db: D1DatabaseLike): Promise<Tenant> {
+  const row = await db.prepare('SELECT data FROM tenants LIMIT 1').first<{ data: string }>();
+  if (!row) throw new Error('No tenant configured');
+  return JSON.parse(row.data) as Tenant;
+}
+
+export async function d1SaveTenant(db: D1DatabaseLike, t: Tenant): Promise<Tenant> {
+  await db
+    .prepare('INSERT INTO tenants (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data')
+    .bind(t.id, JSON.stringify(t))
+    .run();
+  return t;
+}
+
+export async function d1ListAdmins(db: D1DatabaseLike): Promise<AdminMember[]> {
+  const { results } = await db.prepare('SELECT data FROM admins').all<{ data: string }>();
+  return results.map((r) => JSON.parse(r.data) as AdminMember);
+}
+
+export async function d1SaveAdmin(db: D1DatabaseLike, a: AdminMember): Promise<AdminMember> {
+  await db
+    .prepare('INSERT INTO admins (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data')
+    .bind(a.id, JSON.stringify(a))
+    .run();
+  return a;
+}
+
+export async function d1DeleteAdmin(db: D1DatabaseLike, id: string): Promise<void> {
+  await db.prepare('DELETE FROM admins WHERE id = ?').bind(id).run();
+}
+
+export async function d1ListUsers(db: D1DatabaseLike): Promise<DirectoryUser[]> {
+  const { results } = await db.prepare('SELECT data FROM directory_users ORDER BY email ASC').all<{ data: string }>();
+  return results.map((r) => JSON.parse(r.data) as DirectoryUser);
+}
+
+export async function d1FindUserByEmail(db: D1DatabaseLike, email: string): Promise<DirectoryUser | null> {
+  const row = await db
+    .prepare('SELECT data FROM directory_users WHERE email = ?')
+    .bind(email.trim().toLowerCase())
+    .first<{ data: string }>();
+  return row ? (JSON.parse(row.data) as DirectoryUser) : null;
+}
+
+export async function d1SaveUser(db: D1DatabaseLike, u: DirectoryUser): Promise<DirectoryUser> {
+  await db
+    .prepare('INSERT INTO directory_users (id, email, data) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET email = excluded.email, data = excluded.data')
+    .bind(u.id, u.email.trim().toLowerCase(), JSON.stringify(u))
+    .run();
+  return u;
+}
+
+export async function d1DeleteUser(db: D1DatabaseLike, id: string): Promise<void> {
+  await db.prepare('DELETE FROM directory_users WHERE id = ?').bind(id).run();
+}
+
+export async function d1ListAttributes(db: D1DatabaseLike): Promise<AttributeConfig[]> {
+  const { results } = await db.prepare('SELECT data FROM attribute_configs ORDER BY sort_order ASC').all<{ data: string }>();
+  return results.map((r) => JSON.parse(r.data) as AttributeConfig);
+}
+
+export async function d1SaveAttribute(db: D1DatabaseLike, attr: AttributeConfig): Promise<AttributeConfig> {
+  const existing = await db.prepare('SELECT sort_order FROM attribute_configs WHERE key = ?').bind(attr.key).first<{ sort_order: number }>();
+  let order = existing?.sort_order;
+  if (order === undefined) {
+    const maxRow = await db.prepare('SELECT COALESCE(MAX(sort_order), -1) as m FROM attribute_configs').first<{ m: number }>();
+    order = Number(maxRow?.m ?? -1) + 1;
+  }
+  await db
+    .prepare('INSERT INTO attribute_configs (key, sort_order, data) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET sort_order = excluded.sort_order, data = excluded.data')
+    .bind(attr.key, order, JSON.stringify(attr))
+    .run();
+  return attr;
+}
+
+export async function d1ListRules(db: D1DatabaseLike): Promise<SignatureRule[]> {
+  const { results } = await db.prepare('SELECT data FROM rules ORDER BY kind ASC, priority ASC').all<{ data: string }>();
+  return results.map((r) => JSON.parse(r.data) as SignatureRule);
+}
+
+export async function d1GetRule(db: D1DatabaseLike, id: string): Promise<SignatureRule | null> {
+  const row = await db.prepare('SELECT data FROM rules WHERE id = ?').bind(id).first<{ data: string }>();
+  return row ? (JSON.parse(row.data) as SignatureRule) : null;
+}
+
+export async function d1SaveRule(db: D1DatabaseLike, rule: SignatureRule): Promise<SignatureRule> {
+  await db
+    .prepare('INSERT INTO rules (id, kind, priority, data) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, priority = excluded.priority, data = excluded.data')
+    .bind(rule.id, rule.kind, rule.priority, JSON.stringify(rule))
+    .run();
+  return rule;
+}
+
+export async function d1DeleteRule(db: D1DatabaseLike, id: string): Promise<void> {
+  await db.prepare('DELETE FROM rules WHERE id = ?').bind(id).run();
+}
+
+export async function d1ListTemplates(db: D1DatabaseLike): Promise<SignatureTemplate[]> {
+  const { results } = await db.prepare('SELECT data FROM templates').all<{ data: string }>();
+  return results.map((r) => JSON.parse(r.data) as SignatureTemplate);
+}
+
+export async function d1SaveTemplate(db: D1DatabaseLike, tpl: SignatureTemplate): Promise<SignatureTemplate> {
+  await db
+    .prepare('INSERT INTO templates (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data')
+    .bind(tpl.id, JSON.stringify(tpl))
+    .run();
+  return tpl;
+}
+
+export async function d1DeleteTemplate(db: D1DatabaseLike, id: string): Promise<void> {
+  await db.prepare('DELETE FROM templates WHERE id = ?').bind(id).run();
+}
+
+export async function d1ListConditionals(db: D1DatabaseLike): Promise<ConditionalPlaceholder[]> {
+  const { results } = await db.prepare('SELECT data FROM conditional_placeholders').all<{ data: string }>();
+  return results.map((r) => JSON.parse(r.data) as ConditionalPlaceholder);
+}
+
+export async function d1SaveConditional(db: D1DatabaseLike, cp: ConditionalPlaceholder): Promise<ConditionalPlaceholder> {
+  await db
+    .prepare('INSERT INTO conditional_placeholders (id, name, data) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, data = excluded.data')
+    .bind(cp.id, cp.name, JSON.stringify(cp))
+    .run();
+  return cp;
+}
+
+export async function d1DeleteConditional(db: D1DatabaseLike, id: string): Promise<void> {
+  await db.prepare('DELETE FROM conditional_placeholders WHERE id = ?').bind(id).run();
+}
+
+export async function d1ListSurveys(db: D1DatabaseLike): Promise<Survey[]> {
+  const { results } = await db.prepare('SELECT data FROM surveys').all<{ data: string }>();
+  return results.map((r) => JSON.parse(r.data) as Survey);
+}
+
+export async function d1GetSurvey(db: D1DatabaseLike, id: string): Promise<Survey | null> {
+  const row = await db.prepare('SELECT data FROM surveys WHERE id = ?').bind(id).first<{ data: string }>();
+  return row ? (JSON.parse(row.data) as Survey) : null;
+}
+
+export async function d1SaveSurvey(db: D1DatabaseLike, s: Survey): Promise<Survey> {
+  await db
+    .prepare('INSERT INTO surveys (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data')
+    .bind(s.id, JSON.stringify(s))
+    .run();
+  return s;
+}
+
+export async function d1DeleteSurvey(db: D1DatabaseLike, id: string): Promise<void> {
+  await db.batch([
+    db.prepare('DELETE FROM surveys WHERE id = ?').bind(id),
+    db.prepare('DELETE FROM survey_responses WHERE survey_id = ?').bind(id),
+  ]);
+}
+
+export async function d1ListSurveyResponses(db: D1DatabaseLike, surveyId?: string): Promise<SurveyResponse[]> {
+  const stmt = surveyId
+    ? db.prepare('SELECT data FROM survey_responses WHERE survey_id = ? ORDER BY created_at DESC').bind(surveyId)
+    : db.prepare('SELECT data FROM survey_responses ORDER BY created_at DESC');
+  const { results } = await stmt.all<{ data: string }>();
+  return results.map((r) => JSON.parse(r.data) as SurveyResponse);
+}
+
+export async function d1SaveSurveyResponse(db: D1DatabaseLike, resp: SurveyResponse): Promise<SurveyResponse> {
+  await db
+    .prepare('INSERT INTO survey_responses (id, survey_id, created_at, data) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data')
+    .bind(resp.id, resp.surveyId, resp.createdAt, JSON.stringify(resp))
+    .run();
+  return resp;
+}
+
+export async function d1ListTrackedLinks(db: D1DatabaseLike): Promise<TrackedLink[]> {
+  const { results } = await db.prepare('SELECT data FROM tracked_links').all<{ data: string }>();
+  return results.map((r) => JSON.parse(r.data) as TrackedLink);
+}
+
+export async function d1GetTrackedLink(db: D1DatabaseLike, id: string): Promise<TrackedLink | null> {
+  const row = await db.prepare('SELECT data FROM tracked_links WHERE id = ?').bind(id).first<{ data: string }>();
+  return row ? (JSON.parse(row.data) as TrackedLink) : null;
+}
+
+export async function d1SaveTrackedLink(db: D1DatabaseLike, link: TrackedLink): Promise<TrackedLink> {
+  await db
+    .prepare('INSERT INTO tracked_links (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data')
+    .bind(link.id, JSON.stringify(link))
+    .run();
+  return link;
+}
+
+export async function d1ListMailMessages(db: D1DatabaseLike): Promise<MailMessage[]> {
+  const { results } = await db.prepare('SELECT data FROM mail_messages ORDER BY sent_at DESC LIMIT 100').all<{ data: string }>();
+  return results.map((r) => JSON.parse(r.data) as MailMessage);
+}
+
+export async function d1SaveMailMessage(db: D1DatabaseLike, msg: MailMessage): Promise<MailMessage> {
+  await db
+    .prepare('INSERT INTO mail_messages (id, sent_at, data) VALUES (?, ?, ?)')
+    .bind(msg.id, msg.sentAt, JSON.stringify(msg))
+    .run();
+  return msg;
+}
+
+export async function d1ListAutoresponderLogs(db: D1DatabaseLike) {
+  const { results } = await db
+    .prepare('SELECT rule_id, sender_email, sent_at FROM autoresponder_log')
+    .all<{ rule_id: string; sender_email: string; sent_at: string }>();
+  return results.map((r) => ({ ruleId: r.rule_id, senderEmail: r.sender_email, sentAt: r.sent_at }));
+}
+
+export async function d1InsertAutoresponderLog(
+  db: D1DatabaseLike,
+  id: string,
+  ruleId: string,
+  senderEmail: string,
+  sentAt: string
+) {
+  await db
+    .prepare('INSERT INTO autoresponder_log (id, rule_id, sender_email, sent_at) VALUES (?, ?, ?, ?)')
+    .bind(id, ruleId, senderEmail, sentAt)
+    .run();
+}
