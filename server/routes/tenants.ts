@@ -2,13 +2,20 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import {
   deleteAdmin,
+  deleteUser,
   getDb,
+  getOAuthConnection,
   listAdmins,
   listTenants,
+  listUsers,
   saveAdmin,
+  saveOAuthConnection,
   saveTenant,
+  saveUser,
 } from '../db.ts';
 import { testSmtpConnection } from '../services/mailer.ts';
+import { performMicrosoftDirectorySync } from '../services/microsoftGraph.ts';
+import { getNodeMicrosoftConfig } from './auth.ts';
 import type { AdminMember, Tenant } from '../../src/types/models.ts';
 
 export const tenantsRouter = Router();
@@ -83,16 +90,34 @@ tenantsRouter.patch('/tenants/:id', (req, res) => {
   res.json({ tenant: updated });
 });
 
-tenantsRouter.post('/tenants/:id/sync-directory', (req, res) => {
+tenantsRouter.post('/tenants/:id/sync-directory', async (req, res) => {
   const db = getDb();
   const current = listTenants(db).find((t) => t.id === req.params.id);
   if (!current) {
     res.status(404).json({ error: 'Tenant not found' });
     return;
   }
-  const updated = { ...current, lastEntraSyncAt: new Date().toISOString() };
-  saveTenant(db, updated);
-  res.json({ tenant: updated, message: 'Directory cache updated.' });
+  try {
+    const body = (req.body ?? {}) as { replaceDemoUsers?: boolean; preferAppOnly?: boolean };
+    const result = await performMicrosoftDirectorySync({
+      config: getNodeMicrosoftConfig(),
+      tenant: current,
+      replaceDemoUsers: Boolean(body.replaceDemoUsers),
+      preferAppOnly: Boolean(body.preferAppOnly),
+      adapters: {
+        listUsers: () => listUsers(db),
+        saveUser: (u) => saveUser(db, u),
+        deleteUser: (id) => deleteUser(db, id),
+        saveTenant: (t) => saveTenant(db, t),
+        getConnection: () => getOAuthConnection(db, current.id),
+        saveConnection: (c) => saveOAuthConnection(db, c),
+      },
+    });
+    res.json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Directory synchronization failed';
+    res.status(502).json({ error: message });
+  }
 });
 
 tenantsRouter.post('/tenants/:id/test-smtp', async (req, res) => {

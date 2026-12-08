@@ -7,6 +7,8 @@ import type {
   ConditionalPlaceholder,
   DirectoryUser,
   MailMessage,
+  OAuthConnectionRecord,
+  OAuthStateRecord,
   SignatureRule,
   SignatureTemplate,
   Survey,
@@ -59,6 +61,8 @@ function initSchema(db: DatabaseSync): void {
     CREATE TABLE IF NOT EXISTS tracked_links (id TEXT PRIMARY KEY, data TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS mail_messages (id TEXT PRIMARY KEY, sent_at TEXT NOT NULL, data TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS autoresponder_log (id TEXT PRIMARY KEY, rule_id TEXT NOT NULL, sender_email TEXT NOT NULL, sent_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS oauth_connections (tenant_id TEXT PRIMARY KEY, provider TEXT NOT NULL DEFAULT 'microsoft', data TEXT NOT NULL, updated_at TEXT NOT NULL);
   `);
 }
 
@@ -310,4 +314,43 @@ export function saveMailMessage(db: DatabaseSync, msg: MailMessage): MailMessage
     JSON.stringify(msg)
   );
   return msg;
+}
+
+export function saveOAuthState(db: DatabaseSync, record: OAuthStateRecord): void {
+  const cutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  db.prepare('DELETE FROM oauth_states WHERE created_at < ?').run(cutoff);
+  db.prepare(
+    'INSERT INTO oauth_states (state, data, created_at) VALUES (?, ?, ?) ON CONFLICT(state) DO UPDATE SET data = excluded.data, created_at = excluded.created_at'
+  ).run(record.state, JSON.stringify(record), record.createdAt);
+}
+
+export function consumeOAuthState(db: DatabaseSync, state: string): OAuthStateRecord | null {
+  const row = db.prepare('SELECT data FROM oauth_states WHERE state = ?').get(state) as
+    | { data: string }
+    | undefined;
+  db.prepare('DELETE FROM oauth_states WHERE state = ?').run(state);
+  if (!row) return null;
+  const parsed = JSON.parse(row.data) as OAuthStateRecord;
+  if (Date.now() - new Date(parsed.createdAt).getTime() > 15 * 60 * 1000) {
+    return null;
+  }
+  return parsed;
+}
+
+export function getOAuthConnection(db: DatabaseSync, tenantId: string): OAuthConnectionRecord | null {
+  const row = db
+    .prepare('SELECT data FROM oauth_connections WHERE tenant_id = ?')
+    .get(tenantId) as { data: string } | undefined;
+  return row ? (JSON.parse(row.data) as OAuthConnectionRecord) : null;
+}
+
+export function saveOAuthConnection(db: DatabaseSync, conn: OAuthConnectionRecord): OAuthConnectionRecord {
+  db.prepare(
+    'INSERT INTO oauth_connections (tenant_id, provider, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(tenant_id) DO UPDATE SET provider = excluded.provider, data = excluded.data, updated_at = excluded.updated_at'
+  ).run(conn.tenantId, conn.provider, JSON.stringify(conn), new Date().toISOString());
+  return conn;
+}
+
+export function deleteOAuthConnection(db: DatabaseSync, tenantId: string): void {
+  db.prepare('DELETE FROM oauth_connections WHERE tenant_id = ?').run(tenantId);
 }

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import {
   getDb,
+  getOAuthConnection,
   getPrimaryTenant,
   getTrackedLink,
   listConditionalPlaceholders,
@@ -10,11 +11,14 @@ import {
   listTrackedLinks,
   listUsers,
   saveMailMessage,
+  saveOAuthConnection,
   saveTrackedLink,
 } from '../db.ts';
 import { evaluateRules } from '../engine/ruleEngine.ts';
 import { buildEmlDocument, sendViaSmtp } from '../services/mailer.ts';
+import { sendMailViaMicrosoftGraph } from '../services/microsoftGraph.ts';
 import { generateOutlookManifestXml, renderOutlookTaskpaneHtml } from '../services/outlookAddin.ts';
+import { getNodeMicrosoftConfig } from './auth.ts';
 import type { MailMessage, TrackedLink } from '../../src/types/models.ts';
 
 export const deliveryRouter = Router();
@@ -108,7 +112,7 @@ deliveryRouter.post('/api/mail/send', async (req, res) => {
     bodyHtml: string;
     isReply?: boolean;
     modeFilter?: 'cloud' | 'outlook' | 'all';
-    deliverVia?: 'simulator' | 'smtp';
+    deliverVia?: 'simulator' | 'smtp' | 'microsoft_graph';
   };
 
   if (!fromEmail?.trim() || !Array.isArray(toEmails) || toEmails.length === 0) {
@@ -164,7 +168,7 @@ deliveryRouter.post('/api/mail/send', async (req, res) => {
   }
 
   let smtpError: string | null = null;
-  let actualVia: 'simulator' | 'smtp' = 'simulator';
+  let actualVia: 'simulator' | 'smtp' | 'microsoft_graph' = 'simulator';
   if (deliverVia === 'smtp') {
     if (!tenant.smtp.enabled || !tenant.smtp.host) {
       res.status(400).json({ error: 'SMTP delivery is not configured/enabled in Admin Panel.' });
@@ -183,6 +187,21 @@ deliveryRouter.post('/api/mail/send', async (req, res) => {
       actualVia = 'smtp';
     } catch (err) {
       smtpError = err instanceof Error ? err.message : 'SMTP delivery failed';
+    }
+  } else if (deliverVia === 'microsoft_graph') {
+    try {
+      await sendMailViaMicrosoftGraph({
+        config: getNodeMicrosoftConfig(),
+        connection: getOAuthConnection(db, tenant.id),
+        saveConnection: (c) => saveOAuthConnection(db, c),
+        to: toEmails,
+        cc: ccEmails,
+        subject: evaluation.cleanedSubject,
+        html: evaluation.finalHtml,
+      });
+      actualVia = 'microsoft_graph';
+    } catch (err) {
+      smtpError = err instanceof Error ? err.message : 'Microsoft Graph Mail.Send failed';
     }
   }
 

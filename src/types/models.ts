@@ -334,8 +334,56 @@ export interface MailMessage {
   appliedRuleIds: string[];
   appliedRuleNames: string[];
   autoReplies: { ruleName: string; to: string; subject: string; html: string }[];
-  deliveredVia: 'simulator' | 'smtp';
+  deliveredVia: 'simulator' | 'smtp' | 'microsoft_graph';
   sentAt: string;
+}
+
+export interface OAuthStateRecord {
+  state: string;
+  codeVerifier: string;
+  tenantId: string;
+  redirectUri: string;
+  returnTo: string;
+  createdAt: string;
+}
+
+export interface OAuthConnectionRecord {
+  tenantId: string;
+  provider: 'microsoft';
+  msTenantId: string;
+  organizationName: string;
+  primaryDomain: string;
+  accountObjectId: string;
+  accountName: string;
+  accountEmail: string;
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: string;
+  scopes: string[];
+  connectedAt: string;
+  lastSyncAt: string | null;
+  lastSyncCount: number;
+  lastError: string | null;
+}
+
+export interface MicrosoftAuthStatus {
+  configured: boolean;
+  connected: boolean;
+  tenantId: string;
+  msTenantId: string | null;
+  organizationName: string | null;
+  primaryDomain: string | null;
+  accountName: string | null;
+  accountEmail: string | null;
+  expiresAt: string | null;
+  hasRefreshToken: boolean;
+  scopes: string[];
+  canSendMail: boolean;
+  canSyncAppOnly: boolean;
+  connectedAt: string | null;
+  lastSyncAt: string | null;
+  lastSyncCount: number;
+  lastError: string | null;
 }
 
 export interface SimulationResult {

@@ -3,14 +3,53 @@ import crypto from 'node:crypto';
 import {
   deleteUser,
   getDb,
+  getOAuthConnection,
+  getPrimaryTenant,
   listAttributes,
+  listTenants,
   listUsers,
   saveAttribute,
+  saveOAuthConnection,
+  saveTenant,
   saveUser,
 } from '../db.ts';
+import { performMicrosoftDirectorySync } from '../services/microsoftGraph.ts';
+import { getNodeMicrosoftConfig } from './auth.ts';
 import type { AttributeConfig, DirectoryUser } from '../../src/types/models.ts';
 
 export const directoryRouter = Router();
+
+directoryRouter.post('/directory/sync', async (req, res) => {
+  const db = getDb();
+  const body = (req.body ?? {}) as {
+    tenantId?: string;
+    replaceDemoUsers?: boolean;
+    preferAppOnly?: boolean;
+  };
+  const tenant =
+    (body.tenantId ? listTenants(db).find((t) => t.id === body.tenantId) : null) ??
+    getPrimaryTenant(db);
+  try {
+    const result = await performMicrosoftDirectorySync({
+      config: getNodeMicrosoftConfig(),
+      tenant,
+      replaceDemoUsers: Boolean(body.replaceDemoUsers),
+      preferAppOnly: Boolean(body.preferAppOnly),
+      adapters: {
+        listUsers: () => listUsers(db),
+        saveUser: (u) => saveUser(db, u),
+        deleteUser: (id) => deleteUser(db, id),
+        saveTenant: (t) => saveTenant(db, t),
+        getConnection: () => getOAuthConnection(db, tenant.id),
+        saveConnection: (c) => saveOAuthConnection(db, c),
+      },
+    });
+    res.json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Microsoft Graph directory sync failed';
+    res.status(502).json({ error: message });
+  }
+});
 
 directoryRouter.get('/directory/users', (_req, res) => {
   const db = getDb();

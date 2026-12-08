@@ -2,7 +2,10 @@ import React, { useEffect, useState } from 'react';
 import {
   Activity,
   CheckCircle2,
+  Cloud,
   ExternalLink,
+  Link2,
+  LogOut,
   Mail,
   MoreHorizontal,
   Plus,
@@ -14,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../../api/client.ts';
-import type { AdminMember, AppId, SignatureMode, Tenant } from '../../types/models.ts';
+import type { AdminMember, AppId, MicrosoftAuthStatus, SignatureMode, Tenant } from '../../types/models.ts';
 
 interface AdminPanelAppProps {
   activeNav: string;
@@ -52,13 +55,59 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
   const [smtpDraft, setSmtpDraft] = useState<Tenant['smtp'] | null>(null);
   const [smtpTestResult, setSmtpTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [replaceDemoOnSync, setReplaceDemoOnSync] = useState(false);
+  const [msStatus, setMsStatus] = useState<MicrosoftAuthStatus | null>(null);
+  const [oauthBanner, setOauthBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [regions, setRegions] = useState<{ name: string; status: string; latencyMs: number }[]>([]);
   const [inviteName, setInviteName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<AdminMember['role']>('Signature rule admin');
 
+  const refreshMsStatus = async (tenantId?: string) => {
+    const id = tenantId || selectedTenant?.id || tenants[0]?.id;
+    if (!id) return;
+    try {
+      const res = await api.getMicrosoftAuthStatus(id);
+      setMsStatus(res.status);
+    } catch {
+      // ignore transient status errors
+    }
+  };
+
   useEffect(() => {
     api.health().then((h) => setRegions(h.regions)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    refreshMsStatus().catch(() => {});
+  }, [tenants[0]?.id, selectedTenant?.id]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const m365 = params.get('m365');
+    if (!m365) return;
+    if (m365 === 'connected') {
+      const email = params.get('m365_email') || '';
+      const synced = params.get('m365_synced') || '0';
+      setOauthBanner({
+        type: 'success',
+        text: `Microsoft 365 connected${email ? ` (${email})` : ''} — synced ${synced} user(s) from Microsoft Graph.`,
+      });
+      refreshMsStatus().catch(() => {});
+      onRefresh().catch(() => {});
+    } else if (m365 === 'error') {
+      const msg = params.get('m365_message') || 'Microsoft 365 authorization failed.';
+      setOauthBanner({ type: 'error', text: msg });
+    }
+    params.delete('m365');
+    params.delete('m365_email');
+    params.delete('m365_synced');
+    params.delete('m365_message');
+    const clean = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+    window.history.replaceState({}, '', clean);
   }, []);
 
   useEffect(() => {
@@ -93,6 +142,33 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
     await onRefresh();
   };
 
+  const handleSyncTenant = async (tenantId: string) => {
+    setSyncing(true);
+    setSyncError(null);
+    setSyncMsg(null);
+    try {
+      const r = await api.syncDirectory(tenantId, { replaceDemoUsers: replaceDemoOnSync });
+      setSyncMsg(r.message);
+      await Promise.all([onRefresh(), refreshMsStatus(tenantId)]);
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'Directory synchronization failed.');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const handleDisconnectMicrosoft = async (tenantId: string) => {
+    setSyncError(null);
+    setSyncMsg(null);
+    try {
+      const res = await api.disconnectMicrosoft(tenantId);
+      setMsStatus(res.status);
+      setSyncMsg('Disconnected Microsoft 365 OAuth session.');
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'Failed to disconnect.');
+    }
+  };
+
   const handlePatchTenant = async (patch: Partial<Tenant>) => {
     if (!selectedTenant) return;
     await api.updateTenant(selectedTenant.id, patch);
@@ -107,8 +183,112 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
 
   return (
     <div className="p-6 max-w-6xl">
+      {oauthBanner && (
+        <div
+          className={`mb-5 px-4 py-3 rounded-lg border text-xs flex items-center justify-between gap-3 ${
+            oauthBanner.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : 'bg-red-50 border-red-200 text-red-800'
+          }`}
+        >
+          <span className="font-medium">{oauthBanner.text}</span>
+          <button
+            onClick={() => setOauthBanner(null)}
+            className="text-gray-500 hover:text-gray-800 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {activeNav === 'tenants' && (
         <div>
+          {tenants[0] && (
+            <div className="mb-5 rounded-lg border border-gray-200 bg-white overflow-hidden">
+              <div className="bg-[#0b0e14] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#2563eb]">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded bg-[#181c24] border border-gray-700 flex items-center justify-center text-[#3b82f6]">
+                    <Cloud className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold tracking-wide uppercase">
+                      Microsoft 365 OAuth &amp; Graph Directory Sync
+                    </div>
+                    <div className="text-[11px] text-gray-300">
+                      {msStatus?.connected
+                        ? `Connected as ${msStatus.accountName || msStatus.accountEmail} (${msStatus.accountEmail}) · ${msStatus.organizationName || msStatus.primaryDomain || 'Microsoft 365'}`
+                        : msStatus?.configured
+                          ? 'OAuth credentials configured — connect a Microsoft 365 admin account to sync users, groups & enable Graph Mail.Send'
+                          : 'Configure MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET to enable live OAuth 2.0'}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={api.getMicrosoftLoginUrl(tenants[0].id, '/?app=admin')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold rounded cursor-pointer"
+                  >
+                    <Link2 className="w-3.5 h-3.5" />
+                    {msStatus?.connected ? 'Reconnect Microsoft 365' : 'Connect Microsoft 365'}
+                  </a>
+                  <button
+                    disabled={syncing}
+                    onClick={() => handleSyncTenant(tenants[0].id)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#181c24] hover:bg-gray-800 border border-gray-700 text-gray-100 text-xs font-semibold rounded cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                    {syncing ? 'Syncing...' : 'Sync Users & Groups'}
+                  </button>
+                  {msStatus?.connected && (
+                    <button
+                      onClick={() => handleDisconnectMicrosoft(tenants[0].id)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-transparent hover:bg-red-950/60 border border-gray-700 text-gray-300 hover:text-red-300 text-xs rounded cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      Disconnect
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="px-4 py-2.5 bg-[#f3f4f6] text-[11px] text-gray-600 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-4">
+                  <span>
+                    Status:{' '}
+                    <b className={msStatus?.connected ? 'text-emerald-700' : 'text-gray-800'}>
+                      {msStatus?.connected ? 'Connected (Delegated + App Sync)' : msStatus?.canSyncAppOnly ? 'Ready (App-Only Sync Available)' : 'Not connected'}
+                    </b>
+                  </span>
+                  {msStatus?.lastSyncAt && (
+                    <span>
+                      Last Graph Sync: <b>{new Date(msStatus.lastSyncAt).toLocaleString()}</b> ({msStatus.lastSyncCount} users)
+                    </span>
+                  )}
+                  {msStatus?.canSendMail && (
+                    <span className="px-2 py-0.5 rounded bg-[#dbeafe] text-[#1d4ed8] font-semibold">
+                      Mail.Send Active
+                    </span>
+                  )}
+                </div>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={replaceDemoOnSync}
+                    onChange={(e) => setReplaceDemoOnSync(e.target.checked)}
+                  />
+                  Replace local sample users during sync
+                </label>
+              </div>
+              {(syncMsg || syncError || msStatus?.lastError) && (
+                <div className="px-4 py-2 bg-white border-t border-gray-200 text-xs">
+                  {syncMsg && <div className="text-emerald-700 font-medium">{syncMsg}</div>}
+                  {(syncError || msStatus?.lastError) && (
+                    <div className="text-red-700 font-medium">{syncError || msStatus?.lastError}</div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
             <button
               onClick={() => setAddTenantOpen(true)}
@@ -198,6 +378,12 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                               className="w-full text-left px-3 py-2 hover:bg-gray-100 text-gray-800 cursor-pointer"
                             >
                               Tenant &amp; subscription settings
+                            </button>
+                            <button
+                              onClick={() => openManageDrawer(tenant, 'entra')}
+                              className="w-full text-left px-3 py-2 hover:bg-gray-100 text-gray-800 cursor-pointer"
+                            >
+                              Microsoft 365 OAuth &amp; Directory Sync
                             </button>
                             <button
                               onClick={() => openManageDrawer(tenant, 'smtp')}
@@ -727,11 +913,62 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
 
                 {drawerTab === 'entra' && (
                   <div className="space-y-4">
-                    <h4 className="text-base font-bold">User Directory &amp; Attribute Cache</h4>
+                    <h4 className="text-base font-bold">Microsoft 365 Authorization &amp; Directory Cache</h4>
                     <p className="text-sm text-gray-600">
-                      Directory attributes are cached locally and evaluated across all signature templates, conditional placeholders, and rule conditions.
+                      Authenticate via Microsoft OAuth 2.0 (PKCE) to synchronize real directory users, group memberships, profile attributes, and organization domains directly from Microsoft Graph.
                     </p>
-                    <div className="p-4 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-between">
+
+                    <div className="p-4 rounded-lg border border-gray-200 bg-[#0b0e14] text-white space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="text-xs font-bold uppercase tracking-wider text-[#3b82f6]">
+                            OAuth 2.0 Connection
+                          </div>
+                          <div className="text-sm font-semibold mt-0.5">
+                            {msStatus?.connected
+                              ? `${msStatus.accountName || msStatus.accountEmail} (${msStatus.accountEmail})`
+                              : 'Not authenticated'}
+                          </div>
+                          {msStatus?.msTenantId && (
+                            <div className="text-[11px] text-gray-400 mt-0.5">
+                              Directory ID: {msStatus.msTenantId}
+                              {msStatus.organizationName ? ` · Org: ${msStatus.organizationName}` : ''}
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <a
+                            href={api.getMicrosoftLoginUrl(selectedTenant.id, '/?app=admin')}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold rounded cursor-pointer"
+                          >
+                            <Link2 className="w-3.5 h-3.5" />
+                            {msStatus?.connected ? 'Reconnect OAuth' : 'Connect Microsoft 365'}
+                          </a>
+                          {msStatus?.connected && (
+                            <button
+                              onClick={() => handleDisconnectMicrosoft(selectedTenant.id)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#181c24] hover:bg-red-950 border border-gray-700 text-xs text-gray-200 rounded cursor-pointer"
+                            >
+                              <LogOut className="w-3.5 h-3.5" /> Disconnect
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {msStatus?.connected && msStatus.scopes.length > 0 && (
+                        <div className="flex flex-wrap gap-1 pt-1 border-t border-gray-800">
+                          {msStatus.scopes.map((sc) => (
+                            <span
+                              key={sc}
+                              className="px-2 py-0.5 rounded bg-[#181c24] border border-gray-700 text-[10px] text-gray-300"
+                            >
+                              {sc}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-4 rounded-lg border border-gray-200 bg-gray-50 flex flex-wrap items-center justify-between gap-3">
                       <div className="text-xs text-gray-700">
                         <div>
                           Last sync:{' '}
@@ -742,19 +979,26 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         <div className="text-gray-500 mt-0.5">
                           Primary domain for internal/external checks: <b>{selectedTenant.primaryDomain}</b>
                         </div>
+                        <label className="inline-flex items-center gap-1.5 mt-2 cursor-pointer text-gray-700">
+                          <input
+                            type="checkbox"
+                            checked={replaceDemoOnSync}
+                            onChange={(e) => setReplaceDemoOnSync(e.target.checked)}
+                          />
+                          Replace non-Entra sample users on sync
+                        </label>
                       </div>
                       <button
-                        onClick={async () => {
-                          const r = await api.syncDirectory(selectedTenant.id);
-                          setSyncMsg(r.message);
-                          await onRefresh();
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2563eb] text-white text-xs font-semibold rounded cursor-pointer"
+                        disabled={syncing}
+                        onClick={() => handleSyncTenant(selectedTenant.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold rounded cursor-pointer disabled:opacity-50"
                       >
-                        <RefreshCw className="w-3.5 h-3.5" /> Update cache now
+                        <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                        {syncing ? 'Syncing Graph...' : 'Sync Microsoft Graph'}
                       </button>
                     </div>
                     {syncMsg && <div className="text-xs text-emerald-700 font-medium">{syncMsg}</div>}
+                    {syncError && <div className="text-xs text-red-700 font-medium">{syncError}</div>}
                     <div className="flex gap-3 pt-2">
                       <button
                         onClick={() => {

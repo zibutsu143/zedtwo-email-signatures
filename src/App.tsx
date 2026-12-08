@@ -23,9 +23,17 @@ import type {
   TrackedLink,
 } from './types/models.ts';
 
+function resolveInitialApp(): AppId {
+  if (typeof window === 'undefined') return 'signatures';
+  const param = new URLSearchParams(window.location.search).get('app');
+  const valid: AppId[] = ['signatures', 'admin', 'addin', 'attributes', 'user-info', 'insights', 'delivery'];
+  if (param && valid.includes(param as AppId)) return param as AppId;
+  return 'signatures';
+}
+
 export function App() {
-  const [activeApp, setActiveApp] = useState<AppId>('signatures');
-  const [activeNav, setActiveNav] = useState<string>('signatures');
+  const [activeApp, setActiveApp] = useState<AppId>(resolveInitialApp);
+  const [activeNav, setActiveNav] = useState<string>(() => getDefaultNavItems(resolveInitialApp())[0]?.id || 'signatures');
   const [loading, setLoading] = useState(true);
 
   const [tenants, setTenants] = useState<Tenant[]>([]);

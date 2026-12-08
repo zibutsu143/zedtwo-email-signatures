@@ -5,6 +5,15 @@ import { htmlToPlainText } from '../server/engine/htmlToPlainText.ts';
 import { resolvePlaceholders } from '../server/engine/placeholderEngine.ts';
 import { evaluateRules } from '../server/engine/ruleEngine.ts';
 import { buildEmlDocument } from '../server/services/emlBuilder.ts';
+import {
+  completeMicrosoftOAuthCallback,
+  performMicrosoftDirectorySync,
+  sanitizeReturnTo,
+  sendMailViaMicrosoftGraph,
+  startMicrosoftOAuthLogin,
+  toPublicAuthStatus,
+  type MicrosoftOAuthConfig,
+} from '../server/services/microsoftGraph.ts';
 import { generateOutlookManifestXml, renderOutlookTaskpaneHtml } from '../server/services/outlookAddin.ts';
 import type {
   AdminMember,
@@ -21,13 +30,16 @@ import type {
   TrackedLink,
 } from '../src/types/models.ts';
 import {
+  d1ConsumeOAuthState,
   d1DeleteAdmin,
   d1DeleteConditional,
+  d1DeleteOAuthConnection,
   d1DeleteRule,
   d1DeleteSurvey,
   d1DeleteTemplate,
   d1DeleteUser,
   d1FindUserByEmail,
+  d1GetOAuthConnection,
   d1GetPrimaryTenant,
   d1GetRule,
   d1GetSurvey,
@@ -49,6 +61,8 @@ import {
   d1SaveAttribute,
   d1SaveConditional,
   d1SaveMailMessage,
+  d1SaveOAuthConnection,
+  d1SaveOAuthState,
   d1SaveRule,
   d1SaveSurvey,
   d1SaveSurveyResponse,
@@ -63,6 +77,25 @@ import {
 interface Bindings {
   DB: D1DatabaseLike;
   ASSETS: { fetch: (req: Request) => Promise<Response> };
+  MS_TENANT_ID?: string;
+  MS_CLIENT_ID?: string;
+  MS_CLIENT_SECRET?: string;
+}
+
+function getWorkerMsConfig(env: Bindings): MicrosoftOAuthConfig {
+  return {
+    tenantId: env.MS_TENANT_ID,
+    clientId: env.MS_CLIENT_ID,
+    clientSecret: env.MS_CLIENT_SECRET,
+  };
+}
+
+function appendQueryParams(basePath: string, params: Record<string, string>): string {
+  const url = new URL(basePath, 'https://example.local');
+  for (const [k, v] of Object.entries(params)) {
+    url.searchParams.set(k, v);
+  }
+  return `${url.pathname}${url.search}`;
 }
 
 const app = new Hono<{ Bindings: Bindings }>();
@@ -241,6 +274,125 @@ app.get('/api/health', (c) =>
   })
 );
 
+// Microsoft 365 OAuth 2.0
+app.get('/api/auth/microsoft/status', async (c) => {
+  const primary = await d1GetPrimaryTenant(c.env.DB);
+  const tenantId = c.req.query('tenantId')?.trim() || primary.id;
+  const conn = await d1GetOAuthConnection(c.env.DB, tenantId);
+  return c.json({ status: toPublicAuthStatus(getWorkerMsConfig(c.env), conn, tenantId) });
+});
+
+app.get('/api/auth/microsoft/login', async (c) => {
+  const tenants = await d1ListTenants(c.env.DB);
+  const primary = tenants[0] ?? (await d1GetPrimaryTenant(c.env.DB));
+  const requestedId = c.req.query('tenantId')?.trim() || '';
+  const tenantId = (requestedId && tenants.some((t) => t.id === requestedId)) ? requestedId : primary.id;
+  const returnTo = sanitizeReturnTo(c.req.query('returnTo'));
+  const mode = c.req.query('mode') || 'redirect';
+  const loginHint = c.req.query('loginHint') || undefined;
+
+  try {
+    const started = await startMicrosoftOAuthLogin({
+      config: getWorkerMsConfig(c.env),
+      tenantId,
+      requestUrl: c.req.url,
+      referer: c.req.header('referer'),
+      forwardedProto: c.req.header('x-forwarded-proto'),
+      forwardedHost: c.req.header('x-forwarded-host'),
+      returnTo,
+      loginHint,
+      saveState: (record) => d1SaveOAuthState(c.env.DB, record),
+    });
+    if (mode === 'json') return c.json(started);
+    return c.redirect(started.authorizeUrl, 302);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to start Microsoft 365 login';
+    if (mode === 'json') return c.json({ error: message }, 400);
+    return c.redirect(appendQueryParams(returnTo, { m365: 'error', m365_message: message }), 302);
+  }
+});
+
+app.get('/api/auth/microsoft/callback', async (c) => {
+  const errCode = c.req.query('error');
+  const errDesc = c.req.query('error_description');
+  if (errCode) {
+    return c.redirect(
+      appendQueryParams('/?app=admin', {
+        m365: 'error',
+        m365_message: errDesc || errCode,
+      }),
+      302
+    );
+  }
+
+  const code = c.req.query('code') || '';
+  const state = c.req.query('state') || '';
+  if (!code || !state) {
+    return c.redirect(
+      appendQueryParams('/?app=admin', {
+        m365: 'error',
+        m365_message: 'Missing Microsoft authorization code or state.',
+      }),
+      302
+    );
+  }
+
+  try {
+    let targetTenantId = (await d1GetPrimaryTenant(c.env.DB)).id;
+    const result = await completeMicrosoftOAuthCallback({
+      config: getWorkerMsConfig(c.env),
+      code,
+      state,
+      consumeState: async (s) => {
+        const consumed = await d1ConsumeOAuthState(c.env.DB, s);
+        if (consumed) targetTenantId = consumed.tenantId;
+        return consumed;
+      },
+      getTenantById: async (id) => (await d1ListTenants(c.env.DB)).find((t) => t.id === id) ?? null,
+      adapters: {
+        listUsers: () => d1ListUsers(c.env.DB),
+        saveUser: (u) => d1SaveUser(c.env.DB, u),
+        deleteUser: (id) => d1DeleteUser(c.env.DB, id),
+        saveTenant: (t) => d1SaveTenant(c.env.DB, t),
+        getConnection: () => d1GetOAuthConnection(c.env.DB, targetTenantId),
+        saveConnection: (conn) => d1SaveOAuthConnection(c.env.DB, conn),
+      },
+    });
+    return c.redirect(
+      appendQueryParams(result.returnTo, {
+        m365: 'connected',
+        m365_email: result.accountEmail,
+        m365_synced: String(result.syncedUsers),
+      }),
+      302
+    );
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Microsoft 365 callback failed';
+    return c.redirect(
+      appendQueryParams('/?app=admin', {
+        m365: 'error',
+        m365_message: message,
+      }),
+      302
+    );
+  }
+});
+
+app.post('/api/auth/microsoft/disconnect', async (c) => {
+  const primary = await d1GetPrimaryTenant(c.env.DB);
+  const body = (await c.req.json().catch(() => ({}))) as { tenantId?: string };
+  const tenantId = body.tenantId?.trim() || c.req.query('tenantId')?.trim() || primary.id;
+  await d1DeleteOAuthConnection(c.env.DB, tenantId);
+  return c.json({ ok: true, status: toPublicAuthStatus(getWorkerMsConfig(c.env), null, tenantId) });
+});
+
+app.delete('/api/auth/microsoft/disconnect', async (c) => {
+  const primary = await d1GetPrimaryTenant(c.env.DB);
+  const tenantId = c.req.query('tenantId')?.trim() || primary.id;
+  await d1DeleteOAuthConnection(c.env.DB, tenantId);
+  return c.json({ ok: true, status: toPublicAuthStatus(getWorkerMsConfig(c.env), null, tenantId) });
+});
+
 // Tenants & Admins
 app.get('/api/tenants', async (c) => c.json({ tenants: await d1ListTenants(c.env.DB) }));
 
@@ -306,9 +458,30 @@ app.post('/api/tenants/:id/sync-directory', async (c) => {
   const tenants = await d1ListTenants(c.env.DB);
   const current = tenants.find((t) => t.id === c.req.param('id'));
   if (!current) return c.json({ error: 'Tenant not found' }, 404);
-  const updated = { ...current, lastEntraSyncAt: new Date().toISOString() };
-  await d1SaveTenant(c.env.DB, updated);
-  return c.json({ tenant: updated, message: 'Directory attribute cache synchronized.' });
+  try {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      replaceDemoUsers?: boolean;
+      preferAppOnly?: boolean;
+    };
+    const result = await performMicrosoftDirectorySync({
+      config: getWorkerMsConfig(c.env),
+      tenant: current,
+      replaceDemoUsers: Boolean(body.replaceDemoUsers),
+      preferAppOnly: Boolean(body.preferAppOnly),
+      adapters: {
+        listUsers: () => d1ListUsers(c.env.DB),
+        saveUser: (u) => d1SaveUser(c.env.DB, u),
+        deleteUser: (id) => d1DeleteUser(c.env.DB, id),
+        saveTenant: (t) => d1SaveTenant(c.env.DB, t),
+        getConnection: () => d1GetOAuthConnection(c.env.DB, current.id),
+        saveConnection: (conn) => d1SaveOAuthConnection(c.env.DB, conn),
+      },
+    });
+    return c.json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Microsoft Graph directory sync failed';
+    return c.json({ error: message }, 502);
+  }
 });
 
 app.post('/api/tenants/:id/test-smtp', async (c) => {
@@ -618,6 +791,37 @@ app.delete('/api/conditionals/:id', async (c) => {
 });
 
 // Directory & Attributes
+app.post('/api/directory/sync', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as {
+    tenantId?: string;
+    replaceDemoUsers?: boolean;
+    preferAppOnly?: boolean;
+  };
+  const tenants = await d1ListTenants(c.env.DB);
+  const tenant = (body.tenantId ? tenants.find((t) => t.id === body.tenantId) : null) ?? tenants[0];
+  if (!tenant) return c.json({ error: 'Tenant not found' }, 404);
+  try {
+    const result = await performMicrosoftDirectorySync({
+      config: getWorkerMsConfig(c.env),
+      tenant,
+      replaceDemoUsers: Boolean(body.replaceDemoUsers),
+      preferAppOnly: Boolean(body.preferAppOnly),
+      adapters: {
+        listUsers: () => d1ListUsers(c.env.DB),
+        saveUser: (u) => d1SaveUser(c.env.DB, u),
+        deleteUser: (id) => d1DeleteUser(c.env.DB, id),
+        saveTenant: (t) => d1SaveTenant(c.env.DB, t),
+        getConnection: () => d1GetOAuthConnection(c.env.DB, tenant.id),
+        saveConnection: (conn) => d1SaveOAuthConnection(c.env.DB, conn),
+      },
+    });
+    return c.json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Microsoft Graph directory sync failed';
+    return c.json({ error: message }, 502);
+  }
+});
+
 app.get('/api/directory/users', async (c) => {
   const users = await d1ListUsers(c.env.DB);
   const groups = Array.from(new Set(users.flatMap((u) => u.groups))).sort();
@@ -1103,7 +1307,7 @@ app.post('/api/mail/send', async (c) => {
       bodyHtml: string;
       isReply?: boolean;
       modeFilter?: 'cloud' | 'outlook' | 'all';
-      deliverVia?: 'simulator' | 'smtp';
+      deliverVia?: 'simulator' | 'smtp' | 'microsoft_graph';
     };
 
   if (!fromEmail?.trim() || !Array.isArray(toEmails) || toEmails.length === 0) {
@@ -1113,7 +1317,7 @@ app.post('/api/mail/send', async (c) => {
     return c.json(
       {
         error:
-          'Direct SMTP TCP sockets are unavailable in Cloudflare Workers. Use the Mail Simulator or 1-Click Copy, or run locally (`npm start`) for direct SMTP relay.',
+          'Direct SMTP TCP sockets are unavailable in Cloudflare Workers. Use the Mail Simulator, Microsoft 365 Graph Mail.Send, or 1-Click Copy.',
       },
       400
     );
@@ -1138,6 +1342,25 @@ app.post('/api/mail/send', async (c) => {
       recentAutoReplies: await d1ListAutoresponderLogs(c.env.DB),
     }
   );
+
+  let actualVia: 'simulator' | 'smtp' | 'microsoft_graph' = 'simulator';
+  if (deliverVia === 'microsoft_graph') {
+    try {
+      await sendMailViaMicrosoftGraph({
+        config: getWorkerMsConfig(c.env),
+        connection: await d1GetOAuthConnection(c.env.DB, tenant.id),
+        saveConnection: (conn) => d1SaveOAuthConnection(c.env.DB, conn),
+        to: toEmails,
+        cc: ccEmails,
+        subject: evaluation.cleanedSubject,
+        html: evaluation.finalHtml,
+      });
+      actualVia = 'microsoft_graph';
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Microsoft Graph Mail.Send failed';
+      return c.json({ error: msg }, 502);
+    }
+  }
 
   const sentAutoReplies = evaluation.autoReplies.filter((a) => !a.rateLimited);
   for (const ar of sentAutoReplies) {
@@ -1170,7 +1393,7 @@ app.post('/api/mail/send', async (c) => {
       subject: a.subject,
       html: a.html,
     })),
-    deliveredVia: 'simulator',
+    deliveredVia: actualVia,
     sentAt: new Date().toISOString(),
   };
   await d1SaveMailMessage(c.env.DB, msg);

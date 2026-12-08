@@ -4,6 +4,8 @@ import type {
   ConditionalPlaceholder,
   DirectoryUser,
   MailMessage,
+  OAuthConnectionRecord,
+  OAuthStateRecord,
   SignatureRule,
   SignatureTemplate,
   Survey,
@@ -316,4 +318,61 @@ export async function d1InsertAutoresponderLog(
     .prepare('INSERT INTO autoresponder_log (id, rule_id, sender_email, sent_at) VALUES (?, ?, ?, ?)')
     .bind(id, ruleId, senderEmail, sentAt)
     .run();
+}
+
+export async function d1SaveOAuthState(db: D1DatabaseLike, record: OAuthStateRecord): Promise<void> {
+  const cutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  await db.batch([
+    db.prepare('DELETE FROM oauth_states WHERE created_at < ?').bind(cutoff),
+    db
+      .prepare(
+        'INSERT INTO oauth_states (state, data, created_at) VALUES (?, ?, ?) ON CONFLICT(state) DO UPDATE SET data = excluded.data, created_at = excluded.created_at'
+      )
+      .bind(record.state, JSON.stringify(record), record.createdAt),
+  ]);
+}
+
+export async function d1ConsumeOAuthState(
+  db: D1DatabaseLike,
+  state: string
+): Promise<OAuthStateRecord | null> {
+  const row = await db
+    .prepare('SELECT data FROM oauth_states WHERE state = ?')
+    .bind(state)
+    .first<{ data: string }>();
+  await db.prepare('DELETE FROM oauth_states WHERE state = ?').bind(state).run();
+  if (!row) return null;
+  const parsed = JSON.parse(row.data) as OAuthStateRecord;
+  if (Date.now() - new Date(parsed.createdAt).getTime() > 15 * 60 * 1000) {
+    return null;
+  }
+  return parsed;
+}
+
+export async function d1GetOAuthConnection(
+  db: D1DatabaseLike,
+  tenantId: string
+): Promise<OAuthConnectionRecord | null> {
+  const row = await db
+    .prepare('SELECT data FROM oauth_connections WHERE tenant_id = ?')
+    .bind(tenantId)
+    .first<{ data: string }>();
+  return row ? (JSON.parse(row.data) as OAuthConnectionRecord) : null;
+}
+
+export async function d1SaveOAuthConnection(
+  db: D1DatabaseLike,
+  conn: OAuthConnectionRecord
+): Promise<OAuthConnectionRecord> {
+  await db
+    .prepare(
+      'INSERT INTO oauth_connections (tenant_id, provider, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(tenant_id) DO UPDATE SET provider = excluded.provider, data = excluded.data, updated_at = excluded.updated_at'
+    )
+    .bind(conn.tenantId, conn.provider, JSON.stringify(conn), new Date().toISOString())
+    .run();
+  return conn;
+}
+
+export async function d1DeleteOAuthConnection(db: D1DatabaseLike, tenantId: string): Promise<void> {
+  await db.prepare('DELETE FROM oauth_connections WHERE tenant_id = ?').bind(tenantId).run();
 }

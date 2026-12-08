@@ -4,6 +4,7 @@ import type {
   ConditionalPlaceholder,
   DirectoryUser,
   MailMessage,
+  MicrosoftAuthStatus,
   RuleKind,
   SignatureRule,
   SignatureTemplate,
@@ -37,8 +38,49 @@ export const api = {
     request<{ tenant: Tenant }>('/api/tenants', { method: 'POST', body: JSON.stringify(body) }),
   updateTenant: (id: string, patch: Partial<Tenant>) =>
     request<{ tenant: Tenant }>(`/api/tenants/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
-  syncDirectory: (id: string) =>
-    request<{ tenant: Tenant; message: string }>(`/api/tenants/${id}/sync-directory`, { method: 'POST' }),
+  syncDirectory: (id: string, opts?: { replaceDemoUsers?: boolean; preferAppOnly?: boolean }) =>
+    request<{
+      tenant: Tenant;
+      syncedUsers?: number;
+      groupsSynced?: number;
+      mode?: string;
+      organizationName?: string | null;
+      primaryDomain?: string | null;
+      users?: DirectoryUser[];
+      message: string;
+    }>(`/api/tenants/${id}/sync-directory`, {
+      method: 'POST',
+      body: JSON.stringify(opts ?? {}),
+    }),
+  syncGlobalDirectory: (opts?: { tenantId?: string; replaceDemoUsers?: boolean; preferAppOnly?: boolean }) =>
+    request<{
+      tenant: Tenant;
+      syncedUsers: number;
+      groupsSynced: number;
+      mode: string;
+      organizationName: string | null;
+      primaryDomain: string | null;
+      users: DirectoryUser[];
+      message: string;
+    }>('/api/directory/sync', {
+      method: 'POST',
+      body: JSON.stringify(opts ?? {}),
+    }),
+  getMicrosoftAuthStatus: (tenantId?: string) =>
+    request<{ status: MicrosoftAuthStatus }>(
+      tenantId ? `/api/auth/microsoft/status?tenantId=${encodeURIComponent(tenantId)}` : '/api/auth/microsoft/status'
+    ),
+  disconnectMicrosoft: (tenantId?: string) =>
+    request<{ ok: boolean; status: MicrosoftAuthStatus }>('/api/auth/microsoft/disconnect', {
+      method: 'POST',
+      body: JSON.stringify(tenantId ? { tenantId } : {}),
+    }),
+  getMicrosoftLoginUrl: (tenantId?: string, returnTo = '/?app=admin') => {
+    const params = new URLSearchParams();
+    if (tenantId) params.set('tenantId', tenantId);
+    if (returnTo) params.set('returnTo', returnTo);
+    return `/api/auth/microsoft/login?${params.toString()}`;
+  },
   testSmtp: (id: string, smtp: Tenant['smtp']) =>
     request<{ ok: boolean; message: string }>(`/api/tenants/${id}/test-smtp`, {
       method: 'POST',
@@ -204,7 +246,7 @@ export const api = {
     bodyHtml: string;
     isReply?: boolean;
     modeFilter?: 'cloud' | 'outlook' | 'all';
-    deliverVia: 'simulator' | 'smtp';
+    deliverVia: 'simulator' | 'smtp' | 'microsoft_graph';
   }) =>
     request<{ message: MailMessage; evaluation: SimulationResult }>('/api/mail/send', {
       method: 'POST',

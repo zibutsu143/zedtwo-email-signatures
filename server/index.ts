@@ -3,6 +3,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getDb } from './db.ts';
+import { authRouter } from './routes/auth.ts';
 import { deliveryRouter } from './routes/delivery.ts';
 import { directoryRouter } from './routes/directory.ts';
 import { rulesRouter } from './routes/rules.ts';
@@ -32,6 +33,7 @@ export function createApp() {
     });
   });
 
+  app.use('/api', authRouter);
   app.use('/api', tenantsRouter);
   app.use('/api', rulesRouter);
   app.use('/api', templatesRouter);

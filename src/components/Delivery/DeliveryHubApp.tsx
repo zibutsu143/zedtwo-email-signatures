@@ -12,6 +12,7 @@ import { api } from '../../api/client.ts';
 import type {
   DirectoryUser,
   MailMessage,
+  MicrosoftAuthStatus,
   SignatureRule,
   SimulationResult,
   Tenant,
@@ -67,6 +68,11 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
     evaluation: SimulationResult;
   } | null>(null);
   const [selectedLogMsg, setSelectedLogMsg] = useState<MailMessage | null>(messages[0] ?? null);
+  const [msStatus, setMsStatus] = useState<MicrosoftAuthStatus | null>(null);
+
+  useEffect(() => {
+    api.getMicrosoftAuthStatus(tenant?.id).then((r) => setMsStatus(r.status)).catch(() => {});
+  }, [tenant?.id]);
 
   useEffect(() => {
     if (activeUserEmail) {
@@ -94,7 +100,7 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
     if (!selectedLogMsg && messages[0]) setSelectedLogMsg(messages[0]);
   }, [messages]);
 
-  const handleSend = async (via: 'simulator' | 'smtp') => {
+  const handleSend = async (via: 'simulator' | 'smtp' | 'microsoft_graph') => {
     setSending(true);
     setSendError(null);
     try {
@@ -386,6 +392,18 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
                   className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded disabled:opacity-45 cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" /> SEND REAL EMAIL VIA SMTP
+                </button>
+                <button
+                  disabled={sending || !msStatus?.connected || !msStatus?.canSendMail}
+                  onClick={() => handleSend('microsoft_graph')}
+                  title={
+                    msStatus?.connected && msStatus?.canSendMail
+                      ? `Send via Microsoft Graph as ${msStatus.accountEmail}`
+                      : 'Connect Microsoft 365 in Admin Panel with Mail.Send permission'
+                  }
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0b0e14] hover:bg-[#181c24] text-white text-xs font-semibold rounded border border-[#2563eb] disabled:opacity-45 cursor-pointer"
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#3b82f6]" /> SEND VIA MICROSOFT 365
                 </button>
               </div>
             </div>

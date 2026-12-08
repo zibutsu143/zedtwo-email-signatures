@@ -3,17 +3,25 @@ import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import {
+  consumeOAuthState,
+  getOAuthConnection,
   getPrimaryTenant,
   listConditionalPlaceholders,
   listRules,
   listUsers,
   resetDbForTesting,
+  saveOAuthState,
 } from '../server/db.ts';
 import { htmlToPlainText } from '../server/engine/htmlToPlainText.ts';
 import { resolvePlaceholders } from '../server/engine/placeholderEngine.ts';
 import { evaluateRules } from '../server/engine/ruleEngine.ts';
 import { createApp } from '../server/index.ts';
 import { extractInlineDataUris } from '../server/services/mailer.ts';
+import {
+  buildMicrosoftAuthorizeUrl,
+  computePkceChallenge,
+  parseJwtPayload,
+} from '../server/services/microsoftGraph.ts';
 
 function setupMemoryDb() {
   const db = new DatabaseSync(':memory:');
@@ -189,6 +197,170 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
     const mailJson = await mailRes.json();
     assert.ok(mailJson.message.appliedRuleIds.includes('rule-cloud-external'));
   } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('Microsoft 365 OAuth 2.0 PKCE, callback, Graph user/group sync, and disconnect flow', async () => {
+  const db = setupMemoryDb();
+  const app = createApp();
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address() as { port: number };
+  const base = `http://127.0.0.1:${addr.port}`;
+
+  const prevEnv = {
+    MS_TENANT_ID: process.env.MS_TENANT_ID,
+    MS_CLIENT_ID: process.env.MS_CLIENT_ID,
+    MS_CLIENT_SECRET: process.env.MS_CLIENT_SECRET,
+  };
+  const originalFetch = globalThis.fetch;
+
+  try {
+    // Verify PKCE + Authorize URL + JWT helpers
+    const challenge = await computePkceChallenge('test-verifier-string');
+    assert.ok(challenge.length > 20 && !challenge.includes('='));
+    const authUrl = buildMicrosoftAuthorizeUrl({
+      msTenantId: '858b64cd-46ed-4a4b-aff4-2376f5d7e7f8',
+      clientId: '1e875eee-5cbd-4b0f-ab18-1b93fe18360d',
+      redirectUri: `${base}/api/auth/microsoft/callback`,
+      state: 'state-123',
+      codeChallenge: challenge,
+    });
+    assert.ok(authUrl.includes('login.microsoftonline.com/858b64cd-46ed-4a4b-aff4-2376f5d7e7f8/oauth2/v2.0/authorize'));
+    assert.ok(authUrl.includes('code_challenge_method=S256'));
+
+    const fakeClaims = Buffer.from(JSON.stringify({ oid: 'oid-1', tid: '858b64cd-46ed-4a4b-aff4-2376f5d7e7f8', preferred_username: 'owner@zedrex.com', name: 'Zed Owner' })).toString('base64url');
+    const parsed = parseJwtPayload(`h.${fakeClaims}.s`);
+    assert.equal(parsed?.preferred_username, 'owner@zedrex.com');
+
+    // Configure test OAuth env
+    process.env.MS_TENANT_ID = '858b64cd-46ed-4a4b-aff4-2376f5d7e7f8';
+    process.env.MS_CLIENT_ID = '1e875eee-5cbd-4b0f-ab18-1b93fe18360d';
+    process.env.MS_CLIENT_SECRET = 'secret-test';
+
+    // 1. Initial status
+    const primaryTenantId = getPrimaryTenant(db).id;
+    const initStatusRes = await originalFetch(`${base}/api/auth/microsoft/status`);
+    assert.equal(initStatusRes.status, 200);
+    const initStatus = await initStatusRes.json();
+    assert.equal(initStatus.status.configured, true);
+    assert.equal(initStatus.status.connected, false);
+
+    // 2. Start OAuth login (mode=json) & verify state persisted once
+    const loginRes = await originalFetch(`${base}/api/auth/microsoft/login?mode=json&tenantId=${encodeURIComponent(primaryTenantId)}`);
+    assert.equal(loginRes.status, 200);
+    const loginData = await loginRes.json();
+    assert.ok(loginData.state && loginData.authorizeUrl.includes(loginData.state));
+
+    // Confirm saveOAuthState / single-use consumeOAuthState guard
+    saveOAuthState(db, {
+      state: 'one-shot-state',
+      codeVerifier: 'v1',
+      tenantId: primaryTenantId,
+      redirectUri: `${base}/api/auth/microsoft/callback`,
+      returnTo: '/?app=admin',
+      createdAt: new Date().toISOString(),
+    });
+    assert.ok(consumeOAuthState(db, 'one-shot-state'));
+    assert.equal(consumeOAuthState(db, 'one-shot-state'), null);
+
+    // 3. Intercept Microsoft Token + Graph API calls for callback & sync
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const targetUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (targetUrl.startsWith(base)) {
+        return originalFetch(input, init);
+      }
+      if (targetUrl.includes('/oauth2/v2.0/token')) {
+        return new Response(
+          JSON.stringify({
+            access_token: 'ms-access-tok',
+            refresh_token: 'ms-refresh-tok',
+            expires_in: 3600,
+            scope: 'openid profile email offline_access User.Read User.Read.All GroupMember.Read.All Mail.Send',
+            id_token: `h.${fakeClaims}.s`,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/me')) {
+        return new Response(
+          JSON.stringify({ id: 'g-owner', displayName: 'Zed Owner', mail: 'owner@zedrex.com', userPrincipalName: 'owner@zedrex.com' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/organization')) {
+        return new Response(
+          JSON.stringify({ value: [{ id: 'org-1', displayName: 'Zed Rex', verifiedDomains: [{ name: 'zedrex.com', isDefault: true }] }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/users/')) {
+        return new Response('', { status: 404 });
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/users?')) {
+        return new Response(
+          JSON.stringify({
+            value: [
+              {
+                id: 'g-owner',
+                displayName: 'Zed Owner',
+                givenName: 'Zed',
+                surname: 'Owner',
+                mail: 'owner@zedrex.com',
+                jobTitle: 'Founder',
+                department: 'Executive',
+                companyName: 'Zed Rex',
+                accountEnabled: true,
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/groups?')) {
+        return new Response(
+          JSON.stringify({ value: [{ id: 'grp-1', displayName: 'All Company', members: [{ id: 'g-owner' }] }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return originalFetch(input, init);
+    }) as typeof fetch;
+
+    const cbRes = await originalFetch(
+      `${base}/api/auth/microsoft/callback?code=auth-code-xyz&state=${encodeURIComponent(loginData.state)}`,
+      { redirect: 'manual' }
+    );
+    assert.equal(cbRes.status, 302);
+    const loc = cbRes.headers.get('location') || '';
+    assert.ok(loc.includes('m365=connected'));
+    assert.ok(loc.includes('m365_synced=1'));
+
+    // Verify D1/SQLite connection + synced Zed Rex domain + owner@zedrex.com user
+    const conn = getOAuthConnection(db, primaryTenantId);
+    assert.equal(conn?.accountEmail, 'owner@zedrex.com');
+    assert.equal(getPrimaryTenant(db).primaryDomain, 'zedrex.com');
+    const syncedOwner = listUsers(db).find((u) => u.email === 'owner@zedrex.com');
+    assert.ok(syncedOwner && syncedOwner.groups.includes('All Company'));
+
+    const postStatus = await originalFetch(`${base}/api/auth/microsoft/status`).then((r) => r.json());
+    assert.equal(postStatus.status.connected, true);
+    assert.equal(postStatus.status.canSendMail, true);
+    assert.equal(postStatus.status.accountEmail, 'owner@zedrex.com');
+
+    // 4. Disconnect clears stored connection
+    const discRes = await originalFetch(`${base}/api/auth/microsoft/disconnect`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tenantId: primaryTenantId }),
+    });
+    assert.equal(discRes.status, 200);
+    assert.equal(getOAuthConnection(db, primaryTenantId), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+    process.env.MS_TENANT_ID = prevEnv.MS_TENANT_ID;
+    process.env.MS_CLIENT_ID = prevEnv.MS_CLIENT_ID;
+    process.env.MS_CLIENT_SECRET = prevEnv.MS_CLIENT_SECRET;
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
