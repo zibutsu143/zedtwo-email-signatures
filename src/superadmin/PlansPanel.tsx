@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Check, Edit3, Eye, EyeOff, Layers, Plus, Trash2, X } from 'lucide-react';
 import { superadminApi } from './superadminApi.ts';
-import { formatMvr } from '../utils/currency.ts';
+import { formatMvr, formatSeatRange } from '../utils/currency.ts';
 import type { SubscriptionPlan } from '../types/models.ts';
 
 interface PlansPanelProps {
@@ -180,7 +180,7 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
                 <div>
                   <span className="text-[#98AEB1]">Seats Range:</span>{' '}
                   <span className="text-[#FFFFFB] font-medium">
-                    {p.minSeats} &ndash; {p.maxSeats}
+                    {formatSeatRange(p.minSeats, p.maxSeats, false)}
                   </span>
                 </div>
                 <div>

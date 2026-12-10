@@ -68,8 +68,10 @@ export function SuperAdminLogin({ platformName, onAuthenticated }: SuperAdminLog
 
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-[#E6ECEE] mb-1.5">Username</label>
+              <label htmlFor="sa-username" className="block text-xs font-medium text-[#E6ECEE] mb-1.5">Username</label>
               <input
+                id="sa-username"
+                name="username"
                 type="text"
                 autoComplete="username"
                 required
@@ -81,9 +83,11 @@ export function SuperAdminLogin({ platformName, onAuthenticated }: SuperAdminLog
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#E6ECEE] mb-1.5">Password</label>
+              <label htmlFor="sa-password" className="block text-xs font-medium text-[#E6ECEE] mb-1.5">Password</label>
               <div className="relative">
                 <input
+                  id="sa-password"
+                  name="password"
                   type="password"
                   autoComplete="current-password"
                   required

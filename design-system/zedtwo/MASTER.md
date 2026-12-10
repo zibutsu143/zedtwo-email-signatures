@@ -9,20 +9,20 @@
 
 | Token / CSS Variable | Name | Hex / Value | WCAG AA Role |
 |---|---|---|---|
-| `--zt-bg` / `--color-background` | Tetsu-kon (Canvas) | `#17184B` | Root page background, app backdrop |
+| `--zt-bg` / `--bg-canvas` / `--color-background` | Tetsu-kon (Canvas) | `#17184B` | Root page background, app backdrop |
 | `--zt-surface-1` | Deep Tetsu-kon (Shell) | `#12143D` | Top bar, sidebars, table headers, drawers |
-| `--zt-surface-2` / `--color-card` | Ai-nezumi (Surface / Card) | `#2B374B` | Primary cards, panels, modals |
+| `--zt-surface-2` / `--bg-surface` / `--color-card` | Ai-nezumi (Surface / Card) | `#2B374B` | Primary cards, panels, modals |
 | `--zt-surface-3` / `--color-muted` | Kachi-iro Slate (Sub-surface) | `#232B45` | Secondary buttons, muted wells, inactive pills |
 | `--zt-surface-hover` | Elevated Hover | `#36455E` | Hover background on slate surfaces |
 | `--zt-input-bg` | Deep Indigo Input Well | `#141742` | `<input>`, `<select>`, `<textarea>` wells |
 | `--zt-border` | Structural Border | `#3D4F69` | Subtle card & table hairlines |
-| `--zt-border-strong` / `--color-border` | Minato-nezumi (Strong Border) | `#80989B` | Interactive input/card borders (`3.93:1` on Card, `5.42:1` on Canvas) |
-| `--zt-text` / `--color-foreground` | Gofun-iro (Primary Ink) | `#FFFFFB` | Primary headings & copy (`16.51:1` on Canvas, `11.97:1` on Card) |
+| `--zt-border-strong` / `--border-subtle` / `--color-border` | Minato-nezumi (Strong Border) | `#80989B` | Interactive input/card borders (`3.93:1` on Card, `5.42:1` on Canvas) |
+| `--zt-text` / `--text-primary` / `--color-foreground` | Gofun-iro (Primary Ink) | `#FFFFFB` | Primary headings & copy (`16.51:1` on Canvas, `11.97:1` on Card) |
 | `--zt-text-secondary` | Soft Gofun | `#E6ECEE` | Secondary body copy (`13.87:1` on Canvas, `10.05:1` on Card) |
-| `--zt-text-muted` / `--color-muted-foreground` | Minato-nezumi AA | `#98AEB1` | Muted labels on `#2B374B` cards (`5.15:1` AA) and `#17184B` canvas (`7.11:1` AA) |
-| `--zt-accent` / `--color-primary` | Hanada-iro (Primary Accent) | `#2792C3` | Primary CTAs, active tabs, brand highlights |
+| `--zt-text-muted` / `--text-muted-aa` / `--color-muted-foreground` | Minato-nezumi AA | `#98AEB1` | Muted labels on `#2B374B` cards (`5.15:1` AA) and `#17184B` canvas (`7.11:1` AA) |
+| `--zt-accent` / `--accent-primary` / `--color-primary` | Hanada-iro (Primary Accent) | `#2792C3` | Primary CTAs, active tabs, brand highlights |
 | `--zt-on-accent` / `--color-on-primary` | Tetsu-kon Ink on Primary | `#17184B` | **Mandatory text color on `#2792C3` fill** (`4.72:1` AA; never `#FFFFFF`) |
-| `--zt-accent-hover` / `--color-secondary` | Asagi-iro (Secondary Accent / Ring) | `#33A6B8` | Hover fill (`5.74:1` w/ `#17184B`), `:focus-visible` outline & active rings |
+| `--zt-accent-hover` / `--accent-subtle` / `--color-secondary` | Asagi-iro (Secondary Accent / Ring) | `#33A6B8` | Hover fill (`5.74:1` w/ `#17184B`), `:focus-visible` outline & `--color-ring` |
 | `--zt-link` | Accessible Cyan-Indigo Link | `#5EC4D4` | Inline links & active label text on `#2B374B` cards (`5.90:1` AA) |
 | `--color-destructive` | Coral Danger | `#F87171` | Destructive CTA fill (`5.98:1` on Canvas; text `#17184B`, alert ink `#FCA5A5`) |
 

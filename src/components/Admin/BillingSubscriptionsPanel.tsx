@@ -11,7 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { api } from '../../api/client.ts';
-import { formatMvr, getOrderAmountMvr } from '../../utils/currency.ts';
+import { formatMvr, formatSeatRange, getOrderAmountMvr } from '../../utils/currency.ts';
 import type {
   LicenseStatusSummary,
   SubscriptionOrder,
@@ -482,7 +482,7 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
                       <span className="text-[11px] font-normal text-[#98AEB1]"> / seat / mo</span>
                     </div>
                     <div className="text-[11px] text-[#98AEB1] mt-0.5 tabular-nums">
-                      {plan.minSeats}–{plan.maxSeats.toLocaleString()} seats &bull;{' '}
+                      {formatSeatRange(plan.minSeats, plan.maxSeats)} &bull;{' '}
                       {plan.annualDiscountPercent}% annual off
                     </div>
                     <ul className="mt-3 space-y-1.5 text-[11px] text-[#E6ECEE]">
@@ -533,25 +533,29 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
           </div>
 
           <div className="text-xs">
-            <label className="block font-semibold text-[#E6ECEE] mb-1">Selected Plan</label>
+            <label htmlFor="zt-billing-plan" className="block font-semibold text-[#E6ECEE] mb-1">Selected Plan</label>
             <select
+              id="zt-billing-plan"
+              name="checkoutPlanId"
               value={selectedPlan?.id || ''}
               onChange={(e) => setCheckoutPlanId(e.target.value)}
               className="zt-input py-1.5 text-xs"
             >
               {plans.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({p.minSeats}–{p.maxSeats.toLocaleString()} seats)
+                  {p.name} ({formatSeatRange(p.minSeats, p.maxSeats)})
                 </option>
               ))}
             </select>
           </div>
 
           <div className="text-xs">
-            <label className="block font-semibold text-[#E6ECEE] mb-1">
-              License Seats ({selectedPlan?.minSeats ?? 1}–{selectedPlan?.maxSeats.toLocaleString() ?? 10000})
+            <label htmlFor="zt-billing-seats" className="block font-semibold text-[#E6ECEE] mb-1">
+              License Seats ({formatSeatRange(selectedPlan?.minSeats ?? 1, selectedPlan?.maxSeats ?? 10000, false)})
             </label>
             <input
+              id="zt-billing-seats"
+              name="seats"
               type="number"
               required
               min={selectedPlan?.minSeats ?? 1}

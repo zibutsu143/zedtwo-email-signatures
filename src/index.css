@@ -1,19 +1,44 @@
 @import "tailwindcss";
 
 :root {
-  --zt-bg: #17184B;
+  /* UI/UX Pro Max registry tokens: Edo Iron & Slate */
+  --bg-canvas: #17184B;
+  --bg-surface: #2B374B;
+  --accent-primary: #2792C3;
+  --accent-subtle: #33A6B8;
+  --text-primary: #FFFFFB;
+  --text-muted: #80989B;
+  --text-muted-aa: #98AEB1;
+  --border-subtle: #80989B;
+
+  /* Semantic design-system tokens */
+  --color-background: var(--bg-canvas);
+  --color-card: var(--bg-surface);
+  --color-primary: var(--accent-primary);
+  --color-on-primary: #17184B;
+  --color-secondary: var(--accent-subtle);
+  --color-accent: var(--accent-subtle);
+  --color-foreground: var(--text-primary);
+  --color-muted: #232B45;
+  --color-muted-foreground: var(--text-muted-aa);
+  --color-border: var(--border-subtle);
+  --color-destructive: #F87171;
+  --color-ring: var(--accent-subtle);
+
+  /* Component palette variables */
+  --zt-bg: var(--bg-canvas);
   --zt-surface-1: #12143D;
-  --zt-surface-2: #2B374B;
+  --zt-surface-2: var(--bg-surface);
   --zt-surface-3: #232B45;
   --zt-surface-hover: #36455E;
   --zt-input-bg: #141742;
   --zt-border: #3D4F69;
-  --zt-border-strong: #80989B;
-  --zt-text: #FFFFFB;
+  --zt-border-strong: var(--border-subtle);
+  --zt-text: var(--text-primary);
   --zt-text-secondary: #E6ECEE;
-  --zt-text-muted: #98AEB1;
-  --zt-accent: #2792C3;
-  --zt-accent-hover: #33A6B8;
+  --zt-text-muted: var(--text-muted-aa);
+  --zt-accent: var(--accent-primary);
+  --zt-accent-hover: var(--accent-subtle);
   --zt-on-accent: #17184B;
   --zt-link: #5EC4D4;
   color-scheme: dark;

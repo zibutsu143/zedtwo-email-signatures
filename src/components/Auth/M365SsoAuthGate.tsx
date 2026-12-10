@@ -12,7 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { api } from '../../api/client.ts';
-import { formatMvr } from '../../utils/currency.ts';
+import { formatMvr, formatSeatRange } from '../../utils/currency.ts';
 import type { AppId, AppOriginMap, SubscriptionPlan } from '../../types/models.ts';
 
 interface M365SsoAuthGateProps {
@@ -228,11 +228,14 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-[#98AEB1] mb-1.5">
+                <label htmlFor="zt-sso-login-hint" className="block text-[11px] font-semibold text-[#98AEB1] mb-1.5">
                   Work Email (optional hint)
                 </label>
                 <input
+                  id="zt-sso-login-hint"
+                  name="loginHint"
                   type="email"
+                  autoComplete="email"
                   value={loginHint}
                   onChange={(e) => setLoginHint(e.target.value)}
                   placeholder="owner@yourcompany.com"
@@ -333,7 +336,7 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                             <span className="text-[11px] text-[#98AEB1] whitespace-nowrap">/ seat / mo</span>
                           </div>
                           <div className="text-[11px] text-[#98AEB1] mt-0.5 tabular-nums">
-                            {plan.minSeats}–{plan.maxSeats.toLocaleString()} seats
+                            {formatSeatRange(plan.minSeats, plan.maxSeats)}
                           </div>
                           <ul className="mt-3 space-y-1.5 text-[11px] text-[#E6ECEE]">
                             {plan.features.map((f) => (
@@ -358,11 +361,15 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#98AEB1] mb-1">
+                  <label htmlFor="zt-signup-org" className="block text-[11px] font-semibold text-[#98AEB1] mb-1">
                     <Building2 className="w-3 h-3 inline mr-1" aria-hidden="true" />
                     Company / Tenant Name
                   </label>
                   <input
+                    id="zt-signup-org"
+                    name="organizationName"
+                    type="text"
+                    autoComplete="organization"
                     required
                     value={organizationName}
                     onChange={(e) => setOrganizationName(e.target.value)}
@@ -372,12 +379,15 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#98AEB1] mb-1">
+                  <label htmlFor="zt-signup-email" className="block text-[11px] font-semibold text-[#98AEB1] mb-1">
                     Billing &amp; M365 Admin Email
                   </label>
                   <input
+                    id="zt-signup-email"
+                    name="billingEmail"
                     required
                     type="email"
+                    autoComplete="email"
                     value={billingEmail}
                     onChange={(e) => setBillingEmail(e.target.value)}
                     placeholder="admin@acmecorp.com"
@@ -386,11 +396,13 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#98AEB1] mb-1">
+                  <label htmlFor="zt-signup-seats" className="block text-[11px] font-semibold text-[#98AEB1] mb-1">
                     <Users className="w-3 h-3 inline mr-1" aria-hidden="true" />
-                    Licensed Mailbox Seats ({selectedPlan?.minSeats ?? 1}–{selectedPlan?.maxSeats.toLocaleString() ?? 1000})
+                    Licensed Mailbox Seats ({formatSeatRange(selectedPlan?.minSeats ?? 1, selectedPlan?.maxSeats ?? 1000, false)})
                   </label>
                   <input
+                    id="zt-signup-seats"
+                    name="seats"
                     type="number"
                     required
                     min={selectedPlan?.minSeats ?? 1}
@@ -401,8 +413,10 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                   />
                 </div>
 
-                <label className="flex items-center gap-2 text-xs text-[#E6ECEE] cursor-pointer pt-1">
+                <label htmlFor="zt-signup-trial" className="flex items-center gap-2 text-xs text-[#E6ECEE] cursor-pointer pt-1">
                   <input
+                    id="zt-signup-trial"
+                    name="startAsTrial"
                     type="checkbox"
                     checked={startAsTrial}
                     onChange={(e) => setStartAsTrial(e.target.checked)}
@@ -413,10 +427,13 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
 
                 {!startAsTrial && (
                   <div>
-                    <label className="block text-[11px] font-semibold text-[#98AEB1] mb-1">
+                    <label htmlFor="zt-signup-card" className="block text-[11px] font-semibold text-[#98AEB1] mb-1">
                       Payment Method Reference
                     </label>
                     <input
+                      id="zt-signup-card"
+                      name="cardLast4"
+                      type="text"
                       value={cardLast4}
                       onChange={(e) => setCardLast4(e.target.value)}
                       placeholder="Visa •••• 4242"
