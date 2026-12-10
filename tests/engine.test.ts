@@ -6,27 +6,58 @@ import {
   consumeOAuthState,
   getOAuthConnection,
   getPrimaryTenant,
+  listAdmins,
   listConditionalPlaceholders,
   listRules,
   listUsers,
   resetDbForTesting,
+  saveAuthSession,
   saveOAuthState,
 } from '../server/db.ts';
 import { htmlToPlainText } from '../server/engine/htmlToPlainText.ts';
 import { resolvePlaceholders } from '../server/engine/placeholderEngine.ts';
 import { evaluateRules } from '../server/engine/ruleEngine.ts';
 import { createApp } from '../server/index.ts';
+import {
+  isAllowedReturnOrigin,
+  resolveAppFromHost,
+  resolveAppOriginMap,
+  resolveAppTargetUrl,
+  shouldOpenInSeparateWindow,
+} from '../server/services/appUrls.ts';
 import { extractInlineDataUris } from '../server/services/mailer.ts';
 import {
   buildMicrosoftAuthorizeUrl,
   computePkceChallenge,
   parseJwtPayload,
 } from '../server/services/microsoftGraph.ts';
+import { createSessionRecord, SESSION_COOKIE_NAME } from '../server/services/ssoService.ts';
 
 function setupMemoryDb() {
   const db = new DatabaseSync(':memory:');
   resetDbForTesting(db);
   return db;
+}
+
+function mintTestAuthCookie(db: DatabaseSync, email = 'elena.rostova@northwind.io'): string {
+  const tenant = getPrimaryTenant(db);
+  const session = createSessionRecord({
+    userEmail: email,
+    userName: 'Test Admin',
+    tenant,
+    admins: listAdmins(db),
+    users: listUsers(db),
+    forceOwner: true,
+  });
+  saveAuthSession(db, session);
+  return `${SESSION_COOKIE_NAME}=${encodeURIComponent(session.id)}`;
+}
+
+function extractSessionCookieHeader(res: Response): string {
+  const raw = res.headers.get('set-cookie') || '';
+  const match = raw.match(/zedtwo_session=([^;]+)/);
+  assert.ok(match, `Expected zedtwo_session cookie in Set-Cookie header, got "${raw}"`);
+  return `zedtwo_session=${match[1]}`;
 }
 
 test('placeholderEngine resolves user attributes, {RT} blank removal, conditionals, and QR codes', async () => {
@@ -136,7 +167,8 @@ test('htmlToPlainText and extractInlineDataUris produce clean output', () => {
 });
 
 test('HTTP API supports survey ratings updating Insights, tracked link clicks, and Outlook manifest', async () => {
-  setupMemoryDb();
+  const db = setupMemoryDb();
+  const authCookie = mintTestAuthCookie(db);
   const app = createApp();
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, resolve));
@@ -144,10 +176,14 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
   const base = `http://127.0.0.1:${addr.port}`;
 
   try {
-    // 1. Live CSAT rating via /survey/:id/rate
-    const beforeInsights = await fetch(`${base}/api/insights/survey-support-csat`).then((r) =>
-      r.json()
-    );
+    // 0. Protected endpoints reject unauthenticated calls while public endpoints remain reachable
+    const unauthRes = await fetch(`${base}/api/tenants`);
+    assert.equal(unauthRes.status, 401);
+
+    // 1. Live CSAT rating via /survey/:id/rate (public) & Insights (authenticated)
+    const beforeInsights = await fetch(`${base}/api/insights/survey-support-csat`, {
+      headers: { Cookie: authCookie },
+    }).then((r) => r.json());
     const rateRes = await fetch(
       `${base}/survey/survey-support-csat/rate?score=5&sender=marcus.chen@northwind.io&recipient=vip@client.com`
     );
@@ -155,17 +191,21 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
     const rateHtml = await rateRes.text();
     assert.ok(rateHtml.includes('Thank you for your feedback!'));
 
-    const afterInsights = await fetch(`${base}/api/insights/survey-support-csat`).then((r) =>
-      r.json()
-    );
+    const afterInsights = await fetch(`${base}/api/insights/survey-support-csat`, {
+      headers: { Cookie: authCookie },
+    }).then((r) => r.json());
     assert.equal(afterInsights.summary.totalValid, beforeInsights.summary.totalValid + 1);
 
     // 2. Tracked link redirect increments clicks
-    const linksBefore = await fetch(`${base}/api/links`).then((r) => r.json());
+    const linksBefore = await fetch(`${base}/api/links`, { headers: { Cookie: authCookie } }).then((r) =>
+      r.json()
+    );
     const firstLink = linksBefore.links[0];
     const clickRes = await fetch(`${base}/t/${firstLink.id}`, { redirect: 'manual' });
     assert.equal(clickRes.status, 302);
-    const linksAfter = await fetch(`${base}/api/links`).then((r) => r.json());
+    const linksAfter = await fetch(`${base}/api/links`, { headers: { Cookie: authCookie } }).then((r) =>
+      r.json()
+    );
     const updatedLink = linksAfter.links.find((l: { id: string }) => l.id === firstLink.id);
     assert.equal(updatedLink.clicks, firstLink.clicks + 1);
 
@@ -228,11 +268,15 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
     assert.equal(composeSig.insert, true);
     assert.equal(composeSig.disableNative, true);
     assert.ok(composeSig.html.includes('zedtwo-signature') && composeSig.html.includes('David Johnson'));
-    const tenantsAfterIos = await fetch(`${base}/api/tenants`).then((r) => r.json());
+    const tenantsAfterIos = await fetch(`${base}/api/tenants`, {
+      headers: { Cookie: authCookie },
+    }).then((r) => r.json());
     assert.equal(tenantsAfterIos.tenants[0].m365Provisioning.lastAddinPlatform, 'iOS');
     assert.equal(tenantsAfterIos.tenants[0].m365Provisioning.deployedVersion, '1.0.5.0');
 
-    const telemetryRes = await fetch(`${base}/api/outlook-addin/telemetry`).then((r) => r.json());
+    const telemetryRes = await fetch(`${base}/api/outlook-addin/telemetry`, {
+      headers: { Cookie: authCookie },
+    }).then((r) => r.json());
     assert.ok(telemetryRes.events.some((e: { stage: string }) => e.stage === 'commands_html_get'));
     assert.ok(telemetryRes.events.some((e: { stage: string; platform: string }) => e.stage === 'compose_signature' && e.platform === 'iOS'));
 
@@ -245,7 +289,7 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
     // 4. Mail send simulator
     const mailRes = await fetch(`${base}/api/mail/send`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Cookie: authCookie },
       body: JSON.stringify({
         fromEmail: 'sofia.alvarez@northwind.io',
         toEmails: ['buyer@acme.com'],
@@ -393,9 +437,17 @@ test('Microsoft 365 OAuth 2.0 PKCE, callback, Graph user/group sync, and disconn
       { redirect: 'manual' }
     );
     assert.equal(cbRes.status, 302);
+    const sessionCookie = extractSessionCookieHeader(cbRes);
     const loc = cbRes.headers.get('location') || '';
     assert.ok(loc.includes('m365=connected'));
     assert.ok(loc.includes('m365_synced=1'));
+
+    // Verify M365 SSO session is active using returned cookie
+    const sessionRes = await originalFetch(`${base}/api/auth/session`, {
+      headers: { Cookie: sessionCookie },
+    }).then((r) => r.json());
+    assert.equal(sessionRes.authenticated, true);
+    assert.equal(sessionRes.user.email, 'owner@zedrex.com');
 
     // Verify D1/SQLite connection + synced Zed Rex domain + owner@zedrex.com user
     const conn = getOAuthConnection(db, primaryTenantId);
@@ -412,7 +464,7 @@ test('Microsoft 365 OAuth 2.0 PKCE, callback, Graph user/group sync, and disconn
     // 4. Disconnect clears stored connection
     const discRes = await originalFetch(`${base}/api/auth/microsoft/disconnect`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
       body: JSON.stringify({ tenantId: primaryTenantId }),
     });
     assert.equal(discRes.status, 200);
@@ -505,6 +557,7 @@ test('Multi-tenant client onboarding auto-provisions tenant, rules, heartbeat ve
       { redirect: 'manual' }
     );
     assert.equal(cbRes.status, 302);
+    const sessionCookie = extractSessionCookieHeader(cbRes);
     const loc = cbRes.headers.get('location') || '';
     assert.ok(loc.includes('m365=connected'));
     assert.ok(loc.includes('m365_tenant_id=tenant-99999999'));
@@ -522,14 +575,19 @@ test('Multi-tenant client onboarding auto-provisions tenant, rules, heartbeat ve
     assert.ok(composeJson.ruleName.includes('New Client Corp'));
 
     // 3. Verify provisioning checklist reports all 5 checks passing
-    const verifyRes = await originalFetch(`${base}/api/tenants/tenant-99999999/verify-provisioning`, { method: 'POST' });
+    const verifyRes = await originalFetch(`${base}/api/tenants/tenant-99999999/verify-provisioning`, {
+      method: 'POST',
+      headers: { Cookie: sessionCookie },
+    });
     assert.equal(verifyRes.status, 200);
     const verifyJson = await verifyRes.json();
     assert.equal(verifyJson.ok, true);
     assert.equal(verifyJson.checks.every((c: { ok: boolean }) => c.ok), true);
 
     // 4. Downloadable PowerShell deploy script targets client's domain & live manifest URL
-    const ps1Res = await originalFetch(`${base}/api/tenants/tenant-99999999/deploy-addin.ps1`);
+    const ps1Res = await originalFetch(`${base}/api/tenants/tenant-99999999/deploy-addin.ps1`, {
+      headers: { Cookie: sessionCookie },
+    });
     assert.equal(ps1Res.status, 200);
     const ps1 = await ps1Res.text();
     assert.ok(ps1.includes('Connect-ExchangeOnline -Organization "newclient.example"'));
@@ -545,6 +603,8 @@ test('Multi-tenant client onboarding auto-provisions tenant, rules, heartbeat ve
 });
 
 test('PUT /api/rules/:id immediately reflects updated signature HTML across rules, render, simulate, and compose-signature', async () => {
+  const db = setupMemoryDb();
+  const authCookie = mintTestAuthCookie(db);
   const { createApp } = await import('../server/index.ts');
   const app = createApp();
   const server = http.createServer(app);
@@ -557,7 +617,7 @@ test('PUT /api/rules/:id immediately reflects updated signature HTML across rule
     // 1. Create an outlook rule with highest priority so compose-signature picks it up cleanly
     const createRes = await fetch(`${base}/api/rules`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Cookie: authCookie },
       body: JSON.stringify({
         kind: 'outlook',
         name: 'Edit Persistence Verification Rule',
@@ -576,7 +636,7 @@ test('PUT /api/rules/:id immediately reflects updated signature HTML across rule
     const updatedSubsequent = '<p>Short Reply — {First name}</p>';
     const putRes = await fetch(`${base}/api/rules/${created.id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Cookie: authCookie },
       body: JSON.stringify({
         ...created,
         design: {
@@ -597,7 +657,7 @@ test('PUT /api/rules/:id immediately reflects updated signature HTML across rule
     // 3. Partial design PUT preserves sibling design fields instead of wiping them
     const partialPutRes = await fetch(`${base}/api/rules/${created.id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Cookie: authCookie },
       body: JSON.stringify({
         design: {
           primaryHtml: '<p>Updated V2 — {First name}</p>',
@@ -611,7 +671,7 @@ test('PUT /api/rules/:id immediately reflects updated signature HTML across rule
     assert.equal(afterPartial.design.headerHtml, '<div>Quarterly Header</div>');
 
     // 4. GET /api/rules returns non-cached list with the updated design
-    const listRes = await fetch(`${base}/api/rules`);
+    const listRes = await fetch(`${base}/api/rules`, { headers: { Cookie: authCookie } });
     assert.equal(listRes.status, 200);
     assert.equal(listRes.headers.get('cache-control'), 'no-store, max-age=0, must-revalidate');
     const { rules } = await listRes.json();
@@ -621,13 +681,15 @@ test('PUT /api/rules/:id immediately reflects updated signature HTML across rule
     assert.equal(fetchedRule.design.headerHtml, '<div>Quarterly Header</div>');
 
     // 5. Render, Simulate & Outlook compose-signature reflect edits immediately
-    const { users } = await fetch(`${base}/api/directory/users`).then((r) => r.json());
-    const testUser = users[0] as { email: string; firstName: string };
+    const { users } = await fetch(`${base}/api/directory/users`, {
+      headers: { Cookie: authCookie },
+    }).then((r) => r.json());
+    const testUser = (users.find((u: { preferredOutlookSignatureId?: string }) => !u.preferredOutlookSignatureId) ?? users[0]) as { email: string; firstName: string };
     assert.ok(testUser?.email);
 
     const renderRes = await fetch(`${base}/api/rules/${created.id}/render`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Cookie: authCookie },
       body: JSON.stringify({ userEmail: testUser.email }),
     });
     assert.equal(renderRes.status, 200);
@@ -636,7 +698,7 @@ test('PUT /api/rules/:id immediately reflects updated signature HTML across rule
 
     const simRes = await fetch(`${base}/api/rules/simulate`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Cookie: authCookie },
       body: JSON.stringify({
         fromEmail: testUser.email,
         toEmails: ['ext@partner.org'],
@@ -678,8 +740,266 @@ test('PUT /api/rules/:id immediately reflects updated signature HTML across rule
     assert.ok(composedReply.html.includes(`Short Reply — ${testUser.firstName}`));
   } finally {
     if (createdId) {
-      await fetch(`${base}/api/rules/${createdId}`, { method: 'DELETE' }).catch(() => {});
+      await fetch(`${base}/api/rules/${createdId}`, {
+        method: 'DELETE',
+        headers: { Cookie: authCookie },
+      }).catch(() => {});
     }
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('Multi-subdomain routing, separate-window policy, M365 SSO auth gating, and cross-subdomain SSO ticket handoff', async () => {
+  // 1. Subdomain detection & origin map across localhost and *.workers.dev
+  assert.equal(resolveAppFromHost('zedtwo-admin.maldives.workers.dev'), 'admin');
+  assert.equal(resolveAppFromHost('zedtwo-signatures.maldives.workers.dev'), 'signatures');
+  assert.equal(resolveAppFromHost('admin.localhost'), 'admin');
+  assert.equal(resolveAppFromHost('signatures.localhost'), 'signatures');
+  assert.equal(shouldOpenInSeparateWindow('admin', 'signatures'), true);
+  assert.equal(shouldOpenInSeparateWindow('signatures', 'admin'), true);
+  assert.equal(shouldOpenInSeparateWindow('admin', 'admin'), false);
+
+  const workerMap = resolveAppOriginMap({
+    currentOrigin: 'https://zedtwo-admin.maldives.workers.dev',
+  });
+  assert.equal(workerMap.admin, 'https://zedtwo-admin.maldives.workers.dev');
+  assert.equal(workerMap.signatures, 'https://zedtwo-signatures.maldives.workers.dev');
+  assert.equal(workerMap.authBroker, 'https://zedtwo-email-signatures.maldives.workers.dev');
+  assert.equal(
+    isAllowedReturnOrigin('https://zedtwo-signatures.maldives.workers.dev', workerMap, workerMap.admin),
+    true
+  );
+  assert.equal(
+    isAllowedReturnOrigin('https://evil.attacker.example', workerMap, workerMap.admin),
+    false
+  );
+
+  const localMap = resolveAppOriginMap({ currentOrigin: 'http://admin.localhost:5173' });
+  assert.equal(localMap.admin, 'http://admin.localhost:5173');
+  assert.equal(localMap.signatures, 'http://signatures.localhost:5173');
+  assert.equal(
+    resolveAppTargetUrl('signatures', workerMap, workerMap.admin),
+    'https://zedtwo-signatures.maldives.workers.dev/'
+  );
+
+  // 2. SSO session gating, /api/auth/sso/open -> /api/auth/sso/complete single-use handoff, and logout
+  const db = setupMemoryDb();
+  const app = createApp();
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address() as { port: number };
+  const base = `http://127.0.0.1:${addr.port}`;
+
+  try {
+    const anonSess = await fetch(`${base}/api/auth/session`).then((r) => r.json());
+    assert.equal(anonSess.authenticated, false);
+    assert.equal((await fetch(`${base}/api/rules`)).status, 401);
+
+    const adminCookie = mintTestAuthCookie(db);
+    const openRes = await fetch(`${base}/api/auth/sso/open?targetApp=signatures`, {
+      headers: { Cookie: adminCookie },
+      redirect: 'manual',
+    });
+    assert.equal(openRes.status, 302);
+    const handoffLoc = openRes.headers.get('location') || '';
+    assert.ok(handoffLoc.includes('/api/auth/sso/complete?sso_ticket='));
+
+    const completeRes = await fetch(handoffLoc, { redirect: 'manual' });
+    assert.equal(completeRes.status, 302);
+    const sigCookie = extractSessionCookieHeader(completeRes);
+    assert.equal((await fetch(`${base}/api/rules`, { headers: { Cookie: sigCookie } })).status, 200);
+
+    // Reusing single-use sso_ticket fails
+    const replayRes = await fetch(handoffLoc, { redirect: 'manual' });
+    assert.ok((replayRes.headers.get('location') || '').includes('sso_error=invalid_ticket'));
+
+    // Logout revokes session everywhere
+    await fetch(`${base}/api/auth/logout`, { method: 'POST', headers: { Cookie: sigCookie } });
+    assert.equal((await fetch(`${base}/api/rules`, { headers: { Cookie: sigCookie } })).status, 401);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('Subscription plans, self-serve signup checkout, license limit blocking, and seat upgrade enforcement', async () => {
+  const db = setupMemoryDb();
+  const app = createApp();
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address() as { port: number };
+  const base = `http://127.0.0.1:${addr.port}`;
+
+  const prevEnv = {
+    MS_TENANT_ID: process.env.MS_TENANT_ID,
+    MS_CLIENT_ID: process.env.MS_CLIENT_ID,
+    MS_CLIENT_SECRET: process.env.MS_CLIENT_SECRET,
+  };
+  const originalFetch = globalThis.fetch;
+
+  try {
+    process.env.MS_TENANT_ID = '858b64cd-46ed-4a4b-aff4-2376f5d7e7f8';
+    process.env.MS_CLIENT_ID = '1e875eee-5cbd-4b0f-ab18-1b93fe18360d';
+    process.env.MS_CLIENT_SECRET = 'secret-test';
+
+    // 1. Public plans list available before authentication
+    const publicPlans = await originalFetch(`${base}/api/billing/plans`).then((r) => r.json());
+    assert.ok(publicPlans.plans.some((p: { id: string }) => p.id === 'plan-starter'));
+
+    // 2. Unauthenticated user submits signup-intent for 7-seat Starter subscription
+    const signupRes = await originalFetch(`${base}/api/billing/signup-intent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        organizationName: 'Beta Wave Ltd',
+        billingEmail: 'founder@betawave.example',
+        planId: 'plan-starter',
+        billingCycle: 'monthly',
+        seats: 7,
+        startAsTrial: false,
+        paymentMethodLabel: 'Visa •••• 9999',
+      }),
+    });
+    assert.equal(signupRes.status, 201);
+    const signupJson = await signupRes.json();
+    assert.equal(signupJson.pricing.totalAmountUsd, 10.5);
+
+    // 3. Complete M365 onboard link with signupIntentId -> provisions tenant, activates subscription, and records order
+    const onboardUrl = new URL(signupJson.m365OnboardUrl);
+    onboardUrl.searchParams.set('mode', 'json');
+    const startAuth = await originalFetch(`${base}${onboardUrl.pathname}${onboardUrl.search}`).then((r) =>
+      r.json()
+    );
+    const betaTid = 'bbbbbbbb-1111-2222-3333-444444444444';
+    const betaClaims = Buffer.from(
+      JSON.stringify({ oid: 'beta-oid', tid: betaTid, preferred_username: 'founder@betawave.example', name: 'Beta Founder' })
+    ).toString('base64url');
+
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const targetUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (targetUrl.startsWith(base)) return originalFetch(input, init);
+      if (targetUrl.includes('/oauth2/v2.0/token')) {
+        return new Response(
+          JSON.stringify({
+            access_token: 'beta-access',
+            refresh_token: 'beta-refresh',
+            expires_in: 3600,
+            scope: 'openid profile email offline_access User.Read User.Read.All',
+            id_token: `h.${betaClaims}.s`,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/me')) {
+        return new Response(
+          JSON.stringify({ id: 'g-beta', displayName: 'Beta Founder', mail: 'founder@betawave.example', userPrincipalName: 'founder@betawave.example' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/organization')) {
+        return new Response(
+          JSON.stringify({ value: [{ id: betaTid, displayName: 'Beta Wave Ltd', verifiedDomains: [{ name: 'betawave.example', isDefault: true }] }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/users/')) {
+        return new Response('', { status: 404 });
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/users?')) {
+        return new Response(
+          JSON.stringify({
+            value: [{ id: 'g-beta', displayName: 'Beta Founder', mail: 'founder@betawave.example', accountEnabled: true }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/groups?')) {
+        return new Response(JSON.stringify({ value: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return originalFetch(input, init);
+    }) as typeof fetch;
+
+    const cbRes = await originalFetch(
+      `${base}/api/auth/microsoft/callback?code=beta-code&state=${encodeURIComponent(startAuth.state)}`,
+      { redirect: 'manual' }
+    );
+    assert.equal(cbRes.status, 302);
+    const betaCookie = extractSessionCookieHeader(cbRes);
+
+    // Overview verifies active 7-seat subscription & paid invoice
+    const overview = await originalFetch(`${base}/api/billing/overview?tenantId=tenant-bbbbbbbb`, {
+      headers: { Cookie: betaCookie },
+    }).then((r) => r.json());
+    assert.equal(overview.tenant.licensesTotal, 7);
+    assert.equal(overview.tenant.plan, 'Starter');
+    assert.equal(overview.orders.length, 1);
+    assert.equal(overview.orders[0].totalAmountUsd, 10.5);
+
+    // 4. Create custom subscription plan
+    const customPlanRes = await originalFetch(`${base}/api/billing/plans`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: betaCookie },
+      body: JSON.stringify({
+        name: 'Custom Studio 20',
+        pricePerSeatMonthly: 2.0,
+        annualDiscountPercent: 10,
+        minSeats: 5,
+        maxSeats: 200,
+      }),
+    });
+    assert.equal(customPlanRes.status, 201);
+    const { plan: customPlan } = await customPlanRes.json();
+
+    // 5. Enforce license limit (6 seed + 1 founder = 7 users == 7 seats => adding 8th blocked with 403!)
+    const overAddRes = await originalFetch(`${base}/api/directory/users`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: betaCookie },
+      body: JSON.stringify({
+        tenantId: 'tenant-bbbbbbbb',
+        firstName: 'Over',
+        lastName: 'Limit',
+        email: 'over@betawave.example',
+      }),
+    });
+    assert.equal(overAddRes.status, 403);
+    const overErr = await overAddRes.json();
+    assert.equal(overErr.code, 'LICENSE_LIMIT_EXCEEDED');
+
+    // Existing signatures continue functioning cleanly even at full/over limit (A3)
+    const composeWhileFull = await originalFetch(`${base}/api/outlook-addin/compose-signature`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fromEmail: 'founder@betawave.example', toEmails: ['ext@partner.org'] }),
+    }).then((r) => r.json());
+    assert.equal(composeWhileFull.insert, true);
+
+    // 6. Upgrade seats via checkout -> unlocks adding 9th user!
+    const upgradeRes = await originalFetch(`${base}/api/billing/checkout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: betaCookie },
+      body: JSON.stringify({
+        tenantId: 'tenant-bbbbbbbb',
+        planId: customPlan.id,
+        billingCycle: 'monthly',
+        seats: 20,
+      }),
+    });
+    assert.equal(upgradeRes.status, 201);
+    const addAfterUpgrade = await originalFetch(`${base}/api/directory/users`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: betaCookie },
+      body: JSON.stringify({
+        tenantId: 'tenant-bbbbbbbb',
+        firstName: 'Ninth',
+        lastName: 'User',
+        email: 'ninth@betawave.example',
+      }),
+    });
+    assert.equal(addAfterUpgrade.status, 201);
+  } finally {
+    globalThis.fetch = originalFetch;
+    process.env.MS_TENANT_ID = prevEnv.MS_TENANT_ID;
+    process.env.MS_CLIENT_ID = prevEnv.MS_CLIENT_ID;
+    process.env.MS_CLIENT_SECRET = prevEnv.MS_CLIENT_SECRET;
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });

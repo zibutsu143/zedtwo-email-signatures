@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client.ts';
 import type { AdminMember, AppId, MicrosoftAuthStatus, SignatureMode, Tenant } from '../../types/models.ts';
+import { BillingSubscriptionsPanel } from './BillingSubscriptionsPanel.tsx';
 
 interface AdminPanelAppProps {
   activeNav: string;
@@ -519,32 +520,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
       )}
 
       {activeNav === 'billing' && (
-        <div className="space-y-4">
-          <h2 className="text-lg font-bold text-[#111827]">Billing &amp; Licensing</h2>
-          <p className="text-sm text-gray-600">
-            Self-hosted local license pool — all signature modes (Cloud, Client, Combo), One-Click CSAT Surveys, Attributes Manager, and Mail Delivery are unlocked without per-seat fees.
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {tenants.map((t) => (
-              <div key={t.id} className="border border-gray-200 rounded-lg p-4 bg-white">
-                <div className="font-bold text-[#111827]">{t.name}</div>
-                <div className="text-xs text-emerald-700 font-medium mt-1">{t.subscriptionStatus}</div>
-                <div className="mt-3 text-sm text-gray-700">
-                  Plan: <span className="font-semibold">{t.plan}</span>
-                </div>
-                <div className="text-sm text-gray-700">
-                  Seats used: <span className="font-semibold">{t.licensesUsed} / {t.licensesTotal}</span>
-                </div>
-                <button
-                  onClick={() => openManageDrawer(t, 'licenses')}
-                  className="mt-3 text-xs text-[#2563eb] font-semibold hover:underline cursor-pointer"
-                >
-                  Adjust seat allocation &rarr;
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
+        <BillingSubscriptionsPanel tenants={tenants} onRefresh={onRefresh} />
       )}
 
       {activeNav === 'service-status' && (
@@ -1266,7 +1242,25 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
 
                 {(drawerTab === 'subscription' || drawerTab === 'licenses') && (
                   <div className="space-y-4">
-                    <h4 className="text-base font-bold">Subscription &amp; Domain Settings</h4>
+                    <h4 className="text-base font-bold">Subscription &amp; License Limit Settings</h4>
+                    <div className="p-3.5 rounded-lg border border-gray-200 bg-gray-50 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div>
+                        <span className="font-bold text-[#111827]">
+                          {selectedTenant.licensesUsed} / {selectedTenant.licensesTotal} seats used
+                        </span>{' '}
+                        ({selectedTenant.subscriptionStatus})
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedTenant(null);
+                          window.dispatchEvent(new CustomEvent('zedtwo:navigate-admin-billing'));
+                        }}
+                        className="px-3 py-1 rounded bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold cursor-pointer"
+                      >
+                        Buy / Upgrade Plan &rarr;
+                      </button>
+                    </div>
                     <div className="grid grid-cols-2 gap-3 text-sm max-w-lg">
                       <div>
                         <label className="block text-xs font-semibold text-gray-600 mb-1">Tenant Name</label>
@@ -1288,10 +1282,12 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         <label className="block text-xs font-semibold text-gray-600 mb-1">Total Licenses</label>
                         <input
                           type="number"
+                          min={1}
                           value={selectedTenant.licensesTotal}
-                          onChange={(e) =>
-                            handlePatchTenant({ licensesTotal: Number(e.target.value) || 1 })
-                          }
+                          onChange={(e) => {
+                            void handlePatchTenant({ licensesTotal: Number(e.target.value) || 1 });
+                            window.dispatchEvent(new CustomEvent('zedtwo:session-refresh'));
+                          }}
                           className="w-full px-3 py-1.5 border border-gray-300 rounded"
                         />
                       </div>
@@ -1304,10 +1300,18 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         />
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded p-3">
-                      <ShieldCheck className="w-4 h-4" />
-                      All enterprise features active and synced locally.
-                    </div>
+                    {selectedTenant.licensesUsed > selectedTenant.licensesTotal ? (
+                      <div className="flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded p-3">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        Directory exceeds licensed seats ({selectedTenant.licensesUsed}/
+                        {selectedTenant.licensesTotal}). Adding new users is blocked until seats are upgraded.
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded p-3">
+                        <ShieldCheck className="w-4 h-4" />
+                        Within licensed seat limit ({selectedTenant.licensesTotal - selectedTenant.licensesUsed} seats remaining).
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

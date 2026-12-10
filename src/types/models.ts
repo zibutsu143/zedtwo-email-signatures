@@ -61,7 +61,14 @@ export interface Tenant {
   msTenantId?: string;
   region: string;
   plan: string;
-  subscriptionStatus: 'Active' | 'Trial (14 days left)' | 'Expired';
+  planId?: string;
+  billingCycle?: 'monthly' | 'annual';
+  billingEmail?: string;
+  subscriptionStatus: 'Active' | 'Trial (14 days left)' | 'Expired' | 'Past Due' | 'Canceled';
+  subscriptionExpiresAt?: string;
+  stripeCustomerId?: string;
+  stripeSubscriptionId?: string;
+  licenseWarning?: string | null;
   licensesTotal: number;
   licensesUsed: number;
   signatureMode: SignatureMode;
@@ -369,9 +376,132 @@ export interface OAuthStateRecord {
   tenantId: string;
   redirectUri: string;
   returnTo: string;
+  returnOrigin?: string;
   createdAt: string;
   onboardNewClient?: boolean;
+  sso?: boolean;
+  signupIntentId?: string;
   authority?: 'tenant' | 'organizations';
+}
+
+export interface SubscriptionPlan {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  pricePerSeatMonthly: number;
+  annualDiscountPercent: number;
+  minSeats: number;
+  maxSeats: number;
+  trialDays: number;
+  features: string[];
+  isPublic: boolean;
+  isCustom?: boolean;
+  createdAt: string;
+}
+
+export interface SubscriptionOrder {
+  id: string;
+  tenantId: string;
+  tenantName: string;
+  planId: string;
+  planName: string;
+  billingCycle: 'monthly' | 'annual';
+  seatsPurchased: number;
+  unitPriceMonthly: number;
+  totalAmountUsd: number;
+  currency: 'USD';
+  status: 'paid' | 'trial' | 'pending' | 'failed' | 'refunded';
+  paymentMethod: string;
+  buyerEmail: string;
+  buyerName: string;
+  stripeSessionId?: string;
+  periodStart: string;
+  periodEnd: string;
+  createdAt: string;
+}
+
+export interface LicenseStatusSummary {
+  tenantId: string;
+  tenantName: string;
+  planId: string;
+  planName: string;
+  subscriptionStatus: Tenant['subscriptionStatus'];
+  licensesTotal: number;
+  licensesUsed: number;
+  remainingSeats: number;
+  utilizationPercent: number;
+  overLimit: boolean;
+  atLimit: boolean;
+  overageCount: number;
+  canAddUsers: boolean;
+  warningMessage: string | null;
+}
+
+export interface AppOriginMap {
+  admin: string;
+  signatures: string;
+  hub: string;
+  authBroker: string;
+}
+
+export interface AuthSessionRecord {
+  id: string;
+  userEmail: string;
+  userName: string;
+  tenantId: string;
+  msTenantId?: string;
+  role: AdminMember['role'] | 'Member';
+  isGlobalAdmin: boolean;
+  allowedRuleIds: string[];
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface SsoTicketRecord {
+  ticket: string;
+  sessionId: string;
+  targetApp: AppId;
+  redirectTo: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface SignupIntentRecord {
+  id: string;
+  organizationName: string;
+  billingEmail: string;
+  planId: string;
+  billingCycle: 'monthly' | 'annual';
+  seats: number;
+  startAsTrial: boolean;
+  paymentMethodLabel: string;
+  returnOrigin: string;
+  createdAt: string;
+}
+
+export interface AuthSessionUser {
+  sessionId: string;
+  email: string;
+  name: string;
+  tenantId: string;
+  msTenantId?: string;
+  role: AdminMember['role'] | 'Member';
+  isGlobalAdmin: boolean;
+  allowedRuleIds: string[];
+  authenticatedAt: string;
+  expiresAt: string;
+}
+
+export interface AuthSessionState {
+  authenticated: boolean;
+  ssoRequired: boolean;
+  msConfigured: boolean;
+  user: AuthSessionUser | null;
+  tenant: Tenant | null;
+  licenseSummary: LicenseStatusSummary | null;
+  appUrls: AppOriginMap;
+  currentApp: AppId;
 }
 
 export interface OAuthConnectionRecord {

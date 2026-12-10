@@ -28,6 +28,17 @@ function resolveInitialApp(): AppId {
   const param = new URLSearchParams(window.location.search).get('app');
   const valid: AppId[] = ['signatures', 'admin', 'addin', 'attributes', 'user-info', 'insights', 'delivery'];
   if (param && valid.includes(param as AppId)) return param as AppId;
+  const host = window.location.hostname.toLowerCase();
+  if (host === 'admin.localhost' || host.startsWith('admin.') || host.startsWith('zedtwo-admin.')) {
+    return 'admin';
+  }
+  if (
+    host === 'signatures.localhost' ||
+    host.startsWith('signatures.') ||
+    host.startsWith('zedtwo-signatures.')
+  ) {
+    return 'signatures';
+  }
   return 'signatures';
 }
 
@@ -101,10 +112,30 @@ export function App() {
   }, [loadAll]);
 
   const handleSelectApp = (app: AppId, nav?: string) => {
+    const shouldSplitWindow =
+      (activeApp === 'admin' && app !== 'admin') ||
+      (app === 'admin' && activeApp !== 'admin');
+    if (shouldSplitWindow && typeof window !== 'undefined') {
+      const params = new URLSearchParams({ targetApp: app });
+      if (nav) params.set('nav', nav);
+      window.open(`/api/auth/sso/open?${params.toString()}`, '_blank');
+      return;
+    }
     setActiveApp(app);
     const items = getDefaultNavItems(app);
     setActiveNav(nav || items[0]?.id || '');
   };
+
+  useEffect(() => {
+    const navParam = new URLSearchParams(window.location.search).get('nav');
+    if (navParam) setActiveNav(navParam);
+    const onBillingNav = () => {
+      setActiveApp('admin');
+      setActiveNav('billing');
+    };
+    window.addEventListener('zedtwo:navigate-admin-billing', onBillingNav);
+    return () => window.removeEventListener('zedtwo:navigate-admin-billing', onBillingNav);
+  }, []);
 
   const primaryTenant = tenants[0] ?? null;
 

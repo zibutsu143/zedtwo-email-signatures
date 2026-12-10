@@ -1,15 +1,21 @@
 import type {
   AddinTelemetryEvent,
   AdminMember,
+  AppId,
+  AppOriginMap,
   AttributeConfig,
+  AuthSessionState,
   ConditionalPlaceholder,
   DirectoryUser,
+  LicenseStatusSummary,
   MailMessage,
   MicrosoftAuthStatus,
   RuleKind,
   SignatureRule,
   SignatureTemplate,
   SimulationResult,
+  SubscriptionOrder,
+  SubscriptionPlan,
   Survey,
   SurveyResponse,
   Tenant,
@@ -19,6 +25,7 @@ import type {
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     cache: 'no-store',
+    credentials: 'include',
     ...init,
     headers: {
       'Content-Type': 'application/json',
@@ -26,20 +33,122 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!res.ok) {
-    const errBody = await res.json().catch(() => ({ error: res.statusText }));
+    const errBody = (await res.json().catch(() => ({ error: res.statusText }))) as {
+      error?: string;
+      message?: string;
+      code?: string;
+    };
+    if (res.status === 401 && url !== '/api/auth/session') {
+      window.dispatchEvent(new CustomEvent('zedtwo:unauthenticated'));
+    }
     throw new Error(errBody.error || errBody.message || `HTTP ${res.status}`);
   }
   return res.json() as Promise<T>;
 }
 
 export const api = {
+  // Auth SSO & Subdomain Navigation
+  getSession: () => request<AuthSessionState>('/api/auth/session'),
+  getRuntimeConfig: () =>
+    request<{
+      currentApp: AppId;
+      appUrls: AppOriginMap;
+      msConfigured: boolean;
+      stripeConfigured: boolean;
+    }>('/api/runtime-config'),
+  logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+  exchangeSsoTicket: (ssoTicket: string) =>
+    request<{ ok: boolean }>('/api/auth/sso/exchange', {
+      method: 'POST',
+      body: JSON.stringify({ ssoTicket }),
+    }),
+  createSsoHandoff: (targetApp: AppId, nav?: string) =>
+    request<{ url: string; targetOrigin: string }>('/api/auth/sso/handoff', {
+      method: 'POST',
+      body: JSON.stringify({ targetApp, nav }),
+    }),
+
+  // Billing & Subscriptions
+  listPublicPlans: () => request<{ plans: SubscriptionPlan[] }>('/api/billing/plans'),
+  getBillingOverview: (tenantId?: string) =>
+    request<{
+      tenant: Tenant;
+      licenseSummary: LicenseStatusSummary;
+      plans: SubscriptionPlan[];
+      orders: SubscriptionOrder[];
+      stripeConfigured: boolean;
+    }>(tenantId ? `/api/billing/overview?tenantId=${encodeURIComponent(tenantId)}` : '/api/billing/overview'),
+  createSubscriptionPlan: (body: Partial<SubscriptionPlan>) =>
+    request<{ plan: SubscriptionPlan; plans: SubscriptionPlan[] }>('/api/billing/plans', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  updateSubscriptionPlan: (id: string, body: Partial<SubscriptionPlan>) =>
+    request<{ plan: SubscriptionPlan; plans: SubscriptionPlan[] }>(`/api/billing/plans/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  deleteSubscriptionPlan: (id: string) =>
+    request<{ ok: boolean; plans: SubscriptionPlan[] }>(`/api/billing/plans/${id}`, {
+      method: 'DELETE',
+    }),
+  createSignupIntent: (body: {
+    organizationName: string;
+    billingEmail: string;
+    planId: string;
+    billingCycle: 'monthly' | 'annual';
+    seats: number;
+    startAsTrial: boolean;
+    paymentMethodLabel?: string;
+    returnOrigin?: string;
+  }) =>
+    request<{
+      intent: { id: string };
+      plan: SubscriptionPlan;
+      pricing: { unitPriceMonthly: number; monthlySubtotal: number; totalAmountUsd: number; annualSavingsUsd: number };
+      m365OnboardUrl: string;
+    }>('/api/billing/signup-intent', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  checkoutSubscription: (body: {
+    tenantId?: string;
+    planId: string;
+    billingCycle: 'monthly' | 'annual';
+    seats: number;
+    startAsTrial?: boolean;
+    paymentMethod?: string;
+    buyerEmail?: string;
+    buyerName?: string;
+  }) =>
+    request<{
+      ok: boolean;
+      tenant: Tenant;
+      order: SubscriptionOrder;
+      licenseSummary: LicenseStatusSummary;
+    }>('/api/billing/checkout', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  updateSubscriptionStatus: (tenantId: string, subscriptionStatus: Tenant['subscriptionStatus']) =>
+    request<{ tenant: Tenant; licenseSummary: LicenseStatusSummary }>(
+      `/api/billing/tenants/${tenantId}/status`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ subscriptionStatus }),
+      }
+    ),
+
   // Health & Tenants
   health: () => request<{ ok: boolean; regions: { name: string; status: string; latencyMs: number }[]; timestamp: string }>('/api/health'),
   listTenants: () => request<{ tenants: Tenant[] }>('/api/tenants'),
   createTenant: (body: Partial<Tenant>) =>
     request<{ tenant: Tenant }>('/api/tenants', { method: 'POST', body: JSON.stringify(body) }),
   updateTenant: (id: string, patch: Partial<Tenant>) =>
-    request<{ tenant: Tenant }>(`/api/tenants/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+    request<{ tenant: Tenant; licenseSummary?: LicenseStatusSummary }>(`/api/tenants/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
   syncDirectory: (id: string, opts?: { replaceDemoUsers?: boolean; preferAppOnly?: boolean }) =>
     request<{
       tenant: Tenant;
@@ -190,9 +299,15 @@ export const api = {
     request<{ ok: boolean }>(`/api/conditionals/${id}`, { method: 'DELETE' }),
 
   // Directory & Attributes
-  listUsers: () => request<{ users: DirectoryUser[]; groups: string[] }>('/api/directory/users'),
-  createUser: (u: Partial<DirectoryUser>) =>
-    request<{ user: DirectoryUser }>('/api/directory/users', { method: 'POST', body: JSON.stringify(u) }),
+  listUsers: () =>
+    request<{ users: DirectoryUser[]; groups: string[]; licenseSummary?: LicenseStatusSummary }>(
+      '/api/directory/users'
+    ),
+  createUser: (u: Partial<DirectoryUser> & { tenantId?: string }) =>
+    request<{ user: DirectoryUser; licenseSummary?: LicenseStatusSummary }>('/api/directory/users', {
+      method: 'POST',
+      body: JSON.stringify(u),
+    }),
   updateUser: (id: string, u: Partial<DirectoryUser>) =>
     request<{ user: DirectoryUser }>(`/api/directory/users/${id}`, { method: 'PUT', body: JSON.stringify(u) }),
   updateMyInfo: (
@@ -208,7 +323,10 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
-  deleteUser: (id: string) => request<{ ok: boolean }>(`/api/directory/users/${id}`, { method: 'DELETE' }),
+  deleteUser: (id: string) =>
+    request<{ ok: boolean; licenseSummary?: LicenseStatusSummary }>(`/api/directory/users/${id}`, {
+      method: 'DELETE',
+    }),
   listAttributes: () => request<{ attributes: AttributeConfig[] }>('/api/directory/attributes'),
   createAttribute: (attr: Partial<AttributeConfig>) =>
     request<{ attribute: AttributeConfig; attributes: AttributeConfig[] }>('/api/directory/attributes', {

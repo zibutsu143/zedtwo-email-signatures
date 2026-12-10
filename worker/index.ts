@@ -7,9 +7,11 @@ import { evaluateRules } from '../server/engine/ruleEngine.ts';
 import { buildEmlDocument } from '../server/services/emlBuilder.ts';
 import {
   completeMicrosoftOAuthCallback,
+  isMicrosoftConfigured,
   performMicrosoftDirectorySync,
   provisionMicrosoft365Tenant,
   renderPowershellAddinDeployScript,
+  resolveOAuthOrigin,
   sanitizeReturnTo,
   sendMailViaMicrosoftGraph,
   startMicrosoftOAuthLogin,
@@ -17,6 +19,29 @@ import {
   verifyMicrosoftTenantSetup,
   type MicrosoftOAuthConfig,
 } from '../server/services/microsoftGraph.ts';
+import {
+  isAllowedReturnOrigin,
+  resolveAppFromHost,
+  resolveAppOriginMap,
+  resolveAppTargetUrl,
+} from '../server/services/appUrls.ts';
+import {
+  buildSubscriptionOrderRecord,
+  calculateSubscriptionPrice,
+  checkCanAddDirectoryUsers,
+  computeTenantLicenseSummary,
+  validateSeatsForPlan,
+} from '../server/services/billingService.ts';
+import {
+  buildClearSessionCookieHeader,
+  buildSessionCookieHeader,
+  createSessionRecord,
+  createSsoTicketRecord,
+  extractSessionIdFromHeaders,
+  isPublicApiRoute,
+  isRequestSecure,
+  toPublicSessionUser,
+} from '../server/services/ssoService.ts';
 import {
   generateOutlookManifestXml,
   generateOutlookWellKnownJson,
@@ -29,13 +54,17 @@ import {
 } from '../server/services/outlookAddin.ts';
 import type {
   AdminMember,
+  AppId,
   AttributeConfig,
+  AuthSessionRecord,
   ConditionalPlaceholder,
   DirectoryUser,
   MailMessage,
   RuleKind,
   SignatureRule,
   SignatureTemplate,
+  SignupIntentRecord,
+  SubscriptionPlan,
   Survey,
   SurveyResponse,
   Tenant,
@@ -43,14 +72,19 @@ import type {
 } from '../src/types/models.ts';
 import {
   d1ConsumeOAuthState,
+  d1ConsumeSignupIntent,
+  d1ConsumeSsoTicket,
   d1DeleteAdmin,
+  d1DeleteAuthSession,
   d1DeleteConditional,
   d1DeleteOAuthConnection,
   d1DeleteRule,
+  d1DeleteSubscriptionPlan,
   d1DeleteSurvey,
   d1DeleteTemplate,
   d1DeleteUser,
   d1FindUserByEmail,
+  d1GetAuthSession,
   d1GetOAuthConnection,
   d1GetPrimaryTenant,
   d1GetRule,
@@ -64,6 +98,8 @@ import {
   d1ListConditionals,
   d1ListMailMessages,
   d1ListRules,
+  d1ListSubscriptionOrders,
+  d1ListSubscriptionPlans,
   d1ListSurveyResponses,
   d1ListSurveys,
   d1ListTemplates,
@@ -72,11 +108,16 @@ import {
   d1ListUsers,
   d1SaveAdmin,
   d1SaveAttribute,
+  d1SaveAuthSession,
   d1SaveConditional,
   d1SaveMailMessage,
   d1SaveOAuthConnection,
   d1SaveOAuthState,
   d1SaveRule,
+  d1SaveSignupIntent,
+  d1SaveSsoTicket,
+  d1SaveSubscriptionOrder,
+  d1SaveSubscriptionPlan,
   d1SaveSurvey,
   d1SaveSurveyResponse,
   d1SaveTemplate,
@@ -91,10 +132,21 @@ import {
 interface Bindings {
   DB: D1DatabaseLike;
   ASSETS: { fetch: (req: Request) => Promise<Response> };
+  AUTH_BROKER?: { fetch: (req: Request) => Promise<Response> };
   MS_TENANT_ID?: string;
   MS_CLIENT_ID?: string;
   MS_CLIENT_SECRET?: string;
+  ZEDTWO_APP_ROLE?: string;
+  ZEDTWO_ADMIN_ORIGIN?: string;
+  ZEDTWO_SIGNATURES_ORIGIN?: string;
+  ZEDTWO_HUB_ORIGIN?: string;
+  ZEDTWO_AUTH_BROKER_ORIGIN?: string;
+  STRIPE_SECRET_KEY?: string;
 }
+
+type AppVariables = {
+  session?: AuthSessionRecord | null;
+};
 
 function getWorkerMsConfig(env: Bindings): MicrosoftOAuthConfig {
   return {
@@ -112,8 +164,8 @@ function appendQueryParams(basePath: string, params: Record<string, string>): st
   return `${url.pathname}${url.search}`;
 }
 
-const app = new Hono<{ Bindings: Bindings }>();
-app.use('/api/*', cors());
+const app = new Hono<{ Bindings: Bindings; Variables: AppVariables }>();
+app.use('/api/*', cors({ origin: (origin) => origin || '*', credentials: true }));
 app.use('/api/*', async (c, next) => {
   await next();
   try {
@@ -136,6 +188,37 @@ app.use('*', async (c, next) => {
   ) {
     await ensureD1Seeded(c.env.DB);
   }
+  await next();
+});
+
+app.use('/api/*', async (c, next) => {
+  const url = new URL(c.req.url);
+  if (isPublicApiRoute(c.req.method, url.pathname)) {
+    const sid = extractSessionIdFromHeaders({
+      cookieHeader: c.req.header('cookie'),
+      authHeader: c.req.header('authorization'),
+    });
+    if (sid) {
+      c.set('session', await d1GetAuthSession(c.env.DB, sid));
+    }
+    await next();
+    return;
+  }
+  const sessionId = extractSessionIdFromHeaders({
+    cookieHeader: c.req.header('cookie'),
+    authHeader: c.req.header('authorization'),
+  });
+  const session = sessionId ? await d1GetAuthSession(c.env.DB, sessionId) : null;
+  if (!session) {
+    return c.json(
+      {
+        error: 'Microsoft 365 SSO session required. Please sign in with Microsoft 365.',
+        code: 'UNAUTHENTICATED',
+      },
+      401
+    );
+  }
+  c.set('session', session);
   await next();
 });
 
@@ -299,8 +382,396 @@ app.get('/api/health', (c) =>
   })
 );
 
+function resolveWorkerAppContext(c: import('hono').Context<{ Bindings: Bindings; Variables: AppVariables }>) {
+  const parsed = new URL(c.req.url);
+  const forwardedHost = c.req.header('x-forwarded-host');
+  const forwardedProto = c.req.header('x-forwarded-proto');
+  const effectiveOrigin = forwardedHost
+    ? `${forwardedProto?.split(',')[0]?.trim() || parsed.protocol.replace(':', '')}://${forwardedHost.split(',')[0].trim()}`
+    : parsed.origin;
+  const appUrls = resolveAppOriginMap({
+    currentOrigin: effectiveOrigin,
+    adminOrigin: c.env.ZEDTWO_ADMIN_ORIGIN,
+    signaturesOrigin: c.env.ZEDTWO_SIGNATURES_ORIGIN,
+    hubOrigin: c.env.ZEDTWO_HUB_ORIGIN,
+    authBrokerOrigin: c.env.ZEDTWO_AUTH_BROKER_ORIGIN,
+  });
+  const currentApp = resolveAppFromHost(
+    new URL(effectiveOrigin).hostname,
+    c.env.ZEDTWO_APP_ROLE,
+    c.req.query('app') || null
+  );
+  return { effectiveOrigin, appUrls, currentApp };
+}
+
+async function delegateToBrokerIfConfigured(
+  c: import('hono').Context<{ Bindings: Bindings; Variables: AppVariables }>,
+  opts?: { rawBody?: string }
+): Promise<Response | null> {
+  if (isMicrosoftConfigured(getWorkerMsConfig(c.env)) || !c.env.AUTH_BROKER) {
+    return null;
+  }
+  const { appUrls, effectiveOrigin } = resolveWorkerAppContext(c);
+  const targetUrl = new URL(c.req.url);
+  const brokerUrl = new URL(`${targetUrl.pathname}${targetUrl.search}`, appUrls.authBroker);
+  if (
+    (targetUrl.pathname === '/api/auth/microsoft/login' ||
+      targetUrl.pathname === '/api/auth/microsoft/onboard') &&
+    !brokerUrl.searchParams.get('returnOrigin')
+  ) {
+    brokerUrl.searchParams.set('returnOrigin', effectiveOrigin);
+  }
+  const headers = new Headers();
+  const contentType = c.req.header('content-type');
+  if (contentType) headers.set('content-type', contentType);
+  const session = c.get('session');
+  if (session?.id) {
+    headers.set('cookie', `zedtwo_session=${encodeURIComponent(session.id)}`);
+  } else if (c.req.header('cookie')) {
+    headers.set('cookie', c.req.header('cookie')!);
+  }
+  const reqInit: RequestInit = { method: c.req.method, headers };
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+    reqInit.body = opts?.rawBody ?? (await c.req.text());
+  }
+  return c.env.AUTH_BROKER.fetch(new Request(brokerUrl.toString(), reqInit));
+}
+
+app.get('/api/runtime-config', (c) => {
+  const { appUrls, currentApp } = resolveWorkerAppContext(c);
+  return c.json({
+    currentApp,
+    appUrls,
+    msConfigured: isMicrosoftConfigured(getWorkerMsConfig(c.env)) || Boolean(c.env.AUTH_BROKER),
+    stripeConfigured: Boolean(c.env.STRIPE_SECRET_KEY),
+  });
+});
+
+app.get('/api/auth/session', async (c) => {
+  const { appUrls, currentApp } = resolveWorkerAppContext(c);
+  const session = c.get('session') ?? null;
+  const msConfigured = isMicrosoftConfigured(getWorkerMsConfig(c.env)) || Boolean(c.env.AUTH_BROKER);
+  if (!session) {
+    return c.json({
+      authenticated: false,
+      ssoRequired: true,
+      msConfigured,
+      user: null,
+      tenant: null,
+      licenseSummary: null,
+      appUrls,
+      currentApp,
+    });
+  }
+  const tenants = await d1ListTenants(c.env.DB);
+  const tenant = tenants.find((t) => t.id === session.tenantId) ?? tenants[0] ?? null;
+  const users = await d1ListUsers(c.env.DB);
+  const licenseSummary = tenant ? computeTenantLicenseSummary(tenant, users.length) : null;
+  return c.json({
+    authenticated: true,
+    ssoRequired: true,
+    msConfigured,
+    user: toPublicSessionUser(session),
+    tenant,
+    licenseSummary,
+    appUrls,
+    currentApp,
+  });
+});
+
+app.post('/api/auth/logout', async (c) => {
+  const sessionId = extractSessionIdFromHeaders({
+    cookieHeader: c.req.header('cookie'),
+    authHeader: c.req.header('authorization'),
+  });
+  if (sessionId) await d1DeleteAuthSession(c.env.DB, sessionId);
+  const secure = isRequestSecure(c.req.url, c.req.header('x-forwarded-proto'));
+  c.header('Set-Cookie', buildClearSessionCookieHeader(secure));
+  return c.json({ ok: true });
+});
+
+app.get('/api/auth/sso/open', async (c) => {
+  const { effectiveOrigin, appUrls } = resolveWorkerAppContext(c);
+  const rawApp = c.req.query('targetApp') || 'signatures';
+  const targetApp: AppId = (
+    ['signatures', 'admin', 'addin', 'attributes', 'user-info', 'insights', 'delivery'].includes(
+      rawApp
+    )
+      ? rawApp
+      : 'signatures'
+  ) as AppId;
+  const nav = c.req.query('nav') || undefined;
+  const targetUrl = resolveAppTargetUrl(targetApp, appUrls, effectiveOrigin, nav);
+  const parsedTarget = new URL(targetUrl);
+  const session = c.get('session') ?? null;
+  if (!session) {
+    return c.redirect(targetUrl, 302);
+  }
+  const redirectTo = `${parsedTarget.pathname}${parsedTarget.search}`;
+  const ticket = createSsoTicketRecord({ sessionId: session.id, targetApp, redirectTo });
+  await d1SaveSsoTicket(c.env.DB, ticket);
+  const completeUrl = new URL('/api/auth/sso/complete', parsedTarget.origin);
+  completeUrl.searchParams.set('sso_ticket', ticket.ticket);
+  completeUrl.searchParams.set('redirectTo', redirectTo);
+  return c.redirect(completeUrl.toString(), 302);
+});
+
+app.post('/api/auth/sso/handoff', async (c) => {
+  const session = c.get('session') ?? null;
+  if (!session) {
+    return c.json({ error: 'Microsoft 365 SSO session required.', code: 'UNAUTHENTICATED' }, 401);
+  }
+  const { effectiveOrigin, appUrls } = resolveWorkerAppContext(c);
+  const body = (await c.req.json().catch(() => ({}))) as { targetApp?: AppId; nav?: string };
+  const targetApp: AppId = body.targetApp || 'signatures';
+  const targetUrl = resolveAppTargetUrl(targetApp, appUrls, effectiveOrigin, body.nav);
+  const parsedTarget = new URL(targetUrl);
+  const redirectTo = `${parsedTarget.pathname}${parsedTarget.search}`;
+  const ticket = createSsoTicketRecord({ sessionId: session.id, targetApp, redirectTo });
+  await d1SaveSsoTicket(c.env.DB, ticket);
+  const completeUrl = new URL('/api/auth/sso/complete', parsedTarget.origin);
+  completeUrl.searchParams.set('sso_ticket', ticket.ticket);
+  completeUrl.searchParams.set('redirectTo', redirectTo);
+  return c.json({ url: completeUrl.toString(), targetOrigin: parsedTarget.origin });
+});
+
+app.get('/api/auth/sso/complete', async (c) => {
+  const ticketCode = c.req.query('sso_ticket')?.trim() || '';
+  const redirectTo = sanitizeReturnTo(c.req.query('redirectTo') || '/');
+  const ticket = await d1ConsumeSsoTicket(c.env.DB, ticketCode);
+  const session = ticket ? await d1GetAuthSession(c.env.DB, ticket.sessionId) : null;
+  if (!ticket || !session) {
+    return c.redirect('/?sso_error=invalid_ticket', 302);
+  }
+  const secure = isRequestSecure(c.req.url, c.req.header('x-forwarded-proto'));
+  c.header('Set-Cookie', buildSessionCookieHeader(session.id, secure));
+  return c.redirect(ticket.redirectTo || redirectTo || '/', 302);
+});
+
+app.post('/api/auth/sso/exchange', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as { ssoTicket?: string };
+  const ticket = body.ssoTicket ? await d1ConsumeSsoTicket(c.env.DB, body.ssoTicket.trim()) : null;
+  const session = ticket ? await d1GetAuthSession(c.env.DB, ticket.sessionId) : null;
+  if (!ticket || !session) {
+    return c.json({ error: 'Invalid or expired SSO ticket.' }, 401);
+  }
+  const secure = isRequestSecure(c.req.url, c.req.header('x-forwarded-proto'));
+  c.header('Set-Cookie', buildSessionCookieHeader(session.id, secure));
+  return c.json({ ok: true, user: toPublicSessionUser(session) });
+});
+
+// Billing & Subscriptions
+app.get('/api/billing/plans', async (c) => {
+  const plans = await d1ListSubscriptionPlans(c.env.DB);
+  const includePrivate = c.req.query('all') === '1' && Boolean(c.get('session'));
+  return c.json({ plans: includePrivate ? plans : plans.filter((p) => p.isPublic) });
+});
+
+app.post('/api/billing/plans', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as Partial<SubscriptionPlan>;
+  if (!body.name?.trim()) return c.json({ error: 'Plan name is required.' }, 400);
+  const pricePerSeatMonthly = Math.max(0, Number(body.pricePerSeatMonthly) || 0);
+  const minSeats = Math.max(1, Math.floor(Number(body.minSeats) || 1));
+  const maxSeats = Math.max(minSeats, Math.floor(Number(body.maxSeats) || 1000));
+  const plan: SubscriptionPlan = {
+    id: body.id?.trim() || `plan-${crypto.randomUUID().slice(0, 8)}`,
+    name: body.name.trim(),
+    tagline: body.tagline?.trim() || 'Custom organization signature plan',
+    description: body.description?.trim() || 'Tailored subscription tier with Microsoft 365 SSO.',
+    pricePerSeatMonthly,
+    annualDiscountPercent: Math.min(80, Math.max(0, Number(body.annualDiscountPercent) || 0)),
+    minSeats,
+    maxSeats,
+    trialDays: Math.max(0, Math.floor(Number(body.trialDays) || 0)),
+    features:
+      Array.isArray(body.features) && body.features.length
+        ? body.features.map((f) => String(f).trim()).filter(Boolean)
+        : ['Microsoft 365 SSO', 'Centralized Email Signatures'],
+    isPublic: body.isPublic ?? true,
+    isCustom: true,
+    createdAt: new Date().toISOString(),
+  };
+  await d1SaveSubscriptionPlan(c.env.DB, plan);
+  return c.json({ plan, plans: await d1ListSubscriptionPlans(c.env.DB) }, 201);
+});
+
+app.put('/api/billing/plans/:id', async (c) => {
+  const plans = await d1ListSubscriptionPlans(c.env.DB);
+  const existing = plans.find((p) => p.id === c.req.param('id'));
+  if (!existing) return c.json({ error: 'Subscription plan not found.' }, 404);
+  const body = (await c.req.json().catch(() => ({}))) as Partial<SubscriptionPlan>;
+  const minSeats = body.minSeats !== undefined ? Math.max(1, Math.floor(Number(body.minSeats) || 1)) : existing.minSeats;
+  const maxSeats = body.maxSeats !== undefined ? Math.max(minSeats, Math.floor(Number(body.maxSeats) || minSeats)) : existing.maxSeats;
+  const updated: SubscriptionPlan = {
+    ...existing,
+    ...body,
+    id: existing.id,
+    minSeats,
+    maxSeats,
+    pricePerSeatMonthly:
+      body.pricePerSeatMonthly !== undefined
+        ? Math.max(0, Number(body.pricePerSeatMonthly) || 0)
+        : existing.pricePerSeatMonthly,
+  };
+  await d1SaveSubscriptionPlan(c.env.DB, updated);
+  return c.json({ plan: updated, plans: await d1ListSubscriptionPlans(c.env.DB) });
+});
+
+app.delete('/api/billing/plans/:id', async (c) => {
+  await d1DeleteSubscriptionPlan(c.env.DB, c.req.param('id'));
+  return c.json({ ok: true, plans: await d1ListSubscriptionPlans(c.env.DB) });
+});
+
+app.get('/api/billing/overview', async (c) => {
+  const tenants = await d1ListTenants(c.env.DB);
+  const requestedTenantId = c.req.query('tenantId')?.trim() || '';
+  const tenant = tenants.find((t) => t.id === requestedTenantId) ?? tenants[0] ?? (await d1GetPrimaryTenant(c.env.DB));
+  const users = await d1ListUsers(c.env.DB);
+  const plans = await d1ListSubscriptionPlans(c.env.DB);
+  const orders = await d1ListSubscriptionOrders(c.env.DB, requestedTenantId || undefined);
+  const licenseSummary = computeTenantLicenseSummary(tenant, users.length);
+  return c.json({
+    tenant,
+    licenseSummary,
+    plans,
+    orders,
+    stripeConfigured: Boolean(c.env.STRIPE_SECRET_KEY),
+  });
+});
+
+app.post('/api/billing/signup-intent', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as {
+    organizationName?: string;
+    billingEmail?: string;
+    planId?: string;
+    billingCycle?: 'monthly' | 'annual';
+    seats?: number;
+    startAsTrial?: boolean;
+    paymentMethodLabel?: string;
+    returnOrigin?: string;
+  };
+  const plans = await d1ListSubscriptionPlans(c.env.DB);
+  const plan = plans.find((p) => p.id === body.planId) ?? plans[0];
+  if (!plan) return c.json({ error: 'No subscription plan available.' }, 400);
+  const seats = Number(body.seats) || plan.minSeats;
+  const validation = validateSeatsForPlan(plan, seats);
+  if (!validation.valid) return c.json({ error: validation.error }, 400);
+  const billingCycle = body.billingCycle === 'monthly' ? 'monthly' : 'annual';
+  const startAsTrial = Boolean(body.startAsTrial);
+
+  const { effectiveOrigin, appUrls } = resolveWorkerAppContext(c);
+  const safeReturnOrigin =
+    body.returnOrigin && isAllowedReturnOrigin(body.returnOrigin, appUrls, effectiveOrigin)
+      ? body.returnOrigin
+      : appUrls.admin || effectiveOrigin;
+
+  const intent: SignupIntentRecord = {
+    id: `sigup-${crypto.randomUUID().slice(0, 10)}`,
+    organizationName: body.organizationName?.trim() || '',
+    billingEmail: body.billingEmail?.trim() || '',
+    planId: plan.id,
+    billingCycle,
+    seats: validation.normalizedSeats,
+    startAsTrial,
+    paymentMethodLabel: body.paymentMethodLabel?.trim() || 'Corporate Card •••• 4242',
+    returnOrigin: safeReturnOrigin,
+    createdAt: new Date().toISOString(),
+  };
+  await d1SaveSignupIntent(c.env.DB, intent);
+
+  const pricing = calculateSubscriptionPrice({
+    plan,
+    billingCycle,
+    seats: validation.normalizedSeats,
+    startAsTrial,
+  });
+  const params = new URLSearchParams({
+    sso: '1',
+    signupIntentId: intent.id,
+    returnOrigin: safeReturnOrigin,
+    returnTo: '/?app=admin&welcome=subscribed',
+  });
+  if (intent.billingEmail) params.set('loginHint', intent.billingEmail);
+
+  return c.json(
+    {
+      intent,
+      plan,
+      pricing,
+      m365OnboardUrl: `${appUrls.authBroker}/api/auth/microsoft/onboard?${params.toString()}`,
+    },
+    201
+  );
+});
+
+app.post('/api/billing/checkout', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as {
+    tenantId?: string;
+    planId?: string;
+    billingCycle?: 'monthly' | 'annual';
+    seats?: number;
+    startAsTrial?: boolean;
+    paymentMethod?: string;
+    buyerEmail?: string;
+    buyerName?: string;
+  };
+  const tenants = await d1ListTenants(c.env.DB);
+  const tenant = tenants.find((t) => t.id === body.tenantId) ?? tenants[0] ?? (await d1GetPrimaryTenant(c.env.DB));
+  const plans = await d1ListSubscriptionPlans(c.env.DB);
+  const plan = plans.find((p) => p.id === body.planId) ?? plans[0];
+  if (!plan) return c.json({ error: 'Selected plan does not exist.' }, 400);
+
+  const requestedSeats = Number(body.seats) || Math.max(tenant.licensesTotal, plan.minSeats);
+  const seatCheck = validateSeatsForPlan(plan, requestedSeats);
+  if (!seatCheck.valid) return c.json({ error: seatCheck.error }, 400);
+
+  const users = await d1ListUsers(c.env.DB);
+  const session = c.get('session') ?? null;
+  const billingCycle = body.billingCycle === 'monthly' ? 'monthly' : 'annual';
+  const { order, updatedTenant } = buildSubscriptionOrderRecord({
+    id: `ord-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`,
+    tenant: { ...tenant, licensesUsed: users.length },
+    plan,
+    billingCycle,
+    seats: seatCheck.normalizedSeats,
+    startAsTrial: Boolean(body.startAsTrial),
+    paymentMethod: body.paymentMethod,
+    buyerEmail: body.buyerEmail?.trim() || session?.userEmail || tenant.billingEmail || 'admin@company.local',
+    buyerName: body.buyerName?.trim() || session?.userName || 'Organization Admin',
+  });
+  await d1SaveTenant(c.env.DB, updatedTenant);
+  await d1SaveSubscriptionOrder(c.env.DB, order);
+  const licenseSummary = computeTenantLicenseSummary(updatedTenant, users.length);
+  return c.json({ ok: true, tenant: updatedTenant, order, licenseSummary }, 201);
+});
+
+app.post('/api/billing/tenants/:id/status', async (c) => {
+  const tenants = await d1ListTenants(c.env.DB);
+  const current = tenants.find((t) => t.id === c.req.param('id'));
+  if (!current) return c.json({ error: 'Tenant not found.' }, 404);
+  const body = (await c.req.json().catch(() => ({}))) as { subscriptionStatus?: Tenant['subscriptionStatus'] };
+  const allowed: Tenant['subscriptionStatus'][] = [
+    'Active',
+    'Trial (14 days left)',
+    'Expired',
+    'Past Due',
+    'Canceled',
+  ];
+  if (!body.subscriptionStatus || !allowed.includes(body.subscriptionStatus)) {
+    return c.json({ error: 'Valid subscriptionStatus is required.' }, 400);
+  }
+  const users = await d1ListUsers(c.env.DB);
+  const nextTenant: Tenant = { ...current, subscriptionStatus: body.subscriptionStatus };
+  const licenseSummary = computeTenantLicenseSummary(nextTenant, users.length);
+  nextTenant.licenseWarning = licenseSummary.warningMessage;
+  await d1SaveTenant(c.env.DB, nextTenant);
+  return c.json({ tenant: nextTenant, licenseSummary });
+});
+
 // Microsoft 365 OAuth 2.0
 app.get('/api/auth/microsoft/status', async (c) => {
+  const brokerRes = await delegateToBrokerIfConfigured(c);
+  if (brokerRes) return brokerRes;
   const primary = await d1GetPrimaryTenant(c.env.DB);
   const tenantId = c.req.query('tenantId')?.trim() || primary.id;
   const conn = await d1GetOAuthConnection(c.env.DB, tenantId);
@@ -308,9 +779,13 @@ app.get('/api/auth/microsoft/status', async (c) => {
 });
 
 async function handleWorkerMicrosoftAuthStart(
-  c: import('hono').Context<{ Bindings: Bindings }>,
+  c: import('hono').Context<{ Bindings: Bindings; Variables: AppVariables }>,
   opts: { onboardNewClient?: boolean }
 ) {
+  const brokerRes = await delegateToBrokerIfConfigured(c);
+  if (brokerRes) return brokerRes;
+
+  const { effectiveOrigin, appUrls } = resolveWorkerAppContext(c);
   const tenants = await d1ListTenants(c.env.DB);
   const primary = tenants[0] ?? (await d1GetPrimaryTenant(c.env.DB));
   const requestedId = c.req.query('tenantId')?.trim() || '';
@@ -320,8 +795,18 @@ async function handleWorkerMicrosoftAuthStart(
   const loginHint = c.req.query('loginHint') || undefined;
   const onboardNewClient =
     opts.onboardNewClient ?? (c.req.query('onboard') === '1' || c.req.query('onboard') === 'true');
+  const sso = c.req.query('sso') === '1' || c.req.query('sso') === 'true';
+  const signupIntentId = c.req.query('signupIntentId')?.trim() || undefined;
   const authority =
-    c.req.query('authority') === 'organizations' || onboardNewClient ? 'organizations' : 'tenant';
+    c.req.query('authority') === 'organizations' || onboardNewClient || sso
+      ? 'organizations'
+      : 'tenant';
+
+  const rawReturnOrigin = c.req.query('returnOrigin')?.trim() || '';
+  const returnOrigin =
+    rawReturnOrigin && isAllowedReturnOrigin(rawReturnOrigin, appUrls, effectiveOrigin)
+      ? rawReturnOrigin
+      : effectiveOrigin;
 
   try {
     const started = await startMicrosoftOAuthLogin({
@@ -331,10 +816,14 @@ async function handleWorkerMicrosoftAuthStart(
       referer: c.req.header('referer'),
       forwardedProto: c.req.header('x-forwarded-proto'),
       forwardedHost: c.req.header('x-forwarded-host'),
+      authBrokerOrigin: c.env.ZEDTWO_AUTH_BROKER_ORIGIN,
       returnTo,
+      returnOrigin,
       loginHint,
       authority,
       onboardNewClient,
+      sso,
+      signupIntentId,
       saveState: (record) => d1SaveOAuthState(c.env.DB, record),
     });
     if (mode === 'json') return c.json(started);
@@ -352,6 +841,7 @@ app.get('/api/auth/microsoft/onboard', (c) =>
 );
 
 app.get('/api/auth/microsoft/callback', async (c) => {
+  const { effectiveOrigin } = resolveWorkerAppContext(c);
   const errCode = c.req.query('error');
   const errDesc = c.req.query('error_description');
   if (errCode) {
@@ -387,6 +877,9 @@ app.get('/api/auth/microsoft/callback', async (c) => {
         if (consumed) targetTenantId = consumed.tenantId;
         return consumed;
       },
+      consumeSignupIntent: (id) => d1ConsumeSignupIntent(c.env.DB, id),
+      listSubscriptionPlans: () => d1ListSubscriptionPlans(c.env.DB),
+      saveSubscriptionOrder: (order) => d1SaveSubscriptionOrder(c.env.DB, order),
       getTenantById: async (id) => (await d1ListTenants(c.env.DB)).find((t) => t.id === id) ?? null,
       adapters: {
         listUsers: () => d1ListUsers(c.env.DB),
@@ -406,16 +899,44 @@ app.get('/api/auth/microsoft/callback', async (c) => {
         },
       },
     });
-    return c.redirect(
-      appendQueryParams(result.returnTo, {
-        m365: 'connected',
-        m365_email: result.accountEmail,
-        m365_synced: String(result.syncedUsers),
-        m365_rules_created: String(result.rulesCreated),
-        m365_tenant_id: result.tenantId,
-      }),
-      302
-    );
+
+    const activeTenant = result.tenant ?? (await d1GetPrimaryTenant(c.env.DB));
+    const session = createSessionRecord({
+      userEmail: result.accountEmail,
+      userName: result.accountName,
+      tenant: activeTenant,
+      msTenantId: result.msTenantId,
+      admins: await d1ListAdmins(c.env.DB),
+      users: await d1ListUsers(c.env.DB),
+      forceOwner: result.createdNewTenant || result.subscriptionActivated,
+    });
+    await d1SaveAuthSession(c.env.DB, session);
+    const secure = isRequestSecure(c.req.url, c.req.header('x-forwarded-proto'));
+    c.header('Set-Cookie', buildSessionCookieHeader(session.id, secure));
+
+    const finalRedirectPath = appendQueryParams(result.returnTo, {
+      m365: 'connected',
+      m365_email: result.accountEmail,
+      m365_synced: String(result.syncedUsers),
+      m365_rules_created: String(result.rulesCreated),
+      m365_tenant_id: result.tenantId,
+    });
+
+    if (result.returnOrigin && result.returnOrigin !== effectiveOrigin) {
+      const targetApp = resolveAppFromHost(new URL(result.returnOrigin).hostname);
+      const ticket = createSsoTicketRecord({
+        sessionId: session.id,
+        targetApp,
+        redirectTo: finalRedirectPath,
+      });
+      await d1SaveSsoTicket(c.env.DB, ticket);
+      const completeUrl = new URL('/api/auth/sso/complete', result.returnOrigin);
+      completeUrl.searchParams.set('sso_ticket', ticket.ticket);
+      completeUrl.searchParams.set('redirectTo', finalRedirectPath);
+      return c.redirect(completeUrl.toString(), 302);
+    }
+
+    return c.redirect(finalRedirectPath, 302);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Microsoft 365 callback failed';
     return c.redirect(
@@ -493,6 +1014,7 @@ app.patch('/api/tenants/:id', async (c) => {
   const current = tenants.find((t) => t.id === c.req.param('id'));
   if (!current) return c.json({ error: 'Tenant not found' }, 404);
   const patch = (await c.req.json()) as Partial<Tenant>;
+  const usersCount = (await d1ListUsers(c.env.DB)).length;
   const updated: Tenant = {
     ...current,
     ...patch,
@@ -500,16 +1022,21 @@ app.patch('/api/tenants/:id', async (c) => {
     outlookAddin: patch.outlookAddin ? { ...current.outlookAddin, ...patch.outlookAddin } : current.outlookAddin,
     smtp: patch.smtp ? { ...current.smtp, ...patch.smtp } : current.smtp,
   };
+  const licenseSummary = computeTenantLicenseSummary(updated, usersCount);
+  updated.licenseWarning = licenseSummary.overLimit ? licenseSummary.warningMessage : null;
   await d1SaveTenant(c.env.DB, updated);
-  return c.json({ tenant: updated });
+  return c.json({ tenant: updated, licenseSummary });
 });
 
 app.post('/api/tenants/:id/sync-directory', async (c) => {
+  const rawBody = await c.req.text();
+  const brokerRes = await delegateToBrokerIfConfigured(c, { rawBody });
+  if (brokerRes) return brokerRes;
   const tenants = await d1ListTenants(c.env.DB);
   const current = tenants.find((t) => t.id === c.req.param('id'));
   if (!current) return c.json({ error: 'Tenant not found' }, 404);
   try {
-    const body = (await c.req.json().catch(() => ({}))) as {
+    const body = (rawBody ? JSON.parse(rawBody) : {}) as {
       replaceDemoUsers?: boolean;
       preferAppOnly?: boolean;
     };
@@ -535,11 +1062,14 @@ app.post('/api/tenants/:id/sync-directory', async (c) => {
 });
 
 app.post('/api/tenants/:id/provision', async (c) => {
+  const rawBody = await c.req.text();
+  const brokerRes = await delegateToBrokerIfConfigured(c, { rawBody });
+  if (brokerRes) return brokerRes;
   const tenants = await d1ListTenants(c.env.DB);
   const current = tenants.find((t) => t.id === c.req.param('id'));
   if (!current) return c.json({ error: 'Tenant not found' }, 404);
   try {
-    const body = (await c.req.json().catch(() => ({}))) as { preferAppOnly?: boolean };
+    const body = (rawBody ? JSON.parse(rawBody) : {}) as { preferAppOnly?: boolean };
     const conn = await d1GetOAuthConnection(c.env.DB, current.id);
     const result = await provisionMicrosoft365Tenant({
       config: getWorkerMsConfig(c.env),
@@ -912,7 +1442,10 @@ app.delete('/api/conditionals/:id', async (c) => {
 
 // Directory & Attributes
 app.post('/api/directory/sync', async (c) => {
-  const body = (await c.req.json().catch(() => ({}))) as {
+  const rawBody = await c.req.text();
+  const brokerRes = await delegateToBrokerIfConfigured(c, { rawBody });
+  if (brokerRes) return brokerRes;
+  const body = (rawBody ? JSON.parse(rawBody) : {}) as {
     tenantId?: string;
     replaceDemoUsers?: boolean;
     preferAppOnly?: boolean;
@@ -942,83 +1475,39 @@ app.post('/api/directory/sync', async (c) => {
   }
 });
 
-app.post('/api/tenants/:id/provision', async (c) => {
-  const tenants = await d1ListTenants(c.env.DB);
-  const current = tenants.find((t) => t.id === c.req.param('id'));
-  if (!current) return c.json({ error: 'Tenant not found' }, 404);
-  try {
-    const body = (await c.req.json().catch(() => ({}))) as { preferAppOnly?: boolean };
-    const conn = await d1GetOAuthConnection(c.env.DB, current.id);
-    const result = await provisionMicrosoft365Tenant({
-      config: getWorkerMsConfig(c.env),
-      tenant: current,
-      isPrimaryTenant: tenants[0]?.id === current.id,
-      preferAppOnly: Boolean(body.preferAppOnly),
-      adminEmail: conn?.accountEmail,
-      adminName: conn?.accountName,
-      adapters: {
-        listUsers: () => d1ListUsers(c.env.DB),
-        saveUser: (u) => d1SaveUser(c.env.DB, u),
-        deleteUser: (id) => d1DeleteUser(c.env.DB, id),
-        saveTenant: (t) => d1SaveTenant(c.env.DB, t),
-        listTenants: () => d1ListTenants(c.env.DB),
-        listRules: () => d1ListRules(c.env.DB),
-        saveRule: (r) => d1SaveRule(c.env.DB, r),
-        listTemplates: () => d1ListTemplates(c.env.DB),
-        listAdmins: () => d1ListAdmins(c.env.DB),
-        saveAdmin: (a) => d1SaveAdmin(c.env.DB, a),
-        getConnection: () => d1GetOAuthConnection(c.env.DB, current.id),
-        saveConnection: (cConn) => d1SaveOAuthConnection(c.env.DB, cConn),
-      },
-    });
-    return c.json(result);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Tenant provisioning failed';
-    return c.json({ error: message }, 502);
-  }
-});
-
-app.post('/api/tenants/:id/verify-provisioning', async (c) => {
-  const tenants = await d1ListTenants(c.env.DB);
-  const current = tenants.find((t) => t.id === c.req.param('id'));
-  if (!current) return c.json({ error: 'Tenant not found' }, 404);
-  const report = await verifyMicrosoftTenantSetup({
-    config: getWorkerMsConfig(c.env),
-    tenant: current,
-    connection: await d1GetOAuthConnection(c.env.DB, current.id),
-    rules: await d1ListRules(c.env.DB),
-    users: await d1ListUsers(c.env.DB),
-    conditionals: await d1ListConditionals(c.env.DB),
-    baseUrl: getBaseUrl(c.req.url),
-  });
-  return c.json(report);
-});
-
-app.get('/api/tenants/:id/deploy-addin.ps1', async (c) => {
-  const tenants = await d1ListTenants(c.env.DB);
-  const current = tenants.find((t) => t.id === c.req.param('id'));
-  if (!current) return c.text('Tenant not found', 404);
-  const script = renderPowershellAddinDeployScript({
-    baseUrl: getBaseUrl(c.req.url),
-    organizationDomain: current.primaryDomain,
-    tenantName: current.name,
-  });
-  const slug = current.primaryDomain.replace(/[^a-z0-9.-]/gi, '-');
-  return c.body(script, 200, {
-    'Content-Type': 'text/plain; charset=utf-8',
-    'Content-Disposition': `attachment; filename="deploy-zedtwo-m365-${slug}.ps1"`,
-  });
-});
-
 app.get('/api/directory/users', async (c) => {
   const users = await d1ListUsers(c.env.DB);
+  const tenant = await d1GetPrimaryTenant(c.env.DB);
   const groups = Array.from(new Set(users.flatMap((u) => u.groups))).sort();
-  return c.json({ users, groups });
+  const licenseSummary = computeTenantLicenseSummary(tenant, users.length);
+  return c.json({ users, groups, licenseSummary });
 });
 
 app.post('/api/directory/users', async (c) => {
-  const body = (await c.req.json()) as Partial<DirectoryUser>;
+  const body = (await c.req.json()) as Partial<DirectoryUser> & { tenantId?: string };
   if (!body.email?.trim()) return c.json({ error: 'Email is required' }, 400);
+  const tenants = await d1ListTenants(c.env.DB);
+  const tenant =
+    (body.tenantId ? tenants.find((t) => t.id === body.tenantId) : null) ??
+    tenants[0] ??
+    (await d1GetPrimaryTenant(c.env.DB));
+  const existingUsers = await d1ListUsers(c.env.DB);
+  const limitCheck = checkCanAddDirectoryUsers({
+    tenant,
+    existingUsers,
+    incomingEmails: [body.email.trim()],
+  });
+  if (!limitCheck.allowed) {
+    return c.json(
+      {
+        error: limitCheck.error,
+        code: limitCheck.code,
+        licenseSummary: limitCheck.licenseSummary,
+      },
+      limitCheck.status as 402 | 403
+    );
+  }
+
   const first = body.firstName?.trim() || '';
   const last = body.lastName?.trim() || '';
   const display = body.displayName?.trim() || `${first} ${last}`.trim() || body.email.split('@')[0];
@@ -1056,7 +1545,14 @@ app.post('/api/directory/users', async (c) => {
     preferredOutlookSignatureId: body.preferredOutlookSignatureId,
   };
   await d1SaveUser(c.env.DB, user);
-  return c.json({ user }, 201);
+  const updatedUsers = await d1ListUsers(c.env.DB);
+  const nextSummary = computeTenantLicenseSummary(tenant, updatedUsers.length);
+  await d1SaveTenant(c.env.DB, {
+    ...tenant,
+    licensesUsed: updatedUsers.length,
+    licenseWarning: nextSummary.warningMessage,
+  });
+  return c.json({ user, licenseSummary: nextSummary }, 201);
 });
 
 app.put('/api/directory/users/:id', async (c) => {
@@ -1108,7 +1604,15 @@ app.patch('/api/directory/my-info/:id', async (c) => {
 
 app.delete('/api/directory/users/:id', async (c) => {
   await d1DeleteUser(c.env.DB, c.req.param('id'));
-  return c.json({ ok: true });
+  const tenant = await d1GetPrimaryTenant(c.env.DB);
+  const remaining = await d1ListUsers(c.env.DB);
+  const nextSummary = computeTenantLicenseSummary(tenant, remaining.length);
+  await d1SaveTenant(c.env.DB, {
+    ...tenant,
+    licensesUsed: remaining.length,
+    licenseWarning: nextSummary.overLimit ? nextSummary.warningMessage : null,
+  });
+  return c.json({ ok: true, licenseSummary: nextSummary });
 });
 
 app.get('/api/directory/attributes', async (c) =>
@@ -1486,17 +1990,27 @@ app.get('/t/:id', async (c) => {
 app.get('/api/mail/messages', async (c) => c.json({ messages: await d1ListMailMessages(c.env.DB) }));
 
 app.post('/api/mail/send', async (c) => {
+  const rawBody = await c.req.text();
+  const parsedBody = (rawBody ? JSON.parse(rawBody) : {}) as {
+    fromEmail: string;
+    toEmails: string[];
+    ccEmails?: string[];
+    subject: string;
+    bodyHtml: string;
+    isReply?: boolean;
+    modeFilter?: 'cloud' | 'outlook' | 'all';
+    deliverVia?: 'simulator' | 'smtp' | 'microsoft_graph';
+  };
+  if (
+    parsedBody.deliverVia === 'microsoft_graph' &&
+    !isMicrosoftConfigured(getWorkerMsConfig(c.env)) &&
+    c.env.AUTH_BROKER
+  ) {
+    const brokerRes = await delegateToBrokerIfConfigured(c, { rawBody });
+    if (brokerRes) return brokerRes;
+  }
   const { fromEmail, toEmails, ccEmails, subject, bodyHtml, isReply, modeFilter, deliverVia } =
-    (await c.req.json()) as {
-      fromEmail: string;
-      toEmails: string[];
-      ccEmails?: string[];
-      subject: string;
-      bodyHtml: string;
-      isReply?: boolean;
-      modeFilter?: 'cloud' | 'outlook' | 'all';
-      deliverVia?: 'simulator' | 'smtp' | 'microsoft_graph';
-    };
+    parsedBody;
 
   if (!fromEmail?.trim() || !Array.isArray(toEmails) || toEmails.length === 0) {
     return c.json({ error: 'fromEmail and at least one recipient are required' }, 400);

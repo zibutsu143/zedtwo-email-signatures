@@ -2,14 +2,16 @@ import cors from 'cors';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getDb } from './db.ts';
+import { getAuthSession, getDb } from './db.ts';
 import { authRouter } from './routes/auth.ts';
+import { billingRouter } from './routes/billing.ts';
 import { deliveryRouter } from './routes/delivery.ts';
 import { directoryRouter } from './routes/directory.ts';
 import { rulesRouter } from './routes/rules.ts';
 import { surveysRouter } from './routes/surveys.ts';
 import { templatesRouter } from './routes/templates.ts';
 import { tenantsRouter } from './routes/tenants.ts';
+import { extractSessionIdFromHeaders, isPublicApiRoute } from './services/ssoService.ts';
 
 export function createApp() {
   getDb();
@@ -18,9 +20,28 @@ export function createApp() {
   app.use(cors());
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true }));
-  app.use('/api', (_req, res, next) => {
+  app.use('/api', (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate');
     res.setHeader('Pragma', 'no-cache');
+    const apiPath = `/api${req.path}`;
+    if (isPublicApiRoute(req.method, apiPath)) {
+      next();
+      return;
+    }
+    const db = getDb();
+    const sessionId = extractSessionIdFromHeaders({
+      cookieHeader: req.get('cookie'),
+      authHeader: req.get('authorization'),
+    });
+    const session = sessionId ? getAuthSession(db, sessionId) : null;
+    if (!session) {
+      res.status(401).json({
+        error: 'Microsoft 365 SSO session required. Please sign in with Microsoft 365.',
+        code: 'UNAUTHENTICATED',
+      });
+      return;
+    }
+    res.locals.session = session;
     next();
   });
 
@@ -39,6 +60,7 @@ export function createApp() {
   });
 
   app.use('/api', authRouter);
+  app.use('/api', billingRouter);
   app.use('/api', tenantsRouter);
   app.use('/api', rulesRouter);
   app.use('/api', templatesRouter);

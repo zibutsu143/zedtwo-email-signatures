@@ -14,6 +14,10 @@ import {
   saveUser,
 } from '../db.ts';
 import { performMicrosoftDirectorySync } from '../services/microsoftGraph.ts';
+import {
+  checkCanAddDirectoryUsers,
+  computeTenantLicenseSummary,
+} from '../services/billingService.ts';
 import { getNodeMicrosoftConfig } from './auth.ts';
 import type { AttributeConfig, DirectoryUser } from '../../src/types/models.ts';
 
@@ -54,15 +58,33 @@ directoryRouter.post('/directory/sync', async (req, res) => {
 directoryRouter.get('/directory/users', (_req, res) => {
   const db = getDb();
   const users = listUsers(db);
+  const tenant = getPrimaryTenant(db);
   const groups = Array.from(new Set(users.flatMap((u) => u.groups))).sort();
-  res.json({ users, groups });
+  const licenseSummary = computeTenantLicenseSummary(tenant, users.length);
+  res.json({ users, groups, licenseSummary });
 });
 
 directoryRouter.post('/directory/users', (req, res) => {
   const db = getDb();
-  const body = req.body as Partial<DirectoryUser>;
+  const body = req.body as Partial<DirectoryUser> & { tenantId?: string };
   if (!body.email?.trim()) {
     res.status(400).json({ error: 'Email is required' });
+    return;
+  }
+  const tenants = listTenants(db);
+  const tenant = (body.tenantId ? tenants.find((t) => t.id === body.tenantId) : null) ?? getPrimaryTenant(db);
+  const existingUsers = listUsers(db);
+  const limitCheck = checkCanAddDirectoryUsers({
+    tenant,
+    existingUsers,
+    incomingEmails: [body.email.trim()],
+  });
+  if (!limitCheck.allowed) {
+    res.status(limitCheck.status).json({
+      error: limitCheck.error,
+      code: limitCheck.code,
+      licenseSummary: limitCheck.licenseSummary,
+    });
     return;
   }
   const first = body.firstName?.trim() || '';
@@ -104,7 +126,14 @@ directoryRouter.post('/directory/users', (req, res) => {
     preferredOutlookSignatureId: body.preferredOutlookSignatureId,
   };
   saveUser(db, user);
-  res.status(201).json({ user });
+  const updatedUsers = listUsers(db);
+  const nextSummary = computeTenantLicenseSummary(tenant, updatedUsers.length);
+  saveTenant(db, {
+    ...tenant,
+    licensesUsed: updatedUsers.length,
+    licenseWarning: nextSummary.warningMessage,
+  });
+  res.status(201).json({ user, licenseSummary: nextSummary });
 });
 
 directoryRouter.put('/directory/users/:id', (req, res) => {
@@ -170,7 +199,15 @@ directoryRouter.patch('/directory/my-info/:id', (req, res) => {
 directoryRouter.delete('/directory/users/:id', (req, res) => {
   const db = getDb();
   deleteUser(db, req.params.id);
-  res.json({ ok: true });
+  const tenant = getPrimaryTenant(db);
+  const remaining = listUsers(db);
+  const nextSummary = computeTenantLicenseSummary(tenant, remaining.length);
+  saveTenant(db, {
+    ...tenant,
+    licensesUsed: remaining.length,
+    licenseWarning: nextSummary.overLimit ? nextSummary.warningMessage : null,
+  });
+  res.json({ ok: true, licenseSummary: nextSummary });
 });
 
 directoryRouter.get('/directory/attributes', (_req, res) => {

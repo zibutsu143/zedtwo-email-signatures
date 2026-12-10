@@ -8,8 +8,15 @@ import type {
   OAuthStateRecord,
   SignatureRule,
   SignatureTemplate,
+  SignupIntentRecord,
+  SubscriptionOrder,
+  SubscriptionPlan,
   Tenant,
 } from '../../src/types/models.ts';
+import {
+  buildSubscriptionOrderRecord,
+  computeTenantLicenseSummary,
+} from './billingService.ts';
 import { OUTLOOK_ADDIN_MANIFEST_VERSION, resolveClientComposeSignature } from './outlookAddin.ts';
 
 export interface MicrosoftOAuthConfig {
@@ -130,26 +137,39 @@ export function resolveOAuthOrigin(params: {
   referer?: string | null;
   forwardedProto?: string | null;
   forwardedHost?: string | null;
+  authBrokerOrigin?: string | null;
 }): string {
+  if (params.authBrokerOrigin?.trim()) {
+    return params.authBrokerOrigin.trim().replace(/\/$/, '');
+  }
   const parsed = new URL(params.requestUrl);
-  // When running Vite dev proxy on port 5173 forwarding /api -> localhost:3488,
-  // preserve the browser's localhost:5173 origin so the callback matches the registered redirect URI.
+  // Canonicalize *.localhost:5173 (e.g. admin.localhost:5173, signatures.localhost:5173) to http://localhost:5173
+  // so OAuth callback matches the registered local redirect URI in Microsoft Entra ID.
   if (params.referer) {
     try {
-      const refOrigin = new URL(params.referer).origin;
+      const refUrl = new URL(params.referer);
       if (
-        refOrigin === 'http://localhost:5173' ||
-        refOrigin === 'http://127.0.0.1:5173'
+        refUrl.origin === 'http://localhost:5173' ||
+        refUrl.origin === 'http://127.0.0.1:5173' ||
+        refUrl.hostname.endsWith('.localhost')
       ) {
-        return 'http://localhost:5173';
+        return `${refUrl.protocol}//localhost${refUrl.port ? `:${refUrl.port}` : ''}`;
       }
     } catch {
       // Ignore malformed referer
     }
   }
+  if (parsed.hostname.endsWith('.localhost')) {
+    return `${parsed.protocol}//localhost${parsed.port ? `:${parsed.port}` : ''}`;
+  }
   if (params.forwardedHost) {
+    const firstHost = params.forwardedHost.split(',')[0].trim();
     const proto = params.forwardedProto?.split(',')[0]?.trim() || parsed.protocol.replace(':', '');
-    return `${proto}://${params.forwardedHost.split(',')[0].trim()}`;
+    if (firstHost.endsWith('.localhost') || firstHost.includes('.localhost:')) {
+      const port = firstHost.includes(':') ? `:${firstHost.split(':')[1]}` : '';
+      return `${proto}://localhost${port}`;
+    }
+    return `${proto}://${firstHost}`;
   }
   return parsed.origin;
 }
@@ -671,7 +691,7 @@ export async function performMicrosoftDirectorySync(params: {
     deployedVersion: prevProv?.deployedVersion || OUTLOOK_ADDIN_MANIFEST_VERSION,
   };
 
-  const updatedTenant: Tenant = {
+  const provisionalTenant: Tenant = {
     ...tenant,
     name: nextName,
     primaryDomain: nextDomain,
@@ -679,6 +699,11 @@ export async function performMicrosoftDirectorySync(params: {
     licensesUsed: finalUsers.length,
     lastEntraSyncAt: new Date().toISOString(),
     m365Provisioning: nextProv,
+  };
+  const licenseSummary = computeTenantLicenseSummary(provisionalTenant, finalUsers.length);
+  const updatedTenant: Tenant = {
+    ...provisionalTenant,
+    licenseWarning: licenseSummary.overLimit ? licenseSummary.warningMessage : null,
   };
   await adapters.saveTenant(updatedTenant);
 
@@ -1070,15 +1095,22 @@ export async function startMicrosoftOAuthLogin(params: {
   referer?: string | null;
   forwardedProto?: string | null;
   forwardedHost?: string | null;
+  authBrokerOrigin?: string | null;
   returnTo?: string | null;
+  returnOrigin?: string | null;
   loginHint?: string;
   authority?: 'tenant' | 'organizations';
   onboardNewClient?: boolean;
+  sso?: boolean;
+  signupIntentId?: string | null;
   saveState: (record: OAuthStateRecord) => Promise<void> | void;
 }): Promise<{ authorizeUrl: string; redirectUri: string; state: string; authority: 'tenant' | 'organizations' }> {
   const clientId = (params.config.clientId || '').trim();
   const authorityMode: 'tenant' | 'organizations' =
-    params.onboardNewClient || params.authority === 'organizations' || !params.config.tenantId?.trim()
+    params.onboardNewClient ||
+    params.sso ||
+    params.authority === 'organizations' ||
+    !params.config.tenantId?.trim()
       ? 'organizations'
       : 'tenant';
   const msTenantId =
@@ -1095,6 +1127,7 @@ export async function startMicrosoftOAuthLogin(params: {
     referer: params.referer,
     forwardedProto: params.forwardedProto,
     forwardedHost: params.forwardedHost,
+    authBrokerOrigin: params.authBrokerOrigin,
   });
   const redirectUri = `${origin}/api/auth/microsoft/callback`;
   const state = generateRandomToken(24);
@@ -1107,8 +1140,11 @@ export async function startMicrosoftOAuthLogin(params: {
     tenantId: params.tenantId,
     redirectUri,
     returnTo: sanitizeReturnTo(params.returnTo),
+    returnOrigin: params.returnOrigin?.trim() || undefined,
     createdAt: new Date().toISOString(),
     onboardNewClient: Boolean(params.onboardNewClient),
+    sso: Boolean(params.sso),
+    signupIntentId: params.signupIntentId?.trim() || undefined,
     authority: authorityMode,
   });
 
@@ -1129,21 +1165,35 @@ export async function completeMicrosoftOAuthCallback(params: {
   code: string;
   state: string;
   consumeState: (state: string) => Promise<OAuthStateRecord | null> | OAuthStateRecord | null;
+  consumeSignupIntent?: (id: string) => Promise<SignupIntentRecord | null> | SignupIntentRecord | null;
+  listSubscriptionPlans?: () => Promise<SubscriptionPlan[]> | SubscriptionPlan[];
+  saveSubscriptionOrder?: (order: SubscriptionOrder) => Promise<SubscriptionOrder> | SubscriptionOrder;
   getTenantById: (id: string) => Promise<Tenant | null> | Tenant | null;
   adapters: ProvisioningAdapters;
 }): Promise<{
   returnTo: string;
+  returnOrigin?: string;
+  sso: boolean;
   tenantId: string;
+  tenant: Tenant | null;
+  msTenantId: string;
   accountEmail: string;
+  accountName: string;
   organizationName: string | null;
   syncedUsers: number;
   rulesCreated: number;
   createdNewTenant: boolean;
+  subscriptionActivated: boolean;
 }> {
   const stored = await params.consumeState(params.state);
   if (!stored) {
     throw new Error('Invalid or expired OAuth state. Please try connecting Microsoft 365 again.');
   }
+
+  const signupIntent =
+    stored.signupIntentId && params.consumeSignupIntent
+      ? await params.consumeSignupIntent(stored.signupIntentId)
+      : null;
 
   const msTenantId =
     stored.authority === 'organizations'
@@ -1189,18 +1239,28 @@ export async function completeMicrosoftOAuthCallback(params: {
     null;
 
   let createdNewTenant = false;
-  if (!targetTenant && stored.onboardNewClient) {
+  let subscriptionActivated = false;
+  if (!targetTenant && (stored.onboardNewClient || signupIntent)) {
     const firstSeeded = existingTenants[0];
     const newTenantId = `tenant-${resolvedMsTenantId.slice(0, 8)}`;
+    const fallbackSeats = signupIntent?.seats || 10;
+    const isTrial = signupIntent ? signupIntent.startAsTrial : true;
     targetTenant = {
       id: newTenantId,
-      name: org.organizationName || resolvedDomain || 'Microsoft 365 Organization',
+      name:
+        signupIntent?.organizationName?.trim() ||
+        org.organizationName ||
+        resolvedDomain ||
+        'Microsoft 365 Organization',
       primaryDomain: resolvedDomain || 'microsoft365.local',
       msTenantId: resolvedMsTenantId,
       region: firstSeeded?.region || 'US East (Virginia)',
       plan: 'Enterprise Annual',
-      subscriptionStatus: 'Active',
-      licensesTotal: 100,
+      planId: signupIntent?.planId || 'plan-enterprise',
+      billingCycle: signupIntent?.billingCycle || 'annual',
+      billingEmail: signupIntent?.billingEmail || accountEmail,
+      subscriptionStatus: isTrial ? 'Trial (14 days left)' : 'Active',
+      licensesTotal: fallbackSeats,
       licensesUsed: 1,
       signatureMode: 'combo',
       autoresponderEnabled: true,
@@ -1251,6 +1311,28 @@ export async function completeMicrosoftOAuthCallback(params: {
     await params.adapters.saveTenant(targetTenant);
   }
 
+  if (targetTenant && signupIntent && params.listSubscriptionPlans && params.saveSubscriptionOrder) {
+    const plans = await params.listSubscriptionPlans();
+    const chosenPlan = plans.find((p) => p.id === signupIntent.planId) ?? plans[0];
+    if (chosenPlan) {
+      const { order, updatedTenant } = buildSubscriptionOrderRecord({
+        id: `ord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        tenant: targetTenant,
+        plan: chosenPlan,
+        billingCycle: signupIntent.billingCycle,
+        seats: signupIntent.seats,
+        startAsTrial: signupIntent.startAsTrial,
+        paymentMethod: signupIntent.paymentMethodLabel,
+        buyerEmail: signupIntent.billingEmail || accountEmail,
+        buyerName: accountName,
+      });
+      targetTenant = updatedTenant;
+      await params.adapters.saveTenant(targetTenant);
+      await params.saveSubscriptionOrder(order);
+      subscriptionActivated = true;
+    }
+  }
+
   const finalTenantId = targetTenant?.id || stored.tenantId;
   const conn: OAuthConnectionRecord = {
     tenantId: finalTenantId,
@@ -1290,6 +1372,7 @@ export async function completeMicrosoftOAuthCallback(params: {
         isPrimaryTenant: existingTenants[0]?.id === targetTenant.id && !createdNewTenant,
         preferAppOnly: false,
       });
+      targetTenant = provRes.tenant;
       syncedUsers = provRes.syncedUsers;
       rulesCreated = provRes.rulesCreated;
       organizationName = provRes.tenant.name || organizationName;
@@ -1301,12 +1384,18 @@ export async function completeMicrosoftOAuthCallback(params: {
 
   return {
     returnTo: stored.returnTo,
+    returnOrigin: stored.returnOrigin,
+    sso: Boolean(stored.sso || signupIntent),
     tenantId: finalTenantId,
+    tenant: targetTenant,
+    msTenantId: resolvedMsTenantId,
     accountEmail,
+    accountName,
     organizationName,
     syncedUsers,
     rulesCreated,
     createdNewTenant,
+    subscriptionActivated,
   };
 }
 

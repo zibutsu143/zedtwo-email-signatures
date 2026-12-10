@@ -4,6 +4,13 @@
   "main": "worker/index.ts",
   "compatibility_date": "2025-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "ZEDTWO_APP_ROLE": "signatures",
+    "ZEDTWO_ADMIN_ORIGIN": "https://zedtwo-admin.maldives.workers.dev",
+    "ZEDTWO_SIGNATURES_ORIGIN": "https://zedtwo-signatures.maldives.workers.dev",
+    "ZEDTWO_HUB_ORIGIN": "https://zedtwo-email-signatures.maldives.workers.dev",
+    "ZEDTWO_AUTH_BROKER_ORIGIN": "https://zedtwo-email-signatures.maldives.workers.dev"
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

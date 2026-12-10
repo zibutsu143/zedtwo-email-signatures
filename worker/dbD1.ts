@@ -7,14 +7,20 @@ import type {
   OAuthConnectionRecord,
   OAuthStateRecord,
   AddinTelemetryEvent,
+  AuthSessionRecord,
   SignatureRule,
   SignatureTemplate,
+  SignupIntentRecord,
+  SsoTicketRecord,
+  SubscriptionOrder,
+  SubscriptionPlan,
   Survey,
   SurveyResponse,
   Tenant,
   TrackedLink,
 } from '../src/types/models.ts';
 import { buildInitialSeed } from '../server/seedData.ts';
+import { buildDefaultSubscriptionPlans } from '../server/services/billingService.ts';
 
 export interface D1Prepared {
   bind(...values: unknown[]): D1Prepared;
@@ -434,4 +440,206 @@ export async function d1ListAddinTelemetry(db: D1DatabaseLike): Promise<AddinTel
     detail: r.detail,
     createdAt: r.created_at,
   }));
+}
+
+let authBillingInitMemo = false;
+
+async function ensureD1AuthBillingTables(db: D1DatabaseLike): Promise<void> {
+  if (authBillingInitMemo) return;
+  await db.batch([
+    db.prepare(
+      'CREATE TABLE IF NOT EXISTS auth_sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at TEXT NOT NULL)'
+    ),
+    db.prepare(
+      'CREATE TABLE IF NOT EXISTS sso_tickets (ticket TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at TEXT NOT NULL)'
+    ),
+    db.prepare(
+      'CREATE TABLE IF NOT EXISTS signup_intents (id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL)'
+    ),
+    db.prepare(
+      'CREATE TABLE IF NOT EXISTS subscription_plans (id TEXT PRIMARY KEY, data TEXT NOT NULL)'
+    ),
+    db.prepare(
+      'CREATE TABLE IF NOT EXISTS subscription_orders (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, created_at TEXT NOT NULL, data TEXT NOT NULL)'
+    ),
+  ]);
+  authBillingInitMemo = true;
+}
+
+export async function d1SaveAuthSession(
+  db: D1DatabaseLike,
+  session: AuthSessionRecord
+): Promise<AuthSessionRecord> {
+  await ensureD1AuthBillingTables(db);
+  const nowIso = new Date().toISOString();
+  await db.batch([
+    db.prepare('DELETE FROM auth_sessions WHERE expires_at < ?').bind(nowIso),
+    db
+      .prepare(
+        'INSERT INTO auth_sessions (id, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at'
+      )
+      .bind(session.id, JSON.stringify(session), session.expiresAt),
+  ]);
+  return session;
+}
+
+export async function d1GetAuthSession(
+  db: D1DatabaseLike,
+  id: string
+): Promise<AuthSessionRecord | null> {
+  if (!id) return null;
+  await ensureD1AuthBillingTables(db);
+  const row = await db
+    .prepare('SELECT data, expires_at FROM auth_sessions WHERE id = ?')
+    .bind(id)
+    .first<{ data: string; expires_at: string }>();
+  if (!row) return null;
+  if (new Date(row.expires_at).getTime() <= Date.now()) {
+    await db.prepare('DELETE FROM auth_sessions WHERE id = ?').bind(id).run();
+    return null;
+  }
+  return JSON.parse(row.data) as AuthSessionRecord;
+}
+
+export async function d1DeleteAuthSession(db: D1DatabaseLike, id: string): Promise<void> {
+  if (!id) return;
+  await ensureD1AuthBillingTables(db);
+  await db.prepare('DELETE FROM auth_sessions WHERE id = ?').bind(id).run();
+}
+
+export async function d1SaveSsoTicket(
+  db: D1DatabaseLike,
+  ticket: SsoTicketRecord
+): Promise<SsoTicketRecord> {
+  await ensureD1AuthBillingTables(db);
+  const nowIso = new Date().toISOString();
+  await db.batch([
+    db.prepare('DELETE FROM sso_tickets WHERE expires_at < ?').bind(nowIso),
+    db
+      .prepare(
+        'INSERT INTO sso_tickets (ticket, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(ticket) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at'
+      )
+      .bind(ticket.ticket, JSON.stringify(ticket), ticket.expiresAt),
+  ]);
+  return ticket;
+}
+
+export async function d1ConsumeSsoTicket(
+  db: D1DatabaseLike,
+  ticket: string
+): Promise<SsoTicketRecord | null> {
+  if (!ticket) return null;
+  await ensureD1AuthBillingTables(db);
+  const row = await db
+    .prepare('SELECT data, expires_at FROM sso_tickets WHERE ticket = ?')
+    .bind(ticket)
+    .first<{ data: string; expires_at: string }>();
+  await db.prepare('DELETE FROM sso_tickets WHERE ticket = ?').bind(ticket).run();
+  if (!row) return null;
+  if (new Date(row.expires_at).getTime() <= Date.now()) return null;
+  return JSON.parse(row.data) as SsoTicketRecord;
+}
+
+export async function d1SaveSignupIntent(
+  db: D1DatabaseLike,
+  intent: SignupIntentRecord
+): Promise<SignupIntentRecord> {
+  await ensureD1AuthBillingTables(db);
+  const cutoff = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  await db.batch([
+    db.prepare('DELETE FROM signup_intents WHERE created_at < ?').bind(cutoff),
+    db
+      .prepare(
+        'INSERT INTO signup_intents (id, data, created_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, created_at = excluded.created_at'
+      )
+      .bind(intent.id, JSON.stringify(intent), intent.createdAt),
+  ]);
+  return intent;
+}
+
+export async function d1ConsumeSignupIntent(
+  db: D1DatabaseLike,
+  id: string
+): Promise<SignupIntentRecord | null> {
+  if (!id) return null;
+  await ensureD1AuthBillingTables(db);
+  const row = await db
+    .prepare('SELECT data FROM signup_intents WHERE id = ?')
+    .bind(id)
+    .first<{ data: string }>();
+  await db.prepare('DELETE FROM signup_intents WHERE id = ?').bind(id).run();
+  if (!row) return null;
+  const parsed = JSON.parse(row.data) as SignupIntentRecord;
+  if (Date.now() - new Date(parsed.createdAt).getTime() > 60 * 60 * 1000) return null;
+  return parsed;
+}
+
+export async function d1ListSubscriptionPlans(db: D1DatabaseLike): Promise<SubscriptionPlan[]> {
+  await ensureD1AuthBillingTables(db);
+  const { results } = await db
+    .prepare('SELECT data FROM subscription_plans')
+    .all<{ data: string }>();
+  if (results.length === 0) {
+    const defaults = buildDefaultSubscriptionPlans();
+    await db.batch(
+      defaults.map((p) =>
+        db
+          .prepare('INSERT OR IGNORE INTO subscription_plans (id, data) VALUES (?, ?)')
+          .bind(p.id, JSON.stringify(p))
+      )
+    );
+    return defaults;
+  }
+  return results
+    .map((r) => JSON.parse(r.data) as SubscriptionPlan)
+    .sort((a, b) => a.pricePerSeatMonthly - b.pricePerSeatMonthly);
+}
+
+export async function d1SaveSubscriptionPlan(
+  db: D1DatabaseLike,
+  plan: SubscriptionPlan
+): Promise<SubscriptionPlan> {
+  await ensureD1AuthBillingTables(db);
+  await db
+    .prepare(
+      'INSERT INTO subscription_plans (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data'
+    )
+    .bind(plan.id, JSON.stringify(plan))
+    .run();
+  return plan;
+}
+
+export async function d1DeleteSubscriptionPlan(db: D1DatabaseLike, id: string): Promise<void> {
+  await ensureD1AuthBillingTables(db);
+  await db.prepare('DELETE FROM subscription_plans WHERE id = ?').bind(id).run();
+}
+
+export async function d1ListSubscriptionOrders(
+  db: D1DatabaseLike,
+  tenantId?: string
+): Promise<SubscriptionOrder[]> {
+  await ensureD1AuthBillingTables(db);
+  const { results } = tenantId
+    ? await db
+        .prepare('SELECT data FROM subscription_orders WHERE tenant_id = ? ORDER BY created_at DESC')
+        .bind(tenantId)
+        .all<{ data: string }>()
+    : await db
+        .prepare('SELECT data FROM subscription_orders ORDER BY created_at DESC LIMIT 100')
+        .all<{ data: string }>();
+  return results.map((r) => JSON.parse(r.data) as SubscriptionOrder);
+}
+
+export async function d1SaveSubscriptionOrder(
+  db: D1DatabaseLike,
+  order: SubscriptionOrder
+): Promise<SubscriptionOrder> {
+  await ensureD1AuthBillingTables(db);
+  await db
+    .prepare(
+      'INSERT INTO subscription_orders (id, tenant_id, created_at, data) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data'
+    )
+    .bind(order.id, order.tenantId, order.createdAt, JSON.stringify(order))
+    .run();
+  return order;
 }

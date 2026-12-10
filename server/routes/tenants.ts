@@ -18,6 +18,7 @@ import {
   saveUser,
 } from '../db.ts';
 import { testSmtpConnection } from '../services/mailer.ts';
+import { computeTenantLicenseSummary } from '../services/billingService.ts';
 import {
   performMicrosoftDirectorySync,
   provisionMicrosoft365Tenant,
@@ -89,14 +90,17 @@ tenantsRouter.patch('/tenants/:id', (req, res) => {
     return;
   }
   const patch = req.body as Partial<Tenant>;
-  const updated: Tenant = {
+  const usersCount = listUsers(db).length;
+  const merged: Tenant = {
     ...current,
     ...patch,
     outlookAddin: patch.outlookAddin ? { ...current.outlookAddin, ...patch.outlookAddin } : current.outlookAddin,
     smtp: patch.smtp ? { ...current.smtp, ...patch.smtp } : current.smtp,
   };
-  saveTenant(db, updated);
-  res.json({ tenant: updated });
+  const summary = computeTenantLicenseSummary(merged, usersCount);
+  merged.licenseWarning = summary.overLimit ? summary.warningMessage : null;
+  saveTenant(db, merged);
+  res.json({ tenant: merged, licenseSummary: summary });
 });
 
 tenantsRouter.post('/tenants/:id/sync-directory', async (req, res) => {

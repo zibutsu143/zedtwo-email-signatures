@@ -28,6 +28,7 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
   const [search, setSearch] = useState('');
   const [editingUser, setEditingUser] = useState<DirectoryUser | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [importMode, setImportMode] = useState<'selective' | 'overwrite'>('selective');
   const [csvText, setCsvText] = useState('');
@@ -329,21 +330,34 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await api.createUser({
-                  ...newUser,
-                  groups: newUser.groups
-                    .split(',')
-                    .map((g) => g.trim())
-                    .filter(Boolean),
-                });
-                setCreateOpen(false);
-                await onRefresh();
-              }}
-              className="grid grid-cols-2 gap-3 text-sm"
-            >
+              {createError && (
+                <div className="p-2.5 rounded bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                  {createError}
+                </div>
+              )}
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setCreateError(null);
+                  try {
+                    await api.createUser({
+                      ...newUser,
+                      groups: newUser.groups
+                        .split(',')
+                        .map((g) => g.trim())
+                        .filter(Boolean),
+                    });
+                    setCreateOpen(false);
+                    await onRefresh();
+                    window.dispatchEvent(new CustomEvent('zedtwo:session-refresh'));
+                  } catch (err) {
+                    setCreateError(
+                      err instanceof Error ? err.message : 'Unable to add user within license limit'
+                    );
+                  }
+                }}
+                className="grid grid-cols-2 gap-3 text-sm"
+              >
               <input
                 required
                 placeholder="First name"

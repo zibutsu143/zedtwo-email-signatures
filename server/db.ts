@@ -10,14 +10,20 @@ import type {
   OAuthConnectionRecord,
   OAuthStateRecord,
   AddinTelemetryEvent,
+  AuthSessionRecord,
   SignatureRule,
   SignatureTemplate,
+  SignupIntentRecord,
+  SsoTicketRecord,
+  SubscriptionOrder,
+  SubscriptionPlan,
   Survey,
   SurveyResponse,
   Tenant,
   TrackedLink,
 } from '../src/types/models.ts';
 import { buildInitialSeed } from './seedData.ts';
+import { buildDefaultSubscriptionPlans } from './services/billingService.ts';
 
 let dbInstance: DatabaseSync | null = null;
 
@@ -65,6 +71,11 @@ function initSchema(db: DatabaseSync): void {
     CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS oauth_connections (tenant_id TEXT PRIMARY KEY, provider TEXT NOT NULL DEFAULT 'microsoft', data TEXT NOT NULL, updated_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS addin_telemetry (id TEXT PRIMARY KEY, stage TEXT NOT NULL, platform TEXT NOT NULL, user_agent TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS auth_sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS sso_tickets (ticket TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS signup_intents (id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS subscription_plans (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS subscription_orders (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, created_at TEXT NOT NULL, data TEXT NOT NULL);
   `);
 }
 
@@ -399,4 +410,117 @@ export function listAddinTelemetry(db: DatabaseSync): AddinTelemetryEvent[] {
     detail: r.detail,
     createdAt: r.created_at,
   }));
+}
+
+export function saveAuthSession(db: DatabaseSync, session: AuthSessionRecord): AuthSessionRecord {
+  const nowIso = new Date().toISOString();
+  db.prepare('DELETE FROM auth_sessions WHERE expires_at < ?').run(nowIso);
+  db.prepare(
+    'INSERT INTO auth_sessions (id, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at'
+  ).run(session.id, JSON.stringify(session), session.expiresAt);
+  return session;
+}
+
+export function getAuthSession(db: DatabaseSync, id: string): AuthSessionRecord | null {
+  if (!id) return null;
+  const row = db
+    .prepare('SELECT data, expires_at FROM auth_sessions WHERE id = ?')
+    .get(id) as { data: string; expires_at: string } | undefined;
+  if (!row) return null;
+  if (new Date(row.expires_at).getTime() <= Date.now()) {
+    db.prepare('DELETE FROM auth_sessions WHERE id = ?').run(id);
+    return null;
+  }
+  return JSON.parse(row.data) as AuthSessionRecord;
+}
+
+export function deleteAuthSession(db: DatabaseSync, id: string): void {
+  if (!id) return;
+  db.prepare('DELETE FROM auth_sessions WHERE id = ?').run(id);
+}
+
+export function saveSsoTicket(db: DatabaseSync, ticket: SsoTicketRecord): SsoTicketRecord {
+  const nowIso = new Date().toISOString();
+  db.prepare('DELETE FROM sso_tickets WHERE expires_at < ?').run(nowIso);
+  db.prepare(
+    'INSERT INTO sso_tickets (ticket, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(ticket) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at'
+  ).run(ticket.ticket, JSON.stringify(ticket), ticket.expiresAt);
+  return ticket;
+}
+
+export function consumeSsoTicket(db: DatabaseSync, ticket: string): SsoTicketRecord | null {
+  if (!ticket) return null;
+  const row = db
+    .prepare('SELECT data, expires_at FROM sso_tickets WHERE ticket = ?')
+    .get(ticket) as { data: string; expires_at: string } | undefined;
+  db.prepare('DELETE FROM sso_tickets WHERE ticket = ?').run(ticket);
+  if (!row) return null;
+  if (new Date(row.expires_at).getTime() <= Date.now()) return null;
+  return JSON.parse(row.data) as SsoTicketRecord;
+}
+
+export function saveSignupIntent(db: DatabaseSync, intent: SignupIntentRecord): SignupIntentRecord {
+  const cutoff = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  db.prepare('DELETE FROM signup_intents WHERE created_at < ?').run(cutoff);
+  db.prepare(
+    'INSERT INTO signup_intents (id, data, created_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, created_at = excluded.created_at'
+  ).run(intent.id, JSON.stringify(intent), intent.createdAt);
+  return intent;
+}
+
+export function consumeSignupIntent(db: DatabaseSync, id: string): SignupIntentRecord | null {
+  if (!id) return null;
+  const row = db.prepare('SELECT data FROM signup_intents WHERE id = ?').get(id) as
+    | { data: string }
+    | undefined;
+  db.prepare('DELETE FROM signup_intents WHERE id = ?').run(id);
+  if (!row) return null;
+  const parsed = JSON.parse(row.data) as SignupIntentRecord;
+  if (Date.now() - new Date(parsed.createdAt).getTime() > 60 * 60 * 1000) return null;
+  return parsed;
+}
+
+export function listSubscriptionPlans(db: DatabaseSync): SubscriptionPlan[] {
+  const rows = db.prepare('SELECT data FROM subscription_plans').all() as { data: string }[];
+  if (rows.length === 0) {
+    const defaults = buildDefaultSubscriptionPlans();
+    const stmt = db.prepare('INSERT INTO subscription_plans (id, data) VALUES (?, ?)');
+    for (const p of defaults) stmt.run(p.id, JSON.stringify(p));
+    return defaults;
+  }
+  return rows
+    .map((r) => JSON.parse(r.data) as SubscriptionPlan)
+    .sort((a, b) => a.pricePerSeatMonthly - b.pricePerSeatMonthly);
+}
+
+export function saveSubscriptionPlan(db: DatabaseSync, plan: SubscriptionPlan): SubscriptionPlan {
+  db.prepare(
+    'INSERT INTO subscription_plans (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data'
+  ).run(plan.id, JSON.stringify(plan));
+  return plan;
+}
+
+export function deleteSubscriptionPlan(db: DatabaseSync, id: string): void {
+  db.prepare('DELETE FROM subscription_plans WHERE id = ?').run(id);
+}
+
+export function listSubscriptionOrders(db: DatabaseSync, tenantId?: string): SubscriptionOrder[] {
+  const rows = (
+    tenantId
+      ? db
+          .prepare('SELECT data FROM subscription_orders WHERE tenant_id = ? ORDER BY created_at DESC')
+          .all(tenantId)
+      : db.prepare('SELECT data FROM subscription_orders ORDER BY created_at DESC LIMIT 100').all()
+  ) as { data: string }[];
+  return rows.map((r) => JSON.parse(r.data) as SubscriptionOrder);
+}
+
+export function saveSubscriptionOrder(
+  db: DatabaseSync,
+  order: SubscriptionOrder
+): SubscriptionOrder {
+  db.prepare(
+    'INSERT INTO subscription_orders (id, tenant_id, created_at, data) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data'
+  ).run(order.id, order.tenantId, order.createdAt, JSON.stringify(order));
+  return order;
 }
