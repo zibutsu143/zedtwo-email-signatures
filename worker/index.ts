@@ -8,6 +8,7 @@ import { buildEmlDocument } from '../server/services/emlBuilder.ts';
 import {
   completeMicrosoftOAuthCallback,
   isMicrosoftConfigured,
+  M365OAuthError,
   performMicrosoftDirectorySync,
   provisionMicrosoft365Tenant,
   renderPowershellAddinDeployScript,
@@ -19,6 +20,12 @@ import {
   verifyMicrosoftTenantSetup,
   type MicrosoftOAuthConfig,
 } from '../server/services/microsoftGraph.ts';
+import {
+  entityBelongsToTenant,
+  filterRulesForTenant,
+  resolveTenantContext,
+  userBelongsToTenant,
+} from '../server/services/tenantIsolation.ts';
 import {
   isAllowedReturnOrigin,
   resolveAppFromHost,
@@ -147,6 +154,14 @@ interface Bindings {
 type AppVariables = {
   session?: AuthSessionRecord | null;
 };
+
+async function getWorkerTenantContext(
+  c: import('hono').Context<{ Bindings: Bindings; Variables: AppVariables }>
+) {
+  const tenants = await d1ListTenants(c.env.DB);
+  const session = c.get('session') ?? null;
+  return { tenants, ...resolveTenantContext(tenants, session?.tenantId) };
+}
 
 function getWorkerMsConfig(env: Bindings): MicrosoftOAuthConfig {
   return {
@@ -464,8 +479,10 @@ app.get('/api/auth/session', async (c) => {
     });
   }
   const tenants = await d1ListTenants(c.env.DB);
-  const tenant = tenants.find((t) => t.id === session.tenantId) ?? tenants[0] ?? null;
-  const users = await d1ListUsers(c.env.DB);
+  const { tenant, primaryTenantId } = resolveTenantContext(tenants, session.tenantId);
+  const users = (await d1ListUsers(c.env.DB)).filter((u) =>
+    userBelongsToTenant(u, tenant, primaryTenantId)
+  );
   const licenseSummary = tenant ? computeTenantLicenseSummary(tenant, users.length) : null;
   return c.json({
     authenticated: true,
@@ -623,12 +640,16 @@ app.delete('/api/billing/plans/:id', async (c) => {
 });
 
 app.get('/api/billing/overview', async (c) => {
-  const tenants = await d1ListTenants(c.env.DB);
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
   const requestedTenantId = c.req.query('tenantId')?.trim() || '';
-  const tenant = tenants.find((t) => t.id === requestedTenantId) ?? tenants[0] ?? (await d1GetPrimaryTenant(c.env.DB));
-  const users = await d1ListUsers(c.env.DB);
+  if (requestedTenantId && requestedTenantId !== tenant.id) {
+    return c.json({ error: 'Access denied for this tenant.' }, 403);
+  }
+  const users = (await d1ListUsers(c.env.DB)).filter((u) =>
+    userBelongsToTenant(u, tenant, primaryTenantId)
+  );
   const plans = await d1ListSubscriptionPlans(c.env.DB);
-  const orders = await d1ListSubscriptionOrders(c.env.DB, requestedTenantId || undefined);
+  const orders = await d1ListSubscriptionOrders(c.env.DB, tenant.id);
   const licenseSummary = computeTenantLicenseSummary(tenant, users.length);
   return c.json({
     tenant,
@@ -715,8 +736,10 @@ app.post('/api/billing/checkout', async (c) => {
     buyerEmail?: string;
     buyerName?: string;
   };
-  const tenants = await d1ListTenants(c.env.DB);
-  const tenant = tenants.find((t) => t.id === body.tenantId) ?? tenants[0] ?? (await d1GetPrimaryTenant(c.env.DB));
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  if (body.tenantId && body.tenantId !== tenant.id) {
+    return c.json({ error: 'Access denied for this tenant.' }, 403);
+  }
   const plans = await d1ListSubscriptionPlans(c.env.DB);
   const plan = plans.find((p) => p.id === body.planId) ?? plans[0];
   if (!plan) return c.json({ error: 'Selected plan does not exist.' }, 400);
@@ -725,7 +748,9 @@ app.post('/api/billing/checkout', async (c) => {
   const seatCheck = validateSeatsForPlan(plan, requestedSeats);
   if (!seatCheck.valid) return c.json({ error: seatCheck.error }, 400);
 
-  const users = await d1ListUsers(c.env.DB);
+  const users = (await d1ListUsers(c.env.DB)).filter((u) =>
+    userBelongsToTenant(u, tenant, primaryTenantId)
+  );
   const session = c.get('session') ?? null;
   const billingCycle = body.billingCycle === 'monthly' ? 'monthly' : 'annual';
   const { order, updatedTenant } = buildSubscriptionOrderRecord({
@@ -746,9 +771,10 @@ app.post('/api/billing/checkout', async (c) => {
 });
 
 app.post('/api/billing/tenants/:id/status', async (c) => {
-  const tenants = await d1ListTenants(c.env.DB);
+  const { tenants, tenant: activeTenant, primaryTenantId } = await getWorkerTenantContext(c);
   const current = tenants.find((t) => t.id === c.req.param('id'));
   if (!current) return c.json({ error: 'Tenant not found.' }, 404);
+  if (current.id !== activeTenant.id) return c.json({ error: 'Access denied for this tenant.' }, 403);
   const body = (await c.req.json().catch(() => ({}))) as { subscriptionStatus?: Tenant['subscriptionStatus'] };
   const allowed: Tenant['subscriptionStatus'][] = [
     'Active',
@@ -760,7 +786,9 @@ app.post('/api/billing/tenants/:id/status', async (c) => {
   if (!body.subscriptionStatus || !allowed.includes(body.subscriptionStatus)) {
     return c.json({ error: 'Valid subscriptionStatus is required.' }, 400);
   }
-  const users = await d1ListUsers(c.env.DB);
+  const users = (await d1ListUsers(c.env.DB)).filter((u) =>
+    userBelongsToTenant(u, current, primaryTenantId)
+  );
   const nextTenant: Tenant = { ...current, subscriptionStatus: body.subscriptionStatus };
   const licenseSummary = computeTenantLicenseSummary(nextTenant, users.length);
   nextTenant.licenseWarning = licenseSummary.warningMessage;
@@ -892,7 +920,7 @@ app.get('/api/auth/microsoft/callback', async (c) => {
         listTemplates: () => d1ListTemplates(c.env.DB),
         listAdmins: () => d1ListAdmins(c.env.DB),
         saveAdmin: (a) => d1SaveAdmin(c.env.DB, a),
-        getConnection: () => d1GetOAuthConnection(c.env.DB, targetTenantId),
+        getConnection: (tid) => d1GetOAuthConnection(c.env.DB, tid || targetTenantId),
         saveConnection: (conn) => {
           targetTenantId = conn.tenantId;
           return d1SaveOAuthConnection(c.env.DB, conn);
@@ -901,14 +929,22 @@ app.get('/api/auth/microsoft/callback', async (c) => {
     });
 
     const activeTenant = result.tenant ?? (await d1GetPrimaryTenant(c.env.DB));
+    const allTenants = await d1ListTenants(c.env.DB);
+    const primaryTenantId = allTenants[0]?.id || activeTenant.id;
+    const tenantAdmins = (await d1ListAdmins(c.env.DB)).filter((a) =>
+      entityBelongsToTenant(a, activeTenant.id, primaryTenantId)
+    );
     const session = createSessionRecord({
       userEmail: result.accountEmail,
       userName: result.accountName,
       tenant: activeTenant,
       msTenantId: result.msTenantId,
-      admins: await d1ListAdmins(c.env.DB),
-      users: await d1ListUsers(c.env.DB),
+      admins: tenantAdmins,
+      users: (await d1ListUsers(c.env.DB)).filter((u) =>
+        userBelongsToTenant(u, activeTenant, primaryTenantId)
+      ),
       forceOwner: result.createdNewTenant || result.subscriptionActivated,
+      primaryTenantId,
     });
     await d1SaveAuthSession(c.env.DB, session);
     const secure = isRequestSecure(c.req.url, c.req.header('x-forwarded-proto'));
@@ -939,33 +975,37 @@ app.get('/api/auth/microsoft/callback', async (c) => {
     return c.redirect(finalRedirectPath, 302);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Microsoft 365 callback failed';
-    return c.redirect(
-      appendQueryParams('/?app=admin', {
-        m365: 'error',
-        m365_message: message,
-      }),
-      302
-    );
+    const errOrigin = err instanceof M365OAuthError ? err.returnOrigin : undefined;
+    const errPath = appendQueryParams('/?app=admin', {
+      m365: 'error',
+      m365_message: message,
+    });
+    return c.redirect(errOrigin ? new URL(errPath, errOrigin).toString() : errPath, 302);
   }
 });
 
 app.post('/api/auth/microsoft/disconnect', async (c) => {
-  const primary = await d1GetPrimaryTenant(c.env.DB);
+  const { tenant } = await getWorkerTenantContext(c);
   const body = (await c.req.json().catch(() => ({}))) as { tenantId?: string };
-  const tenantId = body.tenantId?.trim() || c.req.query('tenantId')?.trim() || primary.id;
-  await d1DeleteOAuthConnection(c.env.DB, tenantId);
-  return c.json({ ok: true, status: toPublicAuthStatus(getWorkerMsConfig(c.env), null, tenantId) });
+  const reqId = body.tenantId?.trim() || c.req.query('tenantId')?.trim() || tenant.id;
+  if (reqId !== tenant.id) return c.json({ error: 'Access denied for this tenant.' }, 403);
+  await d1DeleteOAuthConnection(c.env.DB, tenant.id);
+  return c.json({ ok: true, status: toPublicAuthStatus(getWorkerMsConfig(c.env), null, tenant.id) });
 });
 
 app.delete('/api/auth/microsoft/disconnect', async (c) => {
-  const primary = await d1GetPrimaryTenant(c.env.DB);
-  const tenantId = c.req.query('tenantId')?.trim() || primary.id;
-  await d1DeleteOAuthConnection(c.env.DB, tenantId);
-  return c.json({ ok: true, status: toPublicAuthStatus(getWorkerMsConfig(c.env), null, tenantId) });
+  const { tenant } = await getWorkerTenantContext(c);
+  const reqId = c.req.query('tenantId')?.trim() || tenant.id;
+  if (reqId !== tenant.id) return c.json({ error: 'Access denied for this tenant.' }, 403);
+  await d1DeleteOAuthConnection(c.env.DB, tenant.id);
+  return c.json({ ok: true, status: toPublicAuthStatus(getWorkerMsConfig(c.env), null, tenant.id) });
 });
 
 // Tenants & Admins
-app.get('/api/tenants', async (c) => c.json({ tenants: await d1ListTenants(c.env.DB) }));
+app.get('/api/tenants', async (c) => {
+  const { tenant } = await getWorkerTenantContext(c);
+  return c.json({ tenants: tenant ? [tenant] : [] });
+});
 
 app.post('/api/tenants', async (c) => {
   const body = (await c.req.json()) as Partial<Tenant>;
@@ -1010,11 +1050,14 @@ app.post('/api/tenants', async (c) => {
 });
 
 app.patch('/api/tenants/:id', async (c) => {
-  const tenants = await d1ListTenants(c.env.DB);
+  const { tenants, tenant: activeTenant, primaryTenantId } = await getWorkerTenantContext(c);
   const current = tenants.find((t) => t.id === c.req.param('id'));
   if (!current) return c.json({ error: 'Tenant not found' }, 404);
+  if (current.id !== activeTenant.id) return c.json({ error: 'Access denied for this tenant.' }, 403);
   const patch = (await c.req.json()) as Partial<Tenant>;
-  const usersCount = (await d1ListUsers(c.env.DB)).length;
+  const usersCount = (await d1ListUsers(c.env.DB)).filter((u) =>
+    userBelongsToTenant(u, current, primaryTenantId)
+  ).length;
   const updated: Tenant = {
     ...current,
     ...patch,
@@ -1030,11 +1073,12 @@ app.patch('/api/tenants/:id', async (c) => {
 
 app.post('/api/tenants/:id/sync-directory', async (c) => {
   const rawBody = await c.req.text();
-  const brokerRes = await delegateToBrokerIfConfigured(c, { rawBody });
-  if (brokerRes) return brokerRes;
-  const tenants = await d1ListTenants(c.env.DB);
+  const { tenants, tenant: activeTenant } = await getWorkerTenantContext(c);
   const current = tenants.find((t) => t.id === c.req.param('id'));
   if (!current) return c.json({ error: 'Tenant not found' }, 404);
+  if (current.id !== activeTenant.id) return c.json({ error: 'Access denied for this tenant.' }, 403);
+  const brokerRes = await delegateToBrokerIfConfigured(c, { rawBody });
+  if (brokerRes) return brokerRes;
   try {
     const body = (rawBody ? JSON.parse(rawBody) : {}) as {
       replaceDemoUsers?: boolean;
@@ -1063,11 +1107,12 @@ app.post('/api/tenants/:id/sync-directory', async (c) => {
 
 app.post('/api/tenants/:id/provision', async (c) => {
   const rawBody = await c.req.text();
-  const brokerRes = await delegateToBrokerIfConfigured(c, { rawBody });
-  if (brokerRes) return brokerRes;
-  const tenants = await d1ListTenants(c.env.DB);
+  const { tenants, tenant: activeTenant } = await getWorkerTenantContext(c);
   const current = tenants.find((t) => t.id === c.req.param('id'));
   if (!current) return c.json({ error: 'Tenant not found' }, 404);
+  if (current.id !== activeTenant.id) return c.json({ error: 'Access denied for this tenant.' }, 403);
+  const brokerRes = await delegateToBrokerIfConfigured(c, { rawBody });
+  if (brokerRes) return brokerRes;
   try {
     const body = (rawBody ? JSON.parse(rawBody) : {}) as { preferAppOnly?: boolean };
     const conn = await d1GetOAuthConnection(c.env.DB, current.id);
@@ -1101,25 +1146,31 @@ app.post('/api/tenants/:id/provision', async (c) => {
 });
 
 app.post('/api/tenants/:id/verify-provisioning', async (c) => {
-  const tenants = await d1ListTenants(c.env.DB);
+  const { tenants, tenant: activeTenant, primaryTenantId } = await getWorkerTenantContext(c);
   const current = tenants.find((t) => t.id === c.req.param('id'));
   if (!current) return c.json({ error: 'Tenant not found' }, 404);
+  if (current.id !== activeTenant.id) return c.json({ error: 'Access denied for this tenant.' }, 403);
   const report = await verifyMicrosoftTenantSetup({
     config: getWorkerMsConfig(c.env),
     tenant: current,
     connection: await d1GetOAuthConnection(c.env.DB, current.id),
-    rules: await d1ListRules(c.env.DB),
-    users: await d1ListUsers(c.env.DB),
-    conditionals: await d1ListConditionals(c.env.DB),
+    rules: filterRulesForTenant(await d1ListRules(c.env.DB), current, primaryTenantId),
+    users: (await d1ListUsers(c.env.DB)).filter((u) =>
+      userBelongsToTenant(u, current, primaryTenantId)
+    ),
+    conditionals: (await d1ListConditionals(c.env.DB)).filter((cond) =>
+      entityBelongsToTenant(cond, current.id, primaryTenantId)
+    ),
     baseUrl: getBaseUrl(c.req.url),
   });
   return c.json(report);
 });
 
 app.get('/api/tenants/:id/deploy-addin.ps1', async (c) => {
-  const tenants = await d1ListTenants(c.env.DB);
+  const { tenants, tenant: activeTenant } = await getWorkerTenantContext(c);
   const current = tenants.find((t) => t.id === c.req.param('id'));
   if (!current) return c.text('Tenant not found', 404);
+  if (current.id !== activeTenant.id) return c.text('Access denied for this tenant.', 403);
   const script = renderPowershellAddinDeployScript({
     baseUrl: getBaseUrl(c.req.url),
     organizationDomain: current.primaryDomain,
@@ -1145,13 +1196,22 @@ app.post('/api/tenants/:id/test-smtp', async (c) => {
   });
 });
 
-app.get('/api/admins', async (c) => c.json({ admins: await d1ListAdmins(c.env.DB) }));
+app.get('/api/admins', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  return c.json({
+    admins: (await d1ListAdmins(c.env.DB)).filter((a) =>
+      entityBelongsToTenant(a, tenant.id, primaryTenantId)
+    ),
+  });
+});
 
 app.post('/api/admins', async (c) => {
+  const { tenant } = await getWorkerTenantContext(c);
   const body = (await c.req.json()) as Partial<AdminMember>;
   if (!body.email?.trim()) return c.json({ error: 'Admin email is required' }, 400);
   const admin: AdminMember = {
     id: `adm-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     name: body.name?.trim() || body.email.split('@')[0],
     email: body.email.trim(),
     role: body.role || 'Signature rule admin',
@@ -1164,31 +1224,46 @@ app.post('/api/admins', async (c) => {
 });
 
 app.patch('/api/admins/:id', async (c) => {
-  const current = (await d1ListAdmins(c.env.DB)).find((a) => a.id === c.req.param('id'));
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  const current = (await d1ListAdmins(c.env.DB)).find(
+    (a) => a.id === c.req.param('id') && entityBelongsToTenant(a, tenant.id, primaryTenantId)
+  );
   if (!current) return c.json({ error: 'Admin not found' }, 404);
-  const updated = { ...current, ...((await c.req.json()) as Partial<AdminMember>), id: current.id };
+  const updated = { ...current, ...((await c.req.json()) as Partial<AdminMember>), id: current.id, tenantId: tenant.id };
   await d1SaveAdmin(c.env.DB, updated);
   return c.json({ admin: updated });
 });
 
 app.delete('/api/admins/:id', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  const current = (await d1ListAdmins(c.env.DB)).find(
+    (a) => a.id === c.req.param('id') && entityBelongsToTenant(a, tenant.id, primaryTenantId)
+  );
+  if (!current) return c.json({ error: 'Admin not found' }, 404);
   await d1DeleteAdmin(c.env.DB, c.req.param('id'));
   return c.json({ ok: true });
 });
 
 // Rules
-app.get('/api/rules', async (c) => c.json({ rules: await d1ListRules(c.env.DB) }));
+app.get('/api/rules', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  return c.json({ rules: filterRulesForTenant(await d1ListRules(c.env.DB), tenant, primaryTenantId) });
+});
 
 app.post('/api/rules', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
   const incoming = (await c.req.json()) as Partial<SignatureRule>;
   const kind: RuleKind = incoming.kind || 'cloud';
-  const sameKind = (await d1ListRules(c.env.DB)).filter((r) => r.kind === kind);
+  const sameKind = filterRulesForTenant(await d1ListRules(c.env.DB), tenant, primaryTenantId).filter(
+    (r) => r.kind === kind
+  );
   const maxPriority = sameKind.reduce((m, r) => Math.max(m, r.priority), 0);
   const base = buildBlankRule(kind, maxPriority + 1, incoming.name);
   const rule: SignatureRule = {
     ...base,
     ...incoming,
     id: incoming.id || base.id,
+    tenantId: tenant.id,
     lastEditedAt: new Date().toISOString(),
   };
   await d1SaveRule(c.env.DB, rule);
@@ -1196,14 +1271,18 @@ app.post('/api/rules', async (c) => {
 });
 
 app.put('/api/rules/:id', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
   const existing = await d1GetRule(c.env.DB, c.req.param('id'));
-  if (!existing) return c.json({ error: 'Rule not found' }, 404);
+  if (!existing || !filterRulesForTenant([existing], tenant, primaryTenantId).length) {
+    return c.json({ error: 'Rule not found' }, 404);
+  }
   const incoming = (await c.req.json()) as Partial<SignatureRule>;
   const updated: SignatureRule = {
     ...existing,
     ...incoming,
     design: incoming.design ? { ...existing.design, ...incoming.design } : existing.design,
     id: existing.id,
+    tenantId: tenant.id,
     lastEditedAt: new Date().toISOString(),
   };
   await d1SaveRule(c.env.DB, updated);
@@ -1211,18 +1290,29 @@ app.put('/api/rules/:id', async (c) => {
 });
 
 app.delete('/api/rules/:id', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  const existing = await d1GetRule(c.env.DB, c.req.param('id'));
+  if (!existing || !filterRulesForTenant([existing], tenant, primaryTenantId).length) {
+    return c.json({ error: 'Rule not found' }, 404);
+  }
   await d1DeleteRule(c.env.DB, c.req.param('id'));
   return c.json({ ok: true });
 });
 
 app.post('/api/rules/:id/clone', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
   const existing = await d1GetRule(c.env.DB, c.req.param('id'));
-  if (!existing) return c.json({ error: 'Rule not found' }, 404);
-  const sameKind = (await d1ListRules(c.env.DB)).filter((r) => r.kind === existing.kind);
+  if (!existing || !filterRulesForTenant([existing], tenant, primaryTenantId).length) {
+    return c.json({ error: 'Rule not found' }, 404);
+  }
+  const sameKind = filterRulesForTenant(await d1ListRules(c.env.DB), tenant, primaryTenantId).filter(
+    (r) => r.kind === existing.kind
+  );
   const maxPriority = sameKind.reduce((m, r) => Math.max(m, r.priority), 0);
   const cloned: SignatureRule = {
     ...structuredClone(existing),
     id: `rule-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     name: `${existing.name} - copy`,
     published: false,
     priority: maxPriority + 1,
@@ -1233,14 +1323,20 @@ app.post('/api/rules/:id/clone', async (c) => {
 });
 
 app.post('/api/rules/:id/convert', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
   const existing = await d1GetRule(c.env.DB, c.req.param('id'));
-  if (!existing) return c.json({ error: 'Rule not found' }, 404);
+  if (!existing || !filterRulesForTenant([existing], tenant, primaryTenantId).length) {
+    return c.json({ error: 'Rule not found' }, 404);
+  }
   if (existing.kind === 'autoresponder') return c.json({ error: 'Autoresponders cannot be converted' }, 400);
   const targetKind: RuleKind = existing.kind === 'cloud' ? 'outlook' : 'cloud';
-  const sameKind = (await d1ListRules(c.env.DB)).filter((r) => r.kind === targetKind);
+  const sameKind = filterRulesForTenant(await d1ListRules(c.env.DB), tenant, primaryTenantId).filter(
+    (r) => r.kind === targetKind
+  );
   const maxPriority = sameKind.reduce((m, r) => Math.max(m, r.priority), 0);
   const converted: SignatureRule = {
     ...existing,
+    tenantId: tenant.id,
     kind: targetKind,
     priority: maxPriority + 1,
     published: false,
@@ -1251,16 +1347,20 @@ app.post('/api/rules/:id/convert', async (c) => {
 });
 
 app.post('/api/rules/reorder', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
   const { orderedIds } = (await c.req.json()) as { orderedIds: string[] };
   if (!Array.isArray(orderedIds)) return c.json({ error: 'orderedIds array required' }, 400);
   for (let idx = 0; idx < orderedIds.length; idx += 1) {
     const r = await d1GetRule(c.env.DB, orderedIds[idx]);
-    if (r) await d1SaveRule(c.env.DB, { ...r, priority: idx + 1 });
+    if (r && filterRulesForTenant([r], tenant, primaryTenantId).length) {
+      await d1SaveRule(c.env.DB, { ...r, priority: idx + 1 });
+    }
   }
-  return c.json({ rules: await d1ListRules(c.env.DB) });
+  return c.json({ rules: filterRulesForTenant(await d1ListRules(c.env.DB), tenant, primaryTenantId) });
 });
 
 app.post('/api/rules/import', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
   const payload = (await c.req.json()) as { rules?: SignatureRule[] };
   if (!Array.isArray(payload.rules)) return c.json({ error: 'Expected { rules: [...] }' }, 400);
   const imported: SignatureRule[] = [];
@@ -1268,18 +1368,25 @@ app.post('/api/rules/import', async (c) => {
     const newRule: SignatureRule = {
       ...r,
       id: `rule-${crypto.randomUUID().slice(0, 8)}`,
+      tenantId: tenant.id,
       published: false,
       lastEditedAt: new Date().toISOString(),
     };
     await d1SaveRule(c.env.DB, newRule);
     imported.push(newRule);
   }
-  return c.json({ imported, rules: await d1ListRules(c.env.DB) }, 201);
+  return c.json(
+    { imported, rules: filterRulesForTenant(await d1ListRules(c.env.DB), tenant, primaryTenantId) },
+    201
+  );
 });
 
 app.post('/api/rules/:id/render', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
   const rule = await d1GetRule(c.env.DB, c.req.param('id'));
-  if (!rule) return c.json({ error: 'Rule not found' }, 404);
+  if (!rule || !filterRulesForTenant([rule], tenant, primaryTenantId).length) {
+    return c.json({ error: 'Rule not found' }, 404);
+  }
   const { userEmail, htmlOverride, plainOverride, subject, recipientEmail } = (await c.req.json()) as {
     userEmail?: string;
     htmlOverride?: string;
@@ -1287,9 +1394,16 @@ app.post('/api/rules/:id/render', async (c) => {
     subject?: string;
     recipientEmail?: string;
   };
-  const users = await d1ListUsers(c.env.DB);
-  const user = (userEmail ? await d1FindUserByEmail(c.env.DB, userEmail) : null) ?? users[0] ?? null;
-  const conditionals = await d1ListConditionals(c.env.DB);
+  const users = (await d1ListUsers(c.env.DB)).filter((u) =>
+    userBelongsToTenant(u, tenant, primaryTenantId)
+  );
+  const user =
+    (userEmail ? users.find((u) => u.email.toLowerCase() === userEmail.trim().toLowerCase()) : null) ??
+    users[0] ??
+    null;
+  const conditionals = (await d1ListConditionals(c.env.DB)).filter((cond) =>
+    entityBelongsToTenant(cond, tenant.id, primaryTenantId)
+  );
   const baseUrl = getBaseUrl(c.req.url);
   const sourceHtml = htmlOverride ?? rule.design.primaryHtml;
   const sourcePlain = plainOverride ?? rule.design.primaryPlainText;
@@ -1302,6 +1416,7 @@ app.post('/api/rules/:id/render', async (c) => {
 });
 
 app.post('/api/rules/simulate', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
   const { fromEmail, toEmails, subject, bodyHtml, isReply, sendAt, modeFilter } =
     (await c.req.json()) as {
       fromEmail: string;
@@ -1324,23 +1439,36 @@ app.post('/api/rules/simulate', async (c) => {
       baseUrl: getBaseUrl(c.req.url),
     },
     {
-      tenant: await d1GetPrimaryTenant(c.env.DB),
-      rules: await d1ListRules(c.env.DB),
-      users: await d1ListUsers(c.env.DB),
-      conditionals: await d1ListConditionals(c.env.DB),
+      tenant,
+      rules: filterRulesForTenant(await d1ListRules(c.env.DB), tenant, primaryTenantId),
+      users: (await d1ListUsers(c.env.DB)).filter((u) =>
+        userBelongsToTenant(u, tenant, primaryTenantId)
+      ),
+      conditionals: (await d1ListConditionals(c.env.DB)).filter((cond) =>
+        entityBelongsToTenant(cond, tenant.id, primaryTenantId)
+      ),
     }
   );
   return c.json(result);
 });
 
 // Templates & Editor tools
-app.get('/api/templates', async (c) => c.json({ templates: await d1ListTemplates(c.env.DB) }));
+app.get('/api/templates', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  return c.json({
+    templates: (await d1ListTemplates(c.env.DB)).filter(
+      (t) => t.isBuiltIn || entityBelongsToTenant(t, tenant.id, primaryTenantId)
+    ),
+  });
+});
 
 app.post('/api/templates', async (c) => {
+  const { tenant } = await getWorkerTenantContext(c);
   const body = (await c.req.json()) as Partial<SignatureTemplate>;
   if (!body.name?.trim() || !body.html) return c.json({ error: 'Template name and html are required' }, 400);
   const tpl: SignatureTemplate = {
     id: body.id || `tpl-custom-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     name: body.name.trim(),
     category: body.category || 'Custom',
     tags: body.tags?.length ? body.tags : ['Custom'],
@@ -1355,8 +1483,12 @@ app.post('/api/templates', async (c) => {
 });
 
 app.delete('/api/templates/:id', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
   const tpl = (await d1ListTemplates(c.env.DB)).find((t) => t.id === c.req.param('id'));
-  if (tpl?.isBuiltIn) return c.json({ error: 'Built-in templates cannot be deleted' }, 400);
+  if (!tpl || (!tpl.isBuiltIn && !entityBelongsToTenant(tpl, tenant.id, primaryTenantId))) {
+    return c.json({ error: 'Template not found' }, 404);
+  }
+  if (tpl.isBuiltIn) return c.json({ error: 'Built-in templates cannot be deleted' }, 400);
   await d1DeleteTemplate(c.env.DB, c.req.param('id'));
   return c.json({ ok: true });
 });
@@ -1367,6 +1499,7 @@ app.post('/api/editor/html-to-text', async (c) => {
 });
 
 app.post('/api/editor/preview-html', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
   const { html, plainText, userEmail, subject, recipientEmail } = (await c.req.json()) as {
     html?: string;
     plainText?: string;
@@ -1374,9 +1507,16 @@ app.post('/api/editor/preview-html', async (c) => {
     subject?: string;
     recipientEmail?: string;
   };
-  const users = await d1ListUsers(c.env.DB);
-  const user = (userEmail ? await d1FindUserByEmail(c.env.DB, userEmail) : null) ?? users[0] ?? null;
-  const conditionals = await d1ListConditionals(c.env.DB);
+  const users = (await d1ListUsers(c.env.DB)).filter((u) =>
+    userBelongsToTenant(u, tenant, primaryTenantId)
+  );
+  const user =
+    (userEmail ? users.find((u) => u.email.toLowerCase() === userEmail.trim().toLowerCase()) : null) ??
+    users[0] ??
+    null;
+  const conditionals = (await d1ListConditionals(c.env.DB)).filter((cond) =>
+    entityBelongsToTenant(cond, tenant.id, primaryTenantId)
+  );
   const baseUrl = getBaseUrl(c.req.url);
   const renderedHtml = await resolvePlaceholders(
     html ?? '',
@@ -1404,15 +1544,22 @@ app.post('/api/editor/qr', async (c) => {
 });
 
 // Conditionals
-app.get('/api/conditionals', async (c) =>
-  c.json({ conditionals: await d1ListConditionals(c.env.DB) })
-);
+app.get('/api/conditionals', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  return c.json({
+    conditionals: (await d1ListConditionals(c.env.DB)).filter((cond) =>
+      entityBelongsToTenant(cond, tenant.id, primaryTenantId)
+    ),
+  });
+});
 
 app.post('/api/conditionals', async (c) => {
+  const { tenant } = await getWorkerTenantContext(c);
   const body = (await c.req.json()) as Partial<ConditionalPlaceholder>;
   if (!body.name?.trim()) return c.json({ error: 'Name is required' }, 400);
   const cp: ConditionalPlaceholder = {
     id: body.id || `cp-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     name: body.name.trim(),
     branches: body.branches ?? [],
     fallbackHtml: body.fallbackHtml ?? '',
@@ -1423,12 +1570,16 @@ app.post('/api/conditionals', async (c) => {
 });
 
 app.put('/api/conditionals/:id', async (c) => {
-  const existing = (await d1ListConditionals(c.env.DB)).find((x) => x.id === c.req.param('id'));
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  const existing = (await d1ListConditionals(c.env.DB)).find(
+    (x) => x.id === c.req.param('id') && entityBelongsToTenant(x, tenant.id, primaryTenantId)
+  );
   if (!existing) return c.json({ error: 'Not found' }, 404);
   const updated: ConditionalPlaceholder = {
     ...existing,
     ...((await c.req.json()) as Partial<ConditionalPlaceholder>),
     id: existing.id,
+    tenantId: tenant.id,
     updatedAt: new Date().toISOString(),
   };
   await d1SaveConditional(c.env.DB, updated);
@@ -1436,6 +1587,11 @@ app.put('/api/conditionals/:id', async (c) => {
 });
 
 app.delete('/api/conditionals/:id', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  const existing = (await d1ListConditionals(c.env.DB)).find(
+    (x) => x.id === c.req.param('id') && entityBelongsToTenant(x, tenant.id, primaryTenantId)
+  );
+  if (!existing) return c.json({ error: 'Not found' }, 404);
   await d1DeleteConditional(c.env.DB, c.req.param('id'));
   return c.json({ ok: true });
 });
@@ -1443,15 +1599,18 @@ app.delete('/api/conditionals/:id', async (c) => {
 // Directory & Attributes
 app.post('/api/directory/sync', async (c) => {
   const rawBody = await c.req.text();
-  const brokerRes = await delegateToBrokerIfConfigured(c, { rawBody });
-  if (brokerRes) return brokerRes;
+  const { tenant: activeTenant } = await getWorkerTenantContext(c);
   const body = (rawBody ? JSON.parse(rawBody) : {}) as {
     tenantId?: string;
     replaceDemoUsers?: boolean;
     preferAppOnly?: boolean;
   };
-  const tenants = await d1ListTenants(c.env.DB);
-  const tenant = (body.tenantId ? tenants.find((t) => t.id === body.tenantId) : null) ?? tenants[0];
+  if (body.tenantId && body.tenantId !== activeTenant.id) {
+    return c.json({ error: 'Access denied for this tenant.' }, 403);
+  }
+  const brokerRes = await delegateToBrokerIfConfigured(c, { rawBody });
+  if (brokerRes) return brokerRes;
+  const tenant = activeTenant;
   if (!tenant) return c.json({ error: 'Tenant not found' }, 404);
   try {
     const result = await performMicrosoftDirectorySync({
@@ -1476,8 +1635,10 @@ app.post('/api/directory/sync', async (c) => {
 });
 
 app.get('/api/directory/users', async (c) => {
-  const users = await d1ListUsers(c.env.DB);
-  const tenant = await d1GetPrimaryTenant(c.env.DB);
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  const users = (await d1ListUsers(c.env.DB)).filter((u) =>
+    userBelongsToTenant(u, tenant, primaryTenantId)
+  );
   const groups = Array.from(new Set(users.flatMap((u) => u.groups))).sort();
   const licenseSummary = computeTenantLicenseSummary(tenant, users.length);
   return c.json({ users, groups, licenseSummary });
@@ -1486,12 +1647,13 @@ app.get('/api/directory/users', async (c) => {
 app.post('/api/directory/users', async (c) => {
   const body = (await c.req.json()) as Partial<DirectoryUser> & { tenantId?: string };
   if (!body.email?.trim()) return c.json({ error: 'Email is required' }, 400);
-  const tenants = await d1ListTenants(c.env.DB);
-  const tenant =
-    (body.tenantId ? tenants.find((t) => t.id === body.tenantId) : null) ??
-    tenants[0] ??
-    (await d1GetPrimaryTenant(c.env.DB));
-  const existingUsers = await d1ListUsers(c.env.DB);
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  if (body.tenantId && body.tenantId !== tenant.id) {
+    return c.json({ error: 'Access denied for this tenant.' }, 403);
+  }
+  const existingUsers = (await d1ListUsers(c.env.DB)).filter((u) =>
+    userBelongsToTenant(u, tenant, primaryTenantId)
+  );
   const limitCheck = checkCanAddDirectoryUsers({
     tenant,
     existingUsers,
@@ -1516,6 +1678,7 @@ app.post('/api/directory/users', async (c) => {
 
   const user: DirectoryUser = {
     id: `usr-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     firstName: first,
     lastName: last,
     displayName: display,
@@ -1523,7 +1686,7 @@ app.post('/api/directory/users', async (c) => {
     email: body.email.trim(),
     title: body.title ?? '',
     department: body.department ?? '',
-    company: body.company ?? 'Northwind Traders',
+    company: body.company ?? tenant.name,
     office: body.office ?? '',
     phone: body.phone ?? '',
     mobile: body.mobile ?? '',
@@ -1536,7 +1699,7 @@ app.post('/api/directory/users', async (c) => {
     postalCode: body.postalCode ?? '',
     country: body.country ?? '',
     postOfficeBox: body.postOfficeBox ?? '',
-    webPage: body.webPage ?? 'www.northwind.io',
+    webPage: body.webPage ?? tenant.primaryDomain,
     notes: body.notes ?? '',
     photoUrl: body.photoUrl || `data:image/svg+xml;utf8,${encodeURIComponent(avatarSvg)}`,
     groups: body.groups?.length ? body.groups : ['All Company'],
@@ -1545,7 +1708,9 @@ app.post('/api/directory/users', async (c) => {
     preferredOutlookSignatureId: body.preferredOutlookSignatureId,
   };
   await d1SaveUser(c.env.DB, user);
-  const updatedUsers = await d1ListUsers(c.env.DB);
+  const updatedUsers = (await d1ListUsers(c.env.DB)).filter((u) =>
+    userBelongsToTenant(u, tenant, primaryTenantId)
+  );
   const nextSummary = computeTenantLicenseSummary(tenant, updatedUsers.length);
   await d1SaveTenant(c.env.DB, {
     ...tenant,
@@ -1556,13 +1721,17 @@ app.post('/api/directory/users', async (c) => {
 });
 
 app.put('/api/directory/users/:id', async (c) => {
-  const existing = (await d1ListUsers(c.env.DB)).find((u) => u.id === c.req.param('id'));
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  const existing = (await d1ListUsers(c.env.DB)).find(
+    (u) => u.id === c.req.param('id') && userBelongsToTenant(u, tenant, primaryTenantId)
+  );
   if (!existing) return c.json({ error: 'User not found' }, 404);
   const patch = (await c.req.json()) as Partial<DirectoryUser>;
   const updated: DirectoryUser = {
     ...existing,
     ...patch,
     id: existing.id,
+    tenantId: tenant.id,
     customAttributes: { ...existing.customAttributes, ...(patch.customAttributes ?? {}) },
     codeTwoAttributes: { ...existing.codeTwoAttributes, ...(patch.codeTwoAttributes ?? {}) },
   };
@@ -1571,7 +1740,10 @@ app.put('/api/directory/users/:id', async (c) => {
 });
 
 app.patch('/api/directory/my-info/:id', async (c) => {
-  const existing = (await d1ListUsers(c.env.DB)).find((u) => u.id === c.req.param('id'));
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  const existing = (await d1ListUsers(c.env.DB)).find(
+    (u) => u.id === c.req.param('id') && userBelongsToTenant(u, tenant, primaryTenantId)
+  );
   if (!existing) return c.json({ error: 'User not found' }, 404);
   const attrs = await d1ListAttributes(c.env.DB);
   const editableKeys = new Set(attrs.filter((a) => a.editable).map((a) => a.key));
@@ -1598,14 +1770,21 @@ app.patch('/api/directory/my-info/:id', async (c) => {
   if (typeof payload.preferredOutlookSignatureId === 'string') {
     next.preferredOutlookSignatureId = payload.preferredOutlookSignatureId;
   }
+  next.tenantId = tenant.id;
   await d1SaveUser(c.env.DB, next);
   return c.json({ user: next });
 });
 
 app.delete('/api/directory/users/:id', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  const existing = (await d1ListUsers(c.env.DB)).find(
+    (u) => u.id === c.req.param('id') && userBelongsToTenant(u, tenant, primaryTenantId)
+  );
+  if (!existing) return c.json({ error: 'User not found' }, 404);
   await d1DeleteUser(c.env.DB, c.req.param('id'));
-  const tenant = await d1GetPrimaryTenant(c.env.DB);
-  const remaining = await d1ListUsers(c.env.DB);
+  const remaining = (await d1ListUsers(c.env.DB)).filter((u) =>
+    userBelongsToTenant(u, tenant, primaryTenantId)
+  );
   const nextSummary = computeTenantLicenseSummary(tenant, remaining.length);
   await d1SaveTenant(c.env.DB, {
     ...tenant,
@@ -1645,7 +1824,10 @@ app.patch('/api/directory/attributes/:key', async (c) => {
 });
 
 app.get('/api/directory/export.csv', async (c) => {
-  const users = await d1ListUsers(c.env.DB);
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  const users = (await d1ListUsers(c.env.DB)).filter((u) =>
+    userBelongsToTenant(u, tenant, primaryTenantId)
+  );
   const codeTwoAttrs = (await d1ListAttributes(c.env.DB))
     .filter((a) => a.source === 'codetwo')
     .map((a) => a.key);
@@ -1677,7 +1859,10 @@ app.post('/api/directory/import.csv', async (c) => {
   const emailIdx = headers.findIndex((h) => h.trim().toLowerCase() === 'email');
   if (emailIdx === -1) return c.json({ error: 'CSV must include an "email" column' }, 400);
 
-  const existingUsers = await d1ListUsers(c.env.DB);
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  const existingUsers = (await d1ListUsers(c.env.DB)).filter((u) =>
+    userBelongsToTenant(u, tenant, primaryTenantId)
+  );
   let updatedCount = 0;
 
   for (let r = 1; r < lines.length; r += 1) {
@@ -1704,18 +1889,32 @@ app.post('/api/directory/import.csv', async (c) => {
     await d1SaveUser(c.env.DB, copy);
     updatedCount += 1;
   }
-  return c.json({ updatedCount, users: await d1ListUsers(c.env.DB) });
+  return c.json({
+    updatedCount,
+    users: (await d1ListUsers(c.env.DB)).filter((u) =>
+      userBelongsToTenant(u, tenant, primaryTenantId)
+    ),
+  });
 });
 
 // Surveys & Insights
-app.get('/api/surveys', async (c) => c.json({ surveys: await d1ListSurveys(c.env.DB) }));
+app.get('/api/surveys', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  return c.json({
+    surveys: (await d1ListSurveys(c.env.DB)).filter((s) =>
+      entityBelongsToTenant(s, tenant.id, primaryTenantId)
+    ),
+  });
+});
 
 app.post('/api/surveys', async (c) => {
+  const { tenant } = await getWorkerTenantContext(c);
   const body = (await c.req.json()) as Partial<Survey>;
   if (!body.name?.trim()) return c.json({ error: 'Survey name is required' }, 400);
   const scale = (body.scale === 3 || body.scale === 4 || body.scale === 5 ? body.scale : 5) as 3 | 4 | 5;
   const survey: Survey = {
     id: body.id || `survey-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     name: body.name.trim(),
     scale,
     iconStyle: body.iconStyle || 'smileys',
@@ -1750,13 +1949,17 @@ app.post('/api/surveys', async (c) => {
 });
 
 app.put('/api/surveys/:id', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
   const existing = await d1GetSurvey(c.env.DB, c.req.param('id'));
-  if (!existing) return c.json({ error: 'Survey not found' }, 404);
+  if (!existing || !entityBelongsToTenant(existing, tenant.id, primaryTenantId)) {
+    return c.json({ error: 'Survey not found' }, 404);
+  }
   const patch = (await c.req.json()) as Partial<Survey>;
   const updated: Survey = {
     ...existing,
     ...patch,
     id: existing.id,
+    tenantId: tenant.id,
     scale: existing.scale,
     thankYou: patch.thankYou ? { ...existing.thankYou, ...patch.thankYou } : existing.thankYou,
     notifications: patch.notifications ? { ...existing.notifications, ...patch.notifications } : existing.notifications,
@@ -1766,11 +1969,15 @@ app.put('/api/surveys/:id', async (c) => {
 });
 
 app.post('/api/surveys/:id/clone', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
   const existing = await d1GetSurvey(c.env.DB, c.req.param('id'));
-  if (!existing) return c.json({ error: 'Survey not found' }, 404);
+  if (!existing || !entityBelongsToTenant(existing, tenant.id, primaryTenantId)) {
+    return c.json({ error: 'Survey not found' }, 404);
+  }
   const cloned: Survey = {
     ...structuredClone(existing),
     id: `survey-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     name: `${existing.name} (Copy)`,
     createdAt: new Date().toISOString(),
   };
@@ -1779,13 +1986,21 @@ app.post('/api/surveys/:id/clone', async (c) => {
 });
 
 app.delete('/api/surveys/:id', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  const existing = await d1GetSurvey(c.env.DB, c.req.param('id'));
+  if (!existing || !entityBelongsToTenant(existing, tenant.id, primaryTenantId)) {
+    return c.json({ error: 'Survey not found' }, 404);
+  }
   await d1DeleteSurvey(c.env.DB, c.req.param('id'));
   return c.json({ ok: true });
 });
 
 app.get('/api/insights/:surveyId', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
   const survey = await d1GetSurvey(c.env.DB, c.req.param('surveyId'));
-  if (!survey) return c.json({ error: 'Survey not found' }, 404);
+  if (!survey || !entityBelongsToTenant(survey, tenant.id, primaryTenantId)) {
+    return c.json({ error: 'Survey not found' }, 404);
+  }
   const days = Number(c.req.query('days') ?? 30);
   const cutoff = days > 0 ? Date.now() - days * 86400_000 : 0;
   const allResponses = await d1ListSurveyResponses(c.env.DB, survey.id);
@@ -1953,13 +2168,22 @@ app.post('/survey/:surveyId/comment/:responseId', async (c) => {
 });
 
 // Tracked Links & Mail Delivery
-app.get('/api/links', async (c) => c.json({ links: await d1ListTrackedLinks(c.env.DB) }));
+app.get('/api/links', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  return c.json({
+    links: (await d1ListTrackedLinks(c.env.DB)).filter((l) =>
+      entityBelongsToTenant(l, tenant.id, primaryTenantId)
+    ),
+  });
+});
 
 app.post('/api/links', async (c) => {
+  const { tenant } = await getWorkerTenantContext(c);
   const body = (await c.req.json()) as Partial<TrackedLink>;
   if (!body.destinationUrl?.trim()) return c.json({ error: 'destinationUrl is required' }, 400);
   const link: TrackedLink = {
     id: `lnk-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     ruleId: body.ruleId || '',
     label: body.label?.trim() || body.destinationUrl.trim(),
     destinationUrl: body.destinationUrl.trim(),
@@ -1987,7 +2211,14 @@ app.get('/t/:id', async (c) => {
   return c.redirect(buildTrackedDestinationUrl(link), 302);
 });
 
-app.get('/api/mail/messages', async (c) => c.json({ messages: await d1ListMailMessages(c.env.DB) }));
+app.get('/api/mail/messages', async (c) => {
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  return c.json({
+    messages: (await d1ListMailMessages(c.env.DB)).filter((m) =>
+      entityBelongsToTenant(m, tenant.id, primaryTenantId)
+    ),
+  });
+});
 
 app.post('/api/mail/send', async (c) => {
   const rawBody = await c.req.text();
@@ -2025,7 +2256,7 @@ app.post('/api/mail/send', async (c) => {
     );
   }
 
-  const tenant = await d1GetPrimaryTenant(c.env.DB);
+  const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
   const evaluation = await evaluateRules(
     {
       fromEmail: fromEmail.trim(),
@@ -2038,9 +2269,13 @@ app.post('/api/mail/send', async (c) => {
     },
     {
       tenant,
-      rules: await d1ListRules(c.env.DB),
-      users: await d1ListUsers(c.env.DB),
-      conditionals: await d1ListConditionals(c.env.DB),
+      rules: filterRulesForTenant(await d1ListRules(c.env.DB), tenant, primaryTenantId),
+      users: (await d1ListUsers(c.env.DB)).filter((u) =>
+        userBelongsToTenant(u, tenant, primaryTenantId)
+      ),
+      conditionals: (await d1ListConditionals(c.env.DB)).filter((cond) =>
+        entityBelongsToTenant(cond, tenant.id, primaryTenantId)
+      ),
       recentAutoReplies: await d1ListAutoresponderLogs(c.env.DB),
     }
   );
@@ -2077,6 +2312,7 @@ app.post('/api/mail/send', async (c) => {
 
   const msg: MailMessage = {
     id: `mail-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     fromEmail: fromEmail.trim(),
     fromName: evaluation.senderUsed?.displayName || fromEmail.trim(),
     toEmails,
@@ -2226,12 +2462,27 @@ app.post('/api/outlook-addin/compose-signature', async (c) => {
     manifestVersion?: string;
   };
   const tenants = await d1ListTenants(c.env.DB);
+  const primaryTenantId = tenants[0]?.id || 'tenant-northwind';
   const fromEmail = (body.fromEmail || '').trim().toLowerCase();
   const domain = fromEmail.split('@')[1] || '';
+  const allUsers = await d1ListUsers(c.env.DB);
+  const matchedUser = fromEmail ? allUsers.find((u) => u.email.trim().toLowerCase() === fromEmail) : undefined;
   const tenant =
     (domain ? tenants.find((t) => t.primaryDomain.toLowerCase() === domain) : null) ??
-    tenants[0] ??
-    (await d1GetPrimaryTenant(c.env.DB));
+    (matchedUser?.tenantId ? tenants.find((t) => t.id === matchedUser.tenantId) : null) ??
+    (!fromEmail || tenants.length === 1 ? tenants[0] ?? (await d1GetPrimaryTenant(c.env.DB)) : null);
+  if (!tenant) {
+    return c.json({
+      insert: false,
+      disableNative: false,
+      ruleId: null,
+      ruleName: null,
+      html: '',
+      plainText: '',
+      matchedBy: 'none',
+      reason: `No subscribed ZedTwo tenant found for domain ${domain || fromEmail}.`,
+    });
+  }
   const result = await resolveClientComposeSignature(
     {
       fromEmail: body.fromEmail || '',
@@ -2246,9 +2497,11 @@ app.post('/api/outlook-addin/compose-signature', async (c) => {
     },
     {
       tenant,
-      rules: await d1ListRules(c.env.DB),
-      users: await d1ListUsers(c.env.DB),
-      conditionals: await d1ListConditionals(c.env.DB),
+      rules: filterRulesForTenant(await d1ListRules(c.env.DB), tenant, primaryTenantId),
+      users: allUsers.filter((u) => userBelongsToTenant(u, tenant, primaryTenantId)),
+      conditionals: (await d1ListConditionals(c.env.DB)).filter((cond) =>
+        entityBelongsToTenant(cond, tenant.id, primaryTenantId)
+      ),
     }
   );
   if (fromEmail) {

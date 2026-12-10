@@ -7,6 +7,7 @@ import type {
 import { htmlToPlainText } from '../engine/htmlToPlainText.ts';
 import { resolvePlaceholders } from '../engine/placeholderEngine.ts';
 import { evaluateRules } from '../engine/ruleEngine.ts';
+import { filterRulesForTenant, userBelongsToTenant } from './tenantIsolation.ts';
 
 export const OUTLOOK_ADDIN_MANIFEST_VERSION = '1.0.5.0';
 
@@ -892,15 +893,19 @@ export async function resolveClientComposeSignature(
     };
   }
 
+  const scopedUsers = deps.users.filter((u) => userBelongsToTenant(u, deps.tenant, deps.tenant.id));
+  const scopedRules = filterRulesForTenant(deps.rules, deps.tenant, deps.tenant.id);
+
   const fromEmail = (req.fromEmail || '').trim();
   const toEmails = (req.toEmails ?? []).map((e) => e.trim()).filter(Boolean);
   const isReply = Boolean(req.isReply);
   const subject = req.subject || '';
   const senderUser =
-    deps.users.find((u) => u.email.trim().toLowerCase() === fromEmail.toLowerCase()) ??
+    scopedUsers.find((u) => u.email.trim().toLowerCase() === fromEmail.toLowerCase()) ??
     (fromEmail
       ? {
           id: 'compose-fallback',
+          tenantId: deps.tenant.id,
           firstName: fromEmail.split('@')[0] || 'User',
           lastName: '',
           displayName: fromEmail.split('@')[0] || fromEmail,
@@ -930,12 +935,12 @@ export async function resolveClientComposeSignature(
         }
       : null);
 
-  const publishedClientRules = [...deps.rules]
+  const publishedClientRules = [...scopedRules]
     .filter((r) => r.published && r.kind === 'outlook')
     .sort((a, b) => a.priority - b.priority);
 
   if (req.ruleIdOverride) {
-    const rule = deps.rules.find((r) => r.id === req.ruleIdOverride);
+    const rule = scopedRules.find((r) => r.id === req.ruleIdOverride);
     if (rule) {
       const rendered = await renderStandaloneRuleBlock(rule, senderUser, deps.conditionals, {
         subject,
@@ -981,7 +986,7 @@ export async function resolveClientComposeSignature(
     }
   }
 
-  const evalUsers = senderUser && senderUser.id === 'compose-fallback' ? [...deps.users, senderUser] : deps.users;
+  const evalUsers = senderUser && senderUser.id === 'compose-fallback' ? [...scopedUsers, senderUser] : scopedUsers;
   const evaluation = await evaluateRules(
     {
       fromEmail,
@@ -994,7 +999,7 @@ export async function resolveClientComposeSignature(
     },
     {
       tenant: deps.tenant,
-      rules: deps.rules,
+      rules: scopedRules,
       users: evalUsers,
       conditionals: deps.conditionals,
     }

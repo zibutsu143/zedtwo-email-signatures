@@ -8,9 +8,11 @@ import {
   getSurvey,
   listSurveyResponses,
   listSurveys,
+  listTenants,
   saveSurvey,
   saveSurveyResponse,
 } from '../db.ts';
+import { entityBelongsToTenant, resolveTenantContext } from '../services/tenantIsolation.ts';
 import type { Survey, SurveyResponse } from '../../src/types/models.ts';
 
 export const surveysRouter = Router();
@@ -40,11 +42,17 @@ function escapeHtml(text: string): string {
 
 surveysRouter.get('/api/surveys', (_req, res) => {
   const db = getDb();
-  res.json({ surveys: listSurveys(db) });
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  res.json({
+    surveys: listSurveys(db).filter((s) => entityBelongsToTenant(s, tenant.id, primaryTenantId)),
+  });
 });
 
 surveysRouter.post('/api/surveys', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant } = resolveTenantContext(listTenants(db), session?.tenantId);
   const body = req.body as Partial<Survey>;
   if (!body.name?.trim()) {
     res.status(400).json({ error: 'Survey name is required' });
@@ -53,6 +61,7 @@ surveysRouter.post('/api/surveys', (req, res) => {
   const scale = (body.scale === 3 || body.scale === 4 || body.scale === 5 ? body.scale : 5) as 3 | 4 | 5;
   const survey: Survey = {
     id: body.id || `survey-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     name: body.name.trim(),
     scale,
     iconStyle: body.iconStyle || 'smileys',
@@ -88,8 +97,10 @@ surveysRouter.post('/api/surveys', (req, res) => {
 
 surveysRouter.put('/api/surveys/:id', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
   const existing = getSurvey(db, req.params.id);
-  if (!existing) {
+  if (!existing || !entityBelongsToTenant(existing, tenant.id, primaryTenantId)) {
     res.status(404).json({ error: 'Survey not found' });
     return;
   }
@@ -99,6 +110,7 @@ surveysRouter.put('/api/surveys/:id', (req, res) => {
     ...existing,
     ...patch,
     id: existing.id,
+    tenantId: tenant.id,
     scale: existing.scale,
     thankYou: patch.thankYou ? { ...existing.thankYou, ...patch.thankYou } : existing.thankYou,
     notifications: patch.notifications
@@ -111,14 +123,17 @@ surveysRouter.put('/api/surveys/:id', (req, res) => {
 
 surveysRouter.post('/api/surveys/:id/clone', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
   const existing = getSurvey(db, req.params.id);
-  if (!existing) {
+  if (!existing || !entityBelongsToTenant(existing, tenant.id, primaryTenantId)) {
     res.status(404).json({ error: 'Survey not found' });
     return;
   }
   const cloned: Survey = {
     ...structuredClone(existing),
     id: `survey-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     name: `${existing.name} (Copy)`,
     createdAt: new Date().toISOString(),
   };
@@ -128,14 +143,23 @@ surveysRouter.post('/api/surveys/:id/clone', (req, res) => {
 
 surveysRouter.delete('/api/surveys/:id', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  const existing = getSurvey(db, req.params.id);
+  if (!existing || !entityBelongsToTenant(existing, tenant.id, primaryTenantId)) {
+    res.status(404).json({ error: 'Survey not found' });
+    return;
+  }
   deleteSurvey(db, req.params.id);
   res.json({ ok: true });
 });
 
 surveysRouter.get('/api/insights/:surveyId', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
   const survey = getSurvey(db, req.params.surveyId);
-  if (!survey) {
+  if (!survey || !entityBelongsToTenant(survey, tenant.id, primaryTenantId)) {
     res.status(404).json({ error: 'Survey not found' });
     return;
   }
@@ -206,6 +230,13 @@ surveysRouter.patch('/api/insights/responses/:id/false', (req, res) => {
 
 surveysRouter.get('/api/insights/:surveyId/export.csv', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  const survey = getSurvey(db, req.params.surveyId);
+  if (!survey || !entityBelongsToTenant(survey, tenant.id, primaryTenantId)) {
+    res.status(404).json({ error: 'Survey not found' });
+    return;
+  }
   const responses = listSurveyResponses(db, req.params.surveyId);
   const lines = [
     'id,createdAt,score,sentiment,senderName,senderEmail,department,title,city,recipientEmail,ruleName,comment,markedFalse',

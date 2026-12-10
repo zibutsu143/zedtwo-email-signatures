@@ -21,6 +21,7 @@ import {
 } from '../services/billingService.ts';
 import { isAllowedReturnOrigin, resolveAppOriginMap } from '../services/appUrls.ts';
 import { resolveOAuthOrigin } from '../services/microsoftGraph.ts';
+import { resolveTenantContext, userBelongsToTenant } from '../services/tenantIsolation.ts';
 import type { SignupIntentRecord, SubscriptionPlan, Tenant } from '../../src/types/models.ts';
 
 export const billingRouter = Router();
@@ -102,12 +103,16 @@ billingRouter.delete('/billing/plans/:id', (req, res) => {
 billingRouter.get('/billing/overview', (req, res) => {
   const db = getDb();
   const tenants = listTenants(db);
-  const primary = getPrimaryTenant(db);
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(tenants, session?.tenantId);
   const requestedTenantId = typeof req.query.tenantId === 'string' ? req.query.tenantId.trim() : '';
-  const tenant = tenants.find((t) => t.id === requestedTenantId) ?? primary;
-  const users = listUsers(db);
+  if (requestedTenantId && requestedTenantId !== tenant.id) {
+    res.status(403).json({ error: 'Access denied for this tenant.' });
+    return;
+  }
+  const users = listUsers(db).filter((u) => userBelongsToTenant(u, tenant, primaryTenantId));
   const plans = listSubscriptionPlans(db);
-  const orders = listSubscriptionOrders(db, requestedTenantId || undefined);
+  const orders = listSubscriptionOrders(db, tenant.id);
   const licenseSummary = computeTenantLicenseSummary(tenant, users.length);
   res.json({
     tenant,
@@ -217,8 +222,12 @@ billingRouter.post('/billing/checkout', async (req, res) => {
     buyerName?: string;
   };
   const tenants = listTenants(db);
-  const primary = getPrimaryTenant(db);
-  const tenant = tenants.find((t) => t.id === body.tenantId) ?? primary;
+  const session = res.locals.session as { tenantId?: string; userEmail?: string; userName?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(tenants, session?.tenantId);
+  if (body.tenantId && body.tenantId !== tenant.id) {
+    res.status(403).json({ error: 'Access denied for this tenant.' });
+    return;
+  }
   const plans = listSubscriptionPlans(db);
   const plan = plans.find((p) => p.id === body.planId) ?? plans[0];
   if (!plan) {
@@ -233,8 +242,7 @@ billingRouter.post('/billing/checkout', async (req, res) => {
     return;
   }
 
-  const users = listUsers(db);
-  const session = res.locals.session as { userEmail?: string; userName?: string } | undefined;
+  const users = listUsers(db).filter((u) => userBelongsToTenant(u, tenant, primaryTenantId));
   const billingCycle = body.billingCycle === 'monthly' ? 'monthly' : 'annual';
 
   const { order, updatedTenant } = buildSubscriptionOrderRecord({
@@ -264,9 +272,15 @@ billingRouter.post('/billing/checkout', async (req, res) => {
 billingRouter.post('/billing/tenants/:id/status', (req, res) => {
   const db = getDb();
   const tenants = listTenants(db);
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant: activeTenant, primaryTenantId } = resolveTenantContext(tenants, session?.tenantId);
   const current = tenants.find((t) => t.id === req.params.id);
   if (!current) {
     res.status(404).json({ error: 'Tenant not found.' });
+    return;
+  }
+  if (current.id !== activeTenant.id) {
+    res.status(403).json({ error: 'Access denied for this tenant.' });
     return;
   }
   const body = (req.body ?? {}) as { subscriptionStatus?: Tenant['subscriptionStatus'] };
@@ -281,7 +295,7 @@ billingRouter.post('/billing/tenants/:id/status', (req, res) => {
     res.status(400).json({ error: 'Valid subscriptionStatus is required.' });
     return;
   }
-  const users = listUsers(db);
+  const users = listUsers(db).filter((u) => userBelongsToTenant(u, current, primaryTenantId));
   const nextTenant: Tenant = {
     ...current,
     subscriptionStatus: body.subscriptionStatus,

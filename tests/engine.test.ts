@@ -845,7 +845,7 @@ test('Subscription plans, self-serve signup checkout, license limit blocking, an
     const publicPlans = await originalFetch(`${base}/api/billing/plans`).then((r) => r.json());
     assert.ok(publicPlans.plans.some((p: { id: string }) => p.id === 'plan-starter'));
 
-    // 2. Unauthenticated user submits signup-intent for 7-seat Starter subscription
+    // 2. Unauthenticated user submits signup-intent for 1-seat Starter subscription
     const signupRes = await originalFetch(`${base}/api/billing/signup-intent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -854,14 +854,14 @@ test('Subscription plans, self-serve signup checkout, license limit blocking, an
         billingEmail: 'founder@betawave.example',
         planId: 'plan-starter',
         billingCycle: 'monthly',
-        seats: 7,
+        seats: 1,
         startAsTrial: false,
         paymentMethodLabel: 'Visa •••• 9999',
       }),
     });
     assert.equal(signupRes.status, 201);
     const signupJson = await signupRes.json();
-    assert.equal(signupJson.pricing.totalAmountUsd, 10.5);
+    assert.equal(signupJson.pricing.totalAmountUsd, 1.5);
 
     // 3. Complete M365 onboard link with signupIntentId -> provisions tenant, activates subscription, and records order
     const onboardUrl = new URL(signupJson.m365OnboardUrl);
@@ -925,14 +925,27 @@ test('Subscription plans, self-serve signup checkout, license limit blocking, an
     assert.equal(cbRes.status, 302);
     const betaCookie = extractSessionCookieHeader(cbRes);
 
-    // Overview verifies active 7-seat subscription & paid invoice
+    // Overview verifies active 1-seat subscription, paid invoice, AND strict tenant isolation
     const overview = await originalFetch(`${base}/api/billing/overview?tenantId=tenant-bbbbbbbb`, {
       headers: { Cookie: betaCookie },
     }).then((r) => r.json());
-    assert.equal(overview.tenant.licensesTotal, 7);
+    assert.equal(overview.tenant.licensesTotal, 1);
     assert.equal(overview.tenant.plan, 'Starter');
     assert.equal(overview.orders.length, 1);
-    assert.equal(overview.orders[0].totalAmountUsd, 10.5);
+    assert.equal(overview.orders[0].totalAmountUsd, 1.5);
+
+    const betaDirectory = await originalFetch(`${base}/api/directory/users`, {
+      headers: { Cookie: betaCookie },
+    }).then((r) => r.json());
+    assert.equal(betaDirectory.users.length, 1);
+    assert.equal(betaDirectory.users[0].email, 'founder@betawave.example');
+    assert.equal(
+      (await originalFetch(`${base}/api/tenants/tenant-northwind/verify-provisioning`, {
+        method: 'POST',
+        headers: { Cookie: betaCookie },
+      })).status,
+      403
+    );
 
     // 4. Create custom subscription plan
     const customPlanRes = await originalFetch(`${base}/api/billing/plans`, {
@@ -949,7 +962,7 @@ test('Subscription plans, self-serve signup checkout, license limit blocking, an
     assert.equal(customPlanRes.status, 201);
     const { plan: customPlan } = await customPlanRes.json();
 
-    // 5. Enforce license limit (6 seed + 1 founder = 7 users == 7 seats => adding 8th blocked with 403!)
+    // 5. Enforce license limit (1 isolated founder user == 1 seat => adding 2nd blocked with 403!)
     const overAddRes = await originalFetch(`${base}/api/directory/users`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: betaCookie },
@@ -972,7 +985,7 @@ test('Subscription plans, self-serve signup checkout, license limit blocking, an
     }).then((r) => r.json());
     assert.equal(composeWhileFull.insert, true);
 
-    // 6. Upgrade seats via checkout -> unlocks adding 9th user!
+    // 6. Upgrade seats via checkout -> unlocks adding 2nd user!
     const upgradeRes = await originalFetch(`${base}/api/billing/checkout`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: betaCookie },
@@ -989,12 +1002,204 @@ test('Subscription plans, self-serve signup checkout, license limit blocking, an
       headers: { 'Content-Type': 'application/json', Cookie: betaCookie },
       body: JSON.stringify({
         tenantId: 'tenant-bbbbbbbb',
-        firstName: 'Ninth',
+        firstName: 'Second',
         lastName: 'User',
-        email: 'ninth@betawave.example',
+        email: 'second@betawave.example',
       }),
     });
     assert.equal(addAfterUpgrade.status, 201);
+  } finally {
+    globalThis.fetch = originalFetch;
+    process.env.MS_TENANT_ID = prevEnv.MS_TENANT_ID;
+    process.env.MS_CLIENT_ID = prevEnv.MS_CLIENT_ID;
+    process.env.MS_CLIENT_SECRET = prevEnv.MS_CLIENT_SECRET;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('Rejects unregistered external M365 SSO logins without overwriting tenant, and excludes Entra B2B #EXT# Guests', async () => {
+  const db = setupMemoryDb();
+  const app = createApp();
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address() as { port: number };
+  const base = `http://127.0.0.1:${addr.port}`;
+
+  const prevEnv = {
+    MS_TENANT_ID: process.env.MS_TENANT_ID,
+    MS_CLIENT_ID: process.env.MS_CLIENT_ID,
+    MS_CLIENT_SECRET: process.env.MS_CLIENT_SECRET,
+  };
+  const originalFetch = globalThis.fetch;
+
+  try {
+    process.env.MS_TENANT_ID = '858b64cd-46ed-4a4b-aff4-2376f5d7e7f8';
+    process.env.MS_CLIENT_ID = '1e875eee-5cbd-4b0f-ab18-1b93fe18360d';
+    process.env.MS_CLIENT_SECRET = 'secret-test';
+
+    // Pre-register owner@zedrex.com on tenant-northwind
+    const primary = getPrimaryTenant(db);
+    primary.primaryDomain = 'zedrex.com';
+    primary.msTenantId = '858b64cd-46ed-4a4b-aff4-2376f5d7e7f8';
+    const { saveTenant, saveUser } = await import('../server/db.ts');
+    saveTenant(db, primary);
+    saveUser(db, {
+      id: 'usr-zed-1',
+      tenantId: primary.id,
+      firstName: 'Zed',
+      lastName: 'Owner',
+      displayName: 'Zed Owner',
+      initials: 'ZO',
+      email: 'owner@zedrex.com',
+      title: 'CEO',
+      department: 'Executive',
+      company: 'Zed Rex',
+      office: '',
+      phone: '',
+      mobile: '',
+      homePhone: '',
+      fax: '',
+      pager: '',
+      street: '',
+      city: '',
+      state: '',
+      postalCode: '',
+      country: '',
+      postOfficeBox: '',
+      webPage: 'zedrex.com',
+      notes: '',
+      photoUrl: '',
+      groups: ['All Company'],
+      customAttributes: {},
+      codeTwoAttributes: {},
+    });
+
+    // 1. Unregistered external user ahmed.ziyau@statepharma.mv clicks SSO Login (sso=1, NOT signup)
+    const loginStart = await originalFetch(
+      `${base}/api/auth/microsoft/login?sso=1&authority=organizations&mode=json`
+    ).then((r) => r.json());
+
+    const extTid = '2c85ac3e-8f39-4971-beba-38bf7fefc87f';
+    const extClaims = Buffer.from(
+      JSON.stringify({ oid: 'ext-oid', tid: extTid, preferred_username: 'ahmed.ziyau@statepharma.mv', name: 'External User' })
+    ).toString('base64url');
+
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const targetUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (targetUrl.startsWith(base)) return originalFetch(input, init);
+      if (targetUrl.includes('/oauth2/v2.0/token')) {
+        return new Response(
+          JSON.stringify({
+            access_token: 'ext-access',
+            refresh_token: 'ext-refresh',
+            expires_in: 3600,
+            scope: 'openid profile email User.Read User.Read.All',
+            id_token: `h.${extClaims}.s`,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/me')) {
+        return new Response(
+          JSON.stringify({ id: 'g-ext', displayName: 'External User', mail: 'ahmed.ziyau@statepharma.mv', userPrincipalName: 'ahmed.ziyau@statepharma.mv' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/organization')) {
+        return new Response(
+          JSON.stringify({ value: [{ id: extTid, displayName: 'State Pharma', verifiedDomains: [{ name: 'statepharma.mv', isDefault: true }] }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return originalFetch(input, init);
+    }) as typeof fetch;
+
+    const rejectedCb = await originalFetch(
+      `${base}/api/auth/microsoft/callback?code=ext-code&state=${encodeURIComponent(loginStart.state)}`,
+      { redirect: 'manual' }
+    );
+    assert.equal(rejectedCb.status, 302);
+    assert.equal(rejectedCb.headers.get('set-cookie'), null, 'Must NOT issue session cookie to unregistered tenant');
+    const loc = rejectedCb.headers.get('location') || '';
+    const locUrl = new URL(loc, 'http://localhost');
+    assert.equal(locUrl.searchParams.get('m365'), 'error');
+    assert.ok((locUrl.searchParams.get('m365_message') || '').includes('No ZedTwo subscription found'));
+
+    // Verify zedrex.com tenant, OAuth connection, admins, and directory remain untouched
+    assert.equal(getPrimaryTenant(db).primaryDomain, 'zedrex.com');
+    assert.equal(getOAuthConnection(db, primary.id), null);
+    assert.equal(listUsers(db).some((u) => u.email.includes('statepharma.mv')), false);
+
+    // 2. Legitimate Zed Rex Graph sync filters out B2B #EXT# / Guest users cleanly
+    const zedClaims = Buffer.from(
+      JSON.stringify({ oid: 'zed-oid', tid: '858b64cd-46ed-4a4b-aff4-2376f5d7e7f8', preferred_username: 'owner@zedrex.com', name: 'Zed Owner' })
+    ).toString('base64url');
+    const zedLogin = await originalFetch(
+      `${base}/api/auth/microsoft/login?mode=json&tenantId=${encodeURIComponent(primary.id)}`
+    ).then((r) => r.json());
+
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const targetUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (targetUrl.startsWith(base)) return originalFetch(input, init);
+      if (targetUrl.includes('/oauth2/v2.0/token')) {
+        return new Response(
+          JSON.stringify({
+            access_token: 'zed-access',
+            refresh_token: 'zed-refresh',
+            expires_in: 3600,
+            scope: 'openid profile email offline_access User.Read User.Read.All GroupMember.Read.All',
+            id_token: `h.${zedClaims}.s`,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/me')) {
+        return new Response(
+          JSON.stringify({ id: 'g-zed', displayName: 'Zed Owner', mail: 'owner@zedrex.com', userPrincipalName: 'owner@zedrex.com' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/organization')) {
+        return new Response(
+          JSON.stringify({ value: [{ id: '858b64cd-46ed-4a4b-aff4-2376f5d7e7f8', displayName: 'Zed Rex', verifiedDomains: [{ name: 'zedrex.com', isDefault: true }] }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/users/')) {
+        return new Response('', { status: 404 });
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/users?')) {
+        return new Response(
+          JSON.stringify({
+            value: [
+              { id: 'u1', userType: 'Member', displayName: 'Zed Owner', mail: 'owner@zedrex.com', userPrincipalName: 'owner@zedrex.com', accountEnabled: true },
+              { id: 'g1', userType: 'Guest', displayName: 'External Partner', mail: 'partner@gmail.com', userPrincipalName: 'partner_gmail.com#EXT#@zedrex.onmicrosoft.com', accountEnabled: true },
+              { id: 'g2', displayName: 'EXT Without UserType', mail: 'contact@health.gov.mv', userPrincipalName: 'contact#EXT#@zedrex.onmicrosoft.com', accountEnabled: true },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/groups?')) {
+        return new Response(JSON.stringify({ value: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return originalFetch(input, init);
+    }) as typeof fetch;
+
+    const validCb = await originalFetch(
+      `${base}/api/auth/microsoft/callback?code=zed-code&state=${encodeURIComponent(zedLogin.state)}`,
+      { redirect: 'manual' }
+    );
+    const zedCookie = extractSessionCookieHeader(validCb);
+    const dirRes = await originalFetch(`${base}/api/directory/users`, {
+      headers: { Cookie: zedCookie },
+    }).then((r) => r.json());
+
+    // Scoped directory must contain owner@zedrex.com ONLY — zero northwind.io seed users & zero B2B Guests!
+    assert.deepEqual(
+      dirRes.users.map((u: { email: string }) => u.email),
+      ['owner@zedrex.com']
+    );
   } finally {
     globalThis.fetch = originalFetch;
     process.env.MS_TENANT_ID = prevEnv.MS_TENANT_ID;

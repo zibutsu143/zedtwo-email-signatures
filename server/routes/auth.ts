@@ -36,12 +36,18 @@ import { computeTenantLicenseSummary } from '../services/billingService.ts';
 import {
   completeMicrosoftOAuthCallback,
   isMicrosoftConfigured,
+  M365OAuthError,
   resolveOAuthOrigin,
   sanitizeReturnTo,
   startMicrosoftOAuthLogin,
   toPublicAuthStatus,
   type MicrosoftOAuthConfig,
 } from '../services/microsoftGraph.ts';
+import {
+  entityBelongsToTenant,
+  resolveTenantContext,
+  userBelongsToTenant,
+} from '../services/tenantIsolation.ts';
 import {
   buildClearSessionCookieHeader,
   buildSessionCookieHeader,
@@ -127,9 +133,9 @@ authRouter.get('/auth/session', (req, res) => {
     return;
   }
 
-  const tenant = tenants.find((t) => t.id === session.tenantId) ?? tenants[0] ?? null;
-  const users = listUsers(db);
-  const licenseSummary = tenant ? computeTenantLicenseSummary(tenant, users.length) : null;
+  const { tenant, primaryTenantId } = resolveTenantContext(tenants, session.tenantId);
+  const users = listUsers(db).filter((u) => userBelongsToTenant(u, tenant, primaryTenantId));
+  const licenseSummary = computeTenantLicenseSummary(tenant, users.length);
   res.json({
     authenticated: true,
     ssoRequired: true,
@@ -401,7 +407,7 @@ authRouter.get('/auth/microsoft/callback', async (req, res) => {
         listTemplates: () => listTemplates(db),
         listAdmins: () => listAdmins(db),
         saveAdmin: (a) => saveAdmin(db, a),
-        getConnection: () => getOAuthConnection(db, targetTenantId),
+        getConnection: (tid) => getOAuthConnection(db, tid || targetTenantId),
         saveConnection: (c) => {
           targetTenantId = c.tenantId;
           return saveOAuthConnection(db, c);
@@ -410,14 +416,20 @@ authRouter.get('/auth/microsoft/callback', async (req, res) => {
     });
 
     const activeTenant = result.tenant ?? getPrimaryTenant(db);
+    const allTenants = listTenants(db);
+    const primaryTenantId = allTenants[0]?.id || activeTenant.id;
+    const tenantAdmins = listAdmins(db).filter((a) =>
+      entityBelongsToTenant(a, activeTenant.id, primaryTenantId)
+    );
     const session = createSessionRecord({
       userEmail: result.accountEmail,
       userName: result.accountName,
       tenant: activeTenant,
       msTenantId: result.msTenantId,
-      admins: listAdmins(db),
-      users: listUsers(db),
+      admins: tenantAdmins,
+      users: listUsers(db).filter((u) => userBelongsToTenant(u, activeTenant, primaryTenantId)),
       forceOwner: result.createdNewTenant || result.subscriptionActivated,
+      primaryTenantId,
     });
     saveAuthSession(db, session);
 
@@ -450,32 +462,43 @@ authRouter.get('/auth/microsoft/callback', async (req, res) => {
     res.redirect(302, finalRedirectPath);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Microsoft 365 callback failed';
-    res.redirect(
-      302,
-      appendQueryParams('/?app=admin', {
-        m365: 'error',
-        m365_message: message,
-      })
-    );
+    const errOrigin = err instanceof M365OAuthError ? err.returnOrigin : undefined;
+    const errPath = appendQueryParams('/?app=admin', {
+      m365: 'error',
+      m365_message: message,
+    });
+    res.redirect(302, errOrigin ? new URL(errPath, errOrigin).toString() : errPath);
   }
 });
 
 authRouter.post('/auth/microsoft/disconnect', (req, res) => {
   const db = getDb();
-  const primary = getPrimaryTenant(db);
-  const tenantId =
+  const tenants = listTenants(db);
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant } = resolveTenantContext(tenants, session?.tenantId);
+  const reqId =
     (typeof req.body?.tenantId === 'string' && req.body.tenantId.trim()) ||
     (typeof req.query.tenantId === 'string' && req.query.tenantId.trim()) ||
-    primary.id;
-  deleteOAuthConnection(db, tenantId);
-  res.json({ ok: true, status: toPublicAuthStatus(getNodeMicrosoftConfig(), null, tenantId) });
+    tenant.id;
+  if (reqId !== tenant.id) {
+    res.status(403).json({ error: 'Access denied for this tenant.' });
+    return;
+  }
+  deleteOAuthConnection(db, tenant.id);
+  res.json({ ok: true, status: toPublicAuthStatus(getNodeMicrosoftConfig(), null, tenant.id) });
 });
 
 authRouter.delete('/auth/microsoft/disconnect', (req, res) => {
   const db = getDb();
-  const primary = getPrimaryTenant(db);
-  const tenantId =
-    (typeof req.query.tenantId === 'string' && req.query.tenantId.trim()) || primary.id;
-  deleteOAuthConnection(db, tenantId);
-  res.json({ ok: true, status: toPublicAuthStatus(getNodeMicrosoftConfig(), null, tenantId) });
+  const tenants = listTenants(db);
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant } = resolveTenantContext(tenants, session?.tenantId);
+  const reqId =
+    (typeof req.query.tenantId === 'string' && req.query.tenantId.trim()) || tenant.id;
+  if (reqId !== tenant.id) {
+    res.status(403).json({ error: 'Access denied for this tenant.' });
+    return;
+  }
+  deleteOAuthConnection(db, tenant.id);
+  res.json({ ok: true, status: toPublicAuthStatus(getNodeMicrosoftConfig(), null, tenant.id) });
 });

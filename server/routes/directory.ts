@@ -18,6 +18,7 @@ import {
   checkCanAddDirectoryUsers,
   computeTenantLicenseSummary,
 } from '../services/billingService.ts';
+import { resolveTenantContext, userBelongsToTenant } from '../services/tenantIsolation.ts';
 import { getNodeMicrosoftConfig } from './auth.ts';
 import type { AttributeConfig, DirectoryUser } from '../../src/types/models.ts';
 
@@ -25,14 +26,18 @@ export const directoryRouter = Router();
 
 directoryRouter.post('/directory/sync', async (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant: activeTenant } = resolveTenantContext(listTenants(db), session?.tenantId);
   const body = (req.body ?? {}) as {
     tenantId?: string;
     replaceDemoUsers?: boolean;
     preferAppOnly?: boolean;
   };
-  const tenant =
-    (body.tenantId ? listTenants(db).find((t) => t.id === body.tenantId) : null) ??
-    getPrimaryTenant(db);
+  if (body.tenantId && body.tenantId !== activeTenant.id) {
+    res.status(403).json({ error: 'Access denied for this tenant.' });
+    return;
+  }
+  const tenant = activeTenant;
   try {
     const result = await performMicrosoftDirectorySync({
       config: getNodeMicrosoftConfig(),
@@ -57,8 +62,9 @@ directoryRouter.post('/directory/sync', async (req, res) => {
 
 directoryRouter.get('/directory/users', (_req, res) => {
   const db = getDb();
-  const users = listUsers(db);
-  const tenant = getPrimaryTenant(db);
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  const users = listUsers(db).filter((u) => userBelongsToTenant(u, tenant, primaryTenantId));
   const groups = Array.from(new Set(users.flatMap((u) => u.groups))).sort();
   const licenseSummary = computeTenantLicenseSummary(tenant, users.length);
   res.json({ users, groups, licenseSummary });
@@ -72,8 +78,13 @@ directoryRouter.post('/directory/users', (req, res) => {
     return;
   }
   const tenants = listTenants(db);
-  const tenant = (body.tenantId ? tenants.find((t) => t.id === body.tenantId) : null) ?? getPrimaryTenant(db);
-  const existingUsers = listUsers(db);
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(tenants, session?.tenantId);
+  if (body.tenantId && body.tenantId !== tenant.id) {
+    res.status(403).json({ error: 'Access denied for this tenant.' });
+    return;
+  }
+  const existingUsers = listUsers(db).filter((u) => userBelongsToTenant(u, tenant, primaryTenantId));
   const limitCheck = checkCanAddDirectoryUsers({
     tenant,
     existingUsers,
@@ -97,6 +108,7 @@ directoryRouter.post('/directory/users', (req, res) => {
 
   const user: DirectoryUser = {
     id: `usr-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     firstName: first,
     lastName: last,
     displayName: display,
@@ -104,7 +116,7 @@ directoryRouter.post('/directory/users', (req, res) => {
     email: body.email.trim(),
     title: body.title ?? '',
     department: body.department ?? '',
-    company: body.company ?? 'Northwind Traders',
+    company: body.company ?? tenant.name,
     office: body.office ?? '',
     phone: body.phone ?? '',
     mobile: body.mobile ?? '',
@@ -117,7 +129,7 @@ directoryRouter.post('/directory/users', (req, res) => {
     postalCode: body.postalCode ?? '',
     country: body.country ?? '',
     postOfficeBox: body.postOfficeBox ?? '',
-    webPage: body.webPage ?? 'www.northwind.io',
+    webPage: body.webPage ?? tenant.primaryDomain,
     notes: body.notes ?? '',
     photoUrl: body.photoUrl || `data:image/svg+xml;utf8,${encodeURIComponent(avatarSvg)}`,
     groups: body.groups?.length ? body.groups : ['All Company'],
@@ -126,7 +138,7 @@ directoryRouter.post('/directory/users', (req, res) => {
     preferredOutlookSignatureId: body.preferredOutlookSignatureId,
   };
   saveUser(db, user);
-  const updatedUsers = listUsers(db);
+  const updatedUsers = listUsers(db).filter((u) => userBelongsToTenant(u, tenant, primaryTenantId));
   const nextSummary = computeTenantLicenseSummary(tenant, updatedUsers.length);
   saveTenant(db, {
     ...tenant,
@@ -138,7 +150,11 @@ directoryRouter.post('/directory/users', (req, res) => {
 
 directoryRouter.put('/directory/users/:id', (req, res) => {
   const db = getDb();
-  const existing = listUsers(db).find((u) => u.id === req.params.id);
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  const existing = listUsers(db).find(
+    (u) => u.id === req.params.id && userBelongsToTenant(u, tenant, primaryTenantId)
+  );
   if (!existing) {
     res.status(404).json({ error: 'User not found' });
     return;
@@ -148,6 +164,7 @@ directoryRouter.put('/directory/users/:id', (req, res) => {
     ...existing,
     ...patch,
     id: existing.id,
+    tenantId: tenant.id,
     customAttributes: { ...existing.customAttributes, ...(patch.customAttributes ?? {}) },
     codeTwoAttributes: { ...existing.codeTwoAttributes, ...(patch.codeTwoAttributes ?? {}) },
   };
@@ -157,7 +174,11 @@ directoryRouter.put('/directory/users/:id', (req, res) => {
 
 directoryRouter.patch('/directory/my-info/:id', (req, res) => {
   const db = getDb();
-  const existing = listUsers(db).find((u) => u.id === req.params.id);
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  const existing = listUsers(db).find(
+    (u) => u.id === req.params.id && userBelongsToTenant(u, tenant, primaryTenantId)
+  );
   if (!existing) {
     res.status(404).json({ error: 'User not found' });
     return;
@@ -198,9 +219,17 @@ directoryRouter.patch('/directory/my-info/:id', (req, res) => {
 
 directoryRouter.delete('/directory/users/:id', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  const target = listUsers(db).find(
+    (u) => u.id === req.params.id && userBelongsToTenant(u, tenant, primaryTenantId)
+  );
+  if (!target) {
+    res.status(404).json({ error: 'User not found' });
+    return;
+  }
   deleteUser(db, req.params.id);
-  const tenant = getPrimaryTenant(db);
-  const remaining = listUsers(db);
+  const remaining = listUsers(db).filter((u) => userBelongsToTenant(u, tenant, primaryTenantId));
   const nextSummary = computeTenantLicenseSummary(tenant, remaining.length);
   saveTenant(db, {
     ...tenant,
@@ -257,7 +286,9 @@ function escapeCsvCell(val: string): string {
 
 directoryRouter.get('/directory/export.csv', (_req, res) => {
   const db = getDb();
-  const users = listUsers(db);
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  const users = listUsers(db).filter((u) => userBelongsToTenant(u, tenant, primaryTenantId));
   const codeTwoAttrs = listAttributes(db)
     .filter((a) => a.source === 'codetwo')
     .map((a) => a.key);
@@ -338,7 +369,9 @@ directoryRouter.post('/directory/import.csv', (req, res) => {
     res.status(400).json({ error: 'CSV must include an "email" column' });
     return;
   }
-  const existingUsers = listUsers(db);
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  const existingUsers = listUsers(db).filter((u) => userBelongsToTenant(u, tenant, primaryTenantId));
   let updatedCount = 0;
 
   for (let r = 1; r < lines.length; r += 1) {
@@ -367,5 +400,8 @@ directoryRouter.post('/directory/import.csv', (req, res) => {
     updatedCount += 1;
   }
 
-  res.json({ updatedCount, users: listUsers(db) });
+  res.json({
+    updatedCount,
+    users: listUsers(db).filter((u) => userBelongsToTenant(u, tenant, primaryTenantId)),
+  });
 });

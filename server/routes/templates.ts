@@ -4,27 +4,40 @@ import QRCode from 'qrcode';
 import {
   deleteConditionalPlaceholder,
   deleteTemplate,
-  findUserByEmail,
   getDb,
   listConditionalPlaceholders,
   listTemplates,
+  listTenants,
   listUsers,
   saveConditionalPlaceholder,
   saveTemplate,
 } from '../db.ts';
 import { htmlToPlainText } from '../engine/htmlToPlainText.ts';
 import { resolvePlaceholders } from '../engine/placeholderEngine.ts';
+import {
+  entityBelongsToTenant,
+  resolveTenantContext,
+  userBelongsToTenant,
+} from '../services/tenantIsolation.ts';
 import type { ConditionalPlaceholder, SignatureTemplate } from '../../src/types/models.ts';
 
 export const templatesRouter = Router();
 
 templatesRouter.get('/templates', (_req, res) => {
   const db = getDb();
-  res.json({ templates: listTemplates(db) });
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  res.json({
+    templates: listTemplates(db).filter(
+      (t) => t.isBuiltIn || entityBelongsToTenant(t, tenant.id, primaryTenantId)
+    ),
+  });
 });
 
 templatesRouter.post('/templates', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant } = resolveTenantContext(listTenants(db), session?.tenantId);
   const body = req.body as Partial<SignatureTemplate>;
   if (!body.name?.trim() || !body.html) {
     res.status(400).json({ error: 'Template name and html are required' });
@@ -32,6 +45,7 @@ templatesRouter.post('/templates', (req, res) => {
   }
   const tpl: SignatureTemplate = {
     id: body.id || `tpl-custom-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     name: body.name.trim(),
     category: body.category || 'Custom',
     tags: body.tags?.length ? body.tags : ['Custom'],
@@ -47,8 +61,14 @@ templatesRouter.post('/templates', (req, res) => {
 
 templatesRouter.delete('/templates/:id', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
   const tpl = listTemplates(db).find((t) => t.id === req.params.id);
-  if (tpl?.isBuiltIn) {
+  if (!tpl || (!tpl.isBuiltIn && !entityBelongsToTenant(tpl, tenant.id, primaryTenantId))) {
+    res.status(404).json({ error: 'Template not found' });
+    return;
+  }
+  if (tpl.isBuiltIn) {
     res.status(400).json({ error: 'Built-in templates cannot be deleted' });
     return;
   }
@@ -63,6 +83,8 @@ templatesRouter.post('/editor/html-to-text', (req, res) => {
 
 templatesRouter.post('/editor/preview-html', async (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
   const { html, plainText, userEmail, subject, recipientEmail } = req.body as {
     html?: string;
     plainText?: string;
@@ -70,9 +92,14 @@ templatesRouter.post('/editor/preview-html', async (req, res) => {
     subject?: string;
     recipientEmail?: string;
   };
-  const users = listUsers(db);
-  const user = (userEmail ? findUserByEmail(db, userEmail) : null) ?? users[0] ?? null;
-  const conditionals = listConditionalPlaceholders(db);
+  const users = listUsers(db).filter((u) => userBelongsToTenant(u, tenant, primaryTenantId));
+  const user =
+    (userEmail ? users.find((u) => u.email.toLowerCase() === userEmail.trim().toLowerCase()) : null) ??
+    users[0] ??
+    null;
+  const conditionals = listConditionalPlaceholders(db).filter((c) =>
+    entityBelongsToTenant(c, tenant.id, primaryTenantId)
+  );
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   const renderedHtml = await resolvePlaceholders(
     html ?? '',
@@ -99,11 +126,19 @@ templatesRouter.post('/editor/qr', async (req, res) => {
 
 templatesRouter.get('/conditionals', (_req, res) => {
   const db = getDb();
-  res.json({ conditionals: listConditionalPlaceholders(db) });
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  res.json({
+    conditionals: listConditionalPlaceholders(db).filter((c) =>
+      entityBelongsToTenant(c, tenant.id, primaryTenantId)
+    ),
+  });
 });
 
 templatesRouter.post('/conditionals', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant } = resolveTenantContext(listTenants(db), session?.tenantId);
   const body = req.body as Partial<ConditionalPlaceholder>;
   if (!body.name?.trim()) {
     res.status(400).json({ error: 'Name is required' });
@@ -111,6 +146,7 @@ templatesRouter.post('/conditionals', (req, res) => {
   }
   const cp: ConditionalPlaceholder = {
     id: body.id || `cp-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     name: body.name.trim(),
     branches: body.branches ?? [],
     fallbackHtml: body.fallbackHtml ?? '',
@@ -122,7 +158,11 @@ templatesRouter.post('/conditionals', (req, res) => {
 
 templatesRouter.put('/conditionals/:id', (req, res) => {
   const db = getDb();
-  const existing = listConditionalPlaceholders(db).find((c) => c.id === req.params.id);
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  const existing = listConditionalPlaceholders(db).find(
+    (c) => c.id === req.params.id && entityBelongsToTenant(c, tenant.id, primaryTenantId)
+  );
   if (!existing) {
     res.status(404).json({ error: 'Not found' });
     return;
@@ -131,6 +171,7 @@ templatesRouter.put('/conditionals/:id', (req, res) => {
     ...existing,
     ...(req.body as Partial<ConditionalPlaceholder>),
     id: existing.id,
+    tenantId: tenant.id,
     updatedAt: new Date().toISOString(),
   };
   saveConditionalPlaceholder(db, updated);
@@ -139,6 +180,15 @@ templatesRouter.put('/conditionals/:id', (req, res) => {
 
 templatesRouter.delete('/conditionals/:id', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  const existing = listConditionalPlaceholders(db).find(
+    (c) => c.id === req.params.id && entityBelongsToTenant(c, tenant.id, primaryTenantId)
+  );
+  if (!existing) {
+    res.status(404).json({ error: 'Not found' });
+    return;
+  }
   deleteConditionalPlaceholder(db, req.params.id);
   res.json({ ok: true });
 });

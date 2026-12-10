@@ -83,6 +83,7 @@ export interface Tenant {
 
 export interface AdminMember {
   id: string;
+  tenantId?: string;
   name: string;
   email: string;
   role: 'Owner' | 'Access rights admin' | 'Signature rule admin' | 'Attributes admin';
@@ -93,6 +94,7 @@ export interface AdminMember {
 
 export interface DirectoryUser {
   id: string;
+  tenantId?: string;
   firstName: string;
   lastName: string;
   displayName: string;
@@ -199,6 +201,7 @@ export interface AutoReplyConfig {
 
 export interface SignatureRule {
   id: string;
+  tenantId?: string;
   kind: RuleKind;
   name: string;
   description: string;
@@ -257,6 +260,7 @@ export interface SignatureRule {
 
 export interface SignatureTemplate {
   id: string;
+  tenantId?: string;
   name: string;
   category:
     | 'Auto reply'
@@ -286,6 +290,7 @@ export interface ConditionalRuleBranch {
 
 export interface ConditionalPlaceholder {
   id: string;
+  tenantId?: string;
   name: string;
   branches: ConditionalRuleBranch[];
   fallbackHtml: string;
@@ -294,6 +299,7 @@ export interface ConditionalPlaceholder {
 
 export interface Survey {
   id: string;
+  tenantId?: string;
   name: string;
   scale: 3 | 4 | 5;
   iconStyle: 'smileys' | 'stars' | 'thumbs';
@@ -338,6 +344,7 @@ export interface SurveyResponse {
 
 export interface TrackedLink {
   id: string;
+  tenantId?: string;
   ruleId: string;
   label: string;
   destinationUrl: string;
@@ -353,6 +360,7 @@ export interface TrackedLink {
 
 export interface MailMessage {
   id: string;
+  tenantId?: string;
   fromEmail: string;
   fromName: string;
   toEmails: string[];

@@ -32,6 +32,12 @@ import {
   resolveClientComposeSignature,
 } from '../services/outlookAddin.ts';
 import { getNodeMicrosoftConfig } from './auth.ts';
+import {
+  entityBelongsToTenant,
+  filterRulesForTenant,
+  resolveTenantContext,
+  userBelongsToTenant,
+} from '../services/tenantIsolation.ts';
 import type { MailMessage, TrackedLink } from '../../src/types/models.ts';
 
 export const deliveryRouter = Router();
@@ -58,11 +64,17 @@ function buildTrackedDestinationUrl(link: TrackedLink): string {
 
 deliveryRouter.get('/api/links', (_req, res) => {
   const db = getDb();
-  res.json({ links: listTrackedLinks(db) });
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  res.json({
+    links: listTrackedLinks(db).filter((l) => entityBelongsToTenant(l, tenant.id, primaryTenantId)),
+  });
 });
 
 deliveryRouter.post('/api/links', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant } = resolveTenantContext(listTenants(db), session?.tenantId);
   const body = req.body as Partial<TrackedLink>;
   if (!body.destinationUrl?.trim()) {
     res.status(400).json({ error: 'destinationUrl is required' });
@@ -70,6 +82,7 @@ deliveryRouter.post('/api/links', (req, res) => {
   }
   const link: TrackedLink = {
     id: `lnk-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     ruleId: body.ruleId || '',
     label: body.label?.trim() || body.destinationUrl.trim(),
     destinationUrl: body.destinationUrl.trim(),
@@ -103,11 +116,17 @@ deliveryRouter.get('/t/:id', (req, res) => {
 
 deliveryRouter.get('/api/mail/messages', (_req, res) => {
   const db = getDb();
-  res.json({ messages: listMailMessages(db) });
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  res.json({
+    messages: listMailMessages(db).filter((m) => entityBelongsToTenant(m, tenant.id, primaryTenantId)),
+  });
 });
 
 deliveryRouter.post('/api/mail/send', async (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
   const {
     fromEmail,
     toEmails,
@@ -133,7 +152,6 @@ deliveryRouter.post('/api/mail/send', async (req, res) => {
     return;
   }
 
-  const tenant = getPrimaryTenant(db);
   const recentLogs = (
     db.prepare('SELECT rule_id, sender_email, sent_at FROM autoresponder_log').all() as {
       rule_id: string;
@@ -159,9 +177,11 @@ deliveryRouter.post('/api/mail/send', async (req, res) => {
     },
     {
       tenant,
-      rules: listRules(db),
-      users: listUsers(db),
-      conditionals: listConditionalPlaceholders(db),
+      rules: filterRulesForTenant(listRules(db), tenant, primaryTenantId),
+      users: listUsers(db).filter((u) => userBelongsToTenant(u, tenant, primaryTenantId)),
+      conditionals: listConditionalPlaceholders(db).filter((c) =>
+        entityBelongsToTenant(c, tenant.id, primaryTenantId)
+      ),
       recentAutoReplies: recentLogs,
     }
   );
@@ -225,6 +245,7 @@ deliveryRouter.post('/api/mail/send', async (req, res) => {
 
   const msg: MailMessage = {
     id: `mail-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     fromEmail: fromEmail.trim(),
     fromName: evaluation.senderUsed?.displayName || fromEmail.trim(),
     toEmails,
@@ -356,11 +377,28 @@ deliveryRouter.post('/api/outlook-addin/compose-signature', async (req, res) => 
     manifestVersion?: string;
   };
   const tenants = listTenants(db);
+  const primaryTenantId = tenants[0]?.id || 'tenant-northwind';
   const fromEmail = (body.fromEmail || '').trim().toLowerCase();
   const domain = fromEmail.split('@')[1] || '';
+  const allUsers = listUsers(db);
+  const matchedUser = fromEmail ? allUsers.find((u) => u.email.trim().toLowerCase() === fromEmail) : undefined;
   const tenant =
     (domain ? tenants.find((t) => t.primaryDomain.toLowerCase() === domain) : null) ??
-    getPrimaryTenant(db);
+    (matchedUser?.tenantId ? tenants.find((t) => t.id === matchedUser.tenantId) : null) ??
+    (!fromEmail || tenants.length === 1 ? getPrimaryTenant(db) : null);
+  if (!tenant) {
+    res.json({
+      insert: false,
+      disableNative: false,
+      ruleId: null,
+      ruleName: null,
+      html: '',
+      plainText: '',
+      matchedBy: 'none',
+      reason: `No subscribed ZedTwo tenant found for domain ${domain || fromEmail}.`,
+    });
+    return;
+  }
   const result = await resolveClientComposeSignature(
     {
       fromEmail: body.fromEmail || '',
@@ -375,9 +413,11 @@ deliveryRouter.post('/api/outlook-addin/compose-signature', async (req, res) => 
     },
     {
       tenant,
-      rules: listRules(db),
-      users: listUsers(db),
-      conditionals: listConditionalPlaceholders(db),
+      rules: filterRulesForTenant(listRules(db), tenant, primaryTenantId),
+      users: allUsers.filter((u) => userBelongsToTenant(u, tenant, primaryTenantId)),
+      conditionals: listConditionalPlaceholders(db).filter((c) =>
+        entityBelongsToTenant(c, tenant.id, primaryTenantId)
+      ),
     }
   );
   if (fromEmail) {

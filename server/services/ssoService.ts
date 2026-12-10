@@ -6,6 +6,7 @@ import type {
   SsoTicketRecord,
   Tenant,
 } from '../../src/types/models.ts';
+import { entityBelongsToTenant } from './tenantIsolation.ts';
 
 export const SESSION_COOKIE_NAME = 'zedtwo_session';
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -77,13 +78,18 @@ export function resolveSessionUserAccess(params: {
   admins: AdminMember[];
   users: DirectoryUser[];
   forceOwner?: boolean;
+  primaryTenantId?: string;
 }): {
   role: AuthSessionRecord['role'];
   isGlobalAdmin: boolean;
   allowedRuleIds: string[];
 } {
   const lower = params.email.trim().toLowerCase();
-  const matchedAdmin = params.admins.find((a) => a.email.trim().toLowerCase() === lower);
+  const primaryId = params.primaryTenantId || params.tenant.id;
+  const tenantAdmins = params.admins.filter((a) =>
+    entityBelongsToTenant(a, params.tenant.id, primaryId)
+  );
+  const matchedAdmin = tenantAdmins.find((a) => a.email.trim().toLowerCase() === lower);
   if (matchedAdmin) {
     return {
       role: matchedAdmin.role,
@@ -94,10 +100,8 @@ export function resolveSessionUserAccess(params: {
   if (params.forceOwner) {
     return { role: 'Owner', isGlobalAdmin: true, allowedRuleIds: [] };
   }
-  // If user matches tenant domain or directory and only seed default admins exist, avoid blocking first real admin,
-  // otherwise standard M365 member access.
-  const onlySeedAdmins = params.admins.every((a) => a.email.endsWith('@northwind.io'));
-  if (onlySeedAdmins && !lower.endsWith('@northwind.io')) {
+  const onlySeedAdmins = tenantAdmins.every((a) => a.email.endsWith('@northwind.io'));
+  if (tenantAdmins.length > 0 && onlySeedAdmins && !lower.endsWith('@northwind.io')) {
     return { role: 'Owner', isGlobalAdmin: true, allowedRuleIds: [] };
   }
   return { role: 'Member', isGlobalAdmin: false, allowedRuleIds: [] };
@@ -111,6 +115,7 @@ export function createSessionRecord(params: {
   admins: AdminMember[];
   users: DirectoryUser[];
   forceOwner?: boolean;
+  primaryTenantId?: string;
 }): AuthSessionRecord {
   const access = resolveSessionUserAccess({
     email: params.userEmail,
@@ -120,6 +125,7 @@ export function createSessionRecord(params: {
     admins: params.admins,
     users: params.users,
     forceOwner: params.forceOwner,
+    primaryTenantId: params.primaryTenantId,
   });
   const now = Date.now();
   return {

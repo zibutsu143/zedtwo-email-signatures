@@ -18,6 +18,20 @@ import {
   computeTenantLicenseSummary,
 } from './billingService.ts';
 import { OUTLOOK_ADDIN_MANIFEST_VERSION, resolveClientComposeSignature } from './outlookAddin.ts';
+import {
+  entityBelongsToTenant,
+  filterRulesForTenant,
+  userBelongsToTenant,
+} from './tenantIsolation.ts';
+
+export class M365OAuthError extends Error {
+  returnOrigin?: string;
+  constructor(message: string, returnOrigin?: string) {
+    super(message);
+    this.name = 'M365OAuthError';
+    this.returnOrigin = returnOrigin;
+  }
+}
 
 export interface MicrosoftOAuthConfig {
   tenantId?: string;
@@ -371,6 +385,7 @@ export async function fetchGraphOrganization(accessToken: string): Promise<Graph
 
 interface RawGraphUser {
   id: string;
+  userType?: string;
   displayName?: string;
   givenName?: string;
   surname?: string;
@@ -401,7 +416,7 @@ function buildMonogramAvatarSvg(initials: string): string {
 async function fetchGraphUsers(accessToken: string): Promise<RawGraphUser[]> {
   const users: RawGraphUser[] = [];
   let nextUrl: string | undefined =
-    'https://graph.microsoft.com/v1.0/users?$select=id,displayName,givenName,surname,mail,userPrincipalName,jobTitle,department,companyName,officeLocation,businessPhones,mobilePhone,streetAddress,city,state,postalCode,country,faxNumber,otherMails,accountEnabled&$top=999';
+    'https://graph.microsoft.com/v1.0/users?$select=id,userType,displayName,givenName,surname,mail,userPrincipalName,jobTitle,department,companyName,officeLocation,businessPhones,mobilePhone,streetAddress,city,state,postalCode,country,faxNumber,otherMails,accountEnabled&$top=999';
   let pageCount = 0;
 
   while (nextUrl && pageCount < 8) {
@@ -533,7 +548,7 @@ export interface SyncStorageAdapters {
   saveUser: (user: DirectoryUser) => Promise<unknown> | unknown;
   deleteUser: (id: string) => Promise<unknown> | unknown;
   saveTenant: (tenant: Tenant) => Promise<unknown> | unknown;
-  getConnection: () => Promise<OAuthConnectionRecord | null> | OAuthConnectionRecord | null;
+  getConnection: (tenantId?: string) => Promise<OAuthConnectionRecord | null> | OAuthConnectionRecord | null;
   saveConnection: (conn: OAuthConnectionRecord) => Promise<unknown> | unknown;
 }
 
@@ -554,7 +569,7 @@ export async function performMicrosoftDirectorySync(params: {
   message: string;
 }> {
   const { config, tenant, adapters, replaceDemoUsers, preferAppOnly } = params;
-  const conn = await adapters.getConnection();
+  const conn = await adapters.getConnection(tenant.id);
 
   if (!conn?.accessToken && !canSyncWithClientCredentials(config)) {
     const updatedTenant: Tenant = { ...tenant, lastEntraSyncAt: new Date().toISOString() };
@@ -588,16 +603,21 @@ export async function performMicrosoftDirectorySync(params: {
     adapters.listUsers(),
   ]);
 
+  const tenantUsersExisting = existingUsers.filter((u) =>
+    userBelongsToTenant(u, tenant, tenant.id)
+  );
   const existingByEmail = new Map<string, DirectoryUser>();
-  for (const u of existingUsers) {
+  for (const u of tenantUsersExisting) {
     existingByEmail.set(u.email.trim().toLowerCase(), u);
   }
 
   const eligibleUsers = rawUsers.filter((u) => {
     if (u.accountEnabled === false) return false;
-    const email = (u.mail || u.userPrincipalName || '').trim();
+    if (u.userType && u.userType.toLowerCase() !== 'member') return false;
+    const upn = (u.userPrincipalName || '').trim().toLowerCase();
+    const email = (u.mail || u.userPrincipalName || '').trim().toLowerCase();
     if (!email) return false;
-    if (email.includes('#EXT#') && !u.mail) return false;
+    if (upn.includes('#ext#') || email.includes('#ext#')) return false;
     return true;
   });
 
@@ -627,7 +647,8 @@ export async function performMicrosoftDirectorySync(params: {
     const groups = groupRes.userGroups.get(gUser.id) ?? prev?.groups ?? ['All Company'];
 
     const mappedUser: DirectoryUser = {
-      id: prev?.id || `ms-${gUser.id}`,
+      id: prev?.id || `ms-${tenant.id.slice(-6)}-${gUser.id}`,
+      tenantId: tenant.id,
       firstName,
       lastName,
       displayName,
@@ -662,17 +683,28 @@ export async function performMicrosoftDirectorySync(params: {
 
   if (replaceDemoUsers) {
     for (const prev of existingUsers) {
-      if (!syncedEmails.has(prev.email.trim().toLowerCase())) {
+      const belongsHere =
+        prev.tenantId === tenant.id ||
+        (!prev.tenantId &&
+          (userBelongsToTenant(prev, tenant, tenant.id) ||
+            prev.email.toLowerCase().endsWith('@northwind.io')));
+      if (belongsHere && !syncedEmails.has(prev.email.trim().toLowerCase())) {
         await adapters.deleteUser(prev.id);
       }
     }
   }
 
-  const finalUsers = await adapters.listUsers();
+  const allAfterSync = await adapters.listUsers();
   const nextDomain = orgInfo.primaryDomain || tenant.primaryDomain;
+  const tenantAfterSync: Tenant = { ...tenant, primaryDomain: nextDomain };
+  const finalUsers = allAfterSync.filter((u) =>
+    userBelongsToTenant(u, tenantAfterSync, tenant.id)
+  );
   const nextName =
     orgInfo.organizationName &&
-    (tenant.name === 'Northwind Traders (Primary)' || tenant.name === tenant.primaryDomain)
+    (tenant.name === 'Northwind Traders (Primary)' ||
+      tenant.name === 'northwind.io' ||
+      tenant.name === tenant.primaryDomain)
       ? orgInfo.organizationName
       : tenant.name;
 
@@ -806,6 +838,7 @@ const FALLBACK_STARTER_HTML = `<table cellspacing="0" cellpadding="0" style="wid
 </table>`;
 
 function buildStarterSignatureRule(params: {
+  tenantId: string;
   kind: 'outlook' | 'cloud';
   tenantName: string;
   primaryDomain: string;
@@ -819,6 +852,7 @@ function buildStarterSignatureRule(params: {
   const useDomainScope = !params.isPrimaryTenant && Boolean(params.primaryDomain);
   return {
     id: `rule-${params.kind}-${globalThis.crypto.randomUUID().slice(0, 8)}`,
+    tenantId: params.tenantId,
     kind: params.kind,
     name:
       params.kind === 'outlook'
@@ -936,20 +970,27 @@ export async function provisionMicrosoft365Tenant(params: {
   });
 
   const syncedTenant = syncRes.tenant;
+  const domain = syncedTenant.primaryDomain.toLowerCase();
+  const isPrimary =
+    params.isPrimaryTenant ?? (await params.adapters.listTenants())[0]?.id === syncedTenant.id;
   const [existingAdmins, existingRules, templates, conn] = await Promise.all([
     params.adapters.listAdmins(),
     params.adapters.listRules(),
     params.adapters.listTemplates(),
-    params.adapters.getConnection(),
+    params.adapters.getConnection(syncedTenant.id),
   ]);
 
-  // 1. Ensure connecting M365 user is registered as Owner admin
+  // 1. Ensure connecting M365 user is registered as Owner admin for this tenant
+  const tenantAdmins = existingAdmins.filter((a) =>
+    entityBelongsToTenant(a, syncedTenant.id, isPrimary ? syncedTenant.id : '')
+  );
   if (
     params.adminEmail &&
-    !existingAdmins.some((a) => a.email.toLowerCase() === params.adminEmail!.toLowerCase())
+    !tenantAdmins.some((a) => a.email.toLowerCase() === params.adminEmail!.toLowerCase())
   ) {
     await params.adapters.saveAdmin({
       id: `adm-${globalThis.crypto.randomUUID().slice(0, 8)}`,
+      tenantId: syncedTenant.id,
       name: params.adminName || params.adminEmail.split('@')[0],
       email: params.adminEmail,
       role: 'Owner',
@@ -960,24 +1001,24 @@ export async function provisionMicrosoft365Tenant(params: {
   }
 
   // 2. Ensure at least one published Client (outlook) rule and Cloud rule cover this tenant's domain
-  const domain = syncedTenant.primaryDomain.toLowerCase();
-  const isPrimary = params.isPrimaryTenant ?? (await params.adapters.listTenants())[0]?.id === syncedTenant.id;
+  const scopedRules = filterRulesForTenant(existingRules, syncedTenant, isPrimary ? syncedTenant.id : '');
   const starterTpl = templates.find((t) => t.id === 'tpl-09') || templates[0];
   const tplHtml = starterTpl?.html || FALLBACK_STARTER_HTML;
   const tplPlain = starterTpl?.plainText || '{First name} {Last name}\n{Title} | {Company}\n{E-mail}';
   const author = params.adminName || params.adminEmail || 'M365 Auto-Setup';
 
   let rulesCreated = 0;
-  const hasOutlookRule = existingRules.some(
+  const hasOutlookRule = scopedRules.some(
     (r) => r.published && r.kind === 'outlook' && ruleTargetsTenant(r, domain, isPrimary)
   );
   if (!hasOutlookRule) {
     await params.adapters.saveRule(
       buildStarterSignatureRule({
+        tenantId: syncedTenant.id,
         kind: 'outlook',
         tenantName: syncedTenant.name,
         primaryDomain: domain,
-        priority: getNextRulePriority(existingRules, 'outlook', isPrimary),
+        priority: getNextRulePriority(scopedRules, 'outlook', isPrimary),
         isPrimaryTenant: isPrimary,
         html: tplHtml,
         plainText: tplPlain,
@@ -987,16 +1028,17 @@ export async function provisionMicrosoft365Tenant(params: {
     rulesCreated += 1;
   }
 
-  const hasCloudRule = existingRules.some(
+  const hasCloudRule = scopedRules.some(
     (r) => r.published && r.kind === 'cloud' && ruleTargetsTenant(r, domain, isPrimary)
   );
   if (!hasCloudRule) {
     await params.adapters.saveRule(
       buildStarterSignatureRule({
+        tenantId: syncedTenant.id,
         kind: 'cloud',
         tenantName: syncedTenant.name,
         primaryDomain: domain,
-        priority: getNextRulePriority(existingRules, 'cloud', isPrimary),
+        priority: getNextRulePriority(scopedRules, 'cloud', isPrimary),
         isPrimaryTenant: isPrimary,
         html: tplHtml,
         plainText: tplPlain,
@@ -1187,216 +1229,268 @@ export async function completeMicrosoftOAuthCallback(params: {
 }> {
   const stored = await params.consumeState(params.state);
   if (!stored) {
-    throw new Error('Invalid or expired OAuth state. Please try connecting Microsoft 365 again.');
+    throw new M365OAuthError(
+      'Invalid or expired OAuth state. Please try connecting Microsoft 365 again.'
+    );
   }
 
-  const signupIntent =
-    stored.signupIntentId && params.consumeSignupIntent
-      ? await params.consumeSignupIntent(stored.signupIntentId)
-      : null;
+  try {
+    const signupIntent =
+      stored.signupIntentId && params.consumeSignupIntent
+        ? await params.consumeSignupIntent(stored.signupIntentId)
+        : null;
 
-  const msTenantId =
-    stored.authority === 'organizations'
-      ? 'organizations'
-      : (params.config.tenantId || 'organizations').trim();
-  const clientId = (params.config.clientId || '').trim();
-  const clientSecret = (params.config.clientSecret || '').trim();
-  if (!msTenantId || !clientId) {
-    throw new Error('Microsoft 365 OAuth credentials are missing on the server.');
-  }
+    const msTenantId =
+      stored.authority === 'organizations'
+        ? 'organizations'
+        : (params.config.tenantId || 'organizations').trim();
+    const clientId = (params.config.clientId || '').trim();
+    const clientSecret = (params.config.clientSecret || '').trim();
+    if (!msTenantId || !clientId) {
+      throw new M365OAuthError(
+        'Microsoft 365 OAuth credentials are missing on the server.',
+        stored.returnOrigin
+      );
+    }
 
-  const tokens = await exchangeAuthorizationCode({
-    msTenantId,
-    clientId,
-    clientSecret: clientSecret || undefined,
-    code: params.code,
-    redirectUri: stored.redirectUri,
-    codeVerifier: stored.codeVerifier,
-  });
+    const tokens = await exchangeAuthorizationCode({
+      msTenantId,
+      clientId,
+      clientSecret: clientSecret || undefined,
+      code: params.code,
+      redirectUri: stored.redirectUri,
+      codeVerifier: stored.codeVerifier,
+    });
 
-  const claims = parseJwtPayload(tokens.idToken);
-  const [me, org] = await Promise.all([
-    fetchGraphMe(tokens.accessToken),
-    fetchGraphOrganization(tokens.accessToken),
-  ]);
+    const claims = parseJwtPayload(tokens.idToken);
+    const [me, org] = await Promise.all([
+      fetchGraphMe(tokens.accessToken),
+      fetchGraphOrganization(tokens.accessToken),
+    ]);
 
-  const accountEmail =
-    me?.mail ||
-    me?.userPrincipalName ||
-    String(claims?.preferred_username || claims?.email || claims?.upn || '') ||
-    '';
-  const accountName = me?.displayName || String(claims?.name || accountEmail || 'Microsoft 365 User');
-  const accountObjectId = me?.id || String(claims?.oid || '');
-  const resolvedMsTenantId = String(claims?.tid || msTenantId);
-  const resolvedDomain = (org.primaryDomain || accountEmail.split('@')[1] || '').trim().toLowerCase();
+    const accountEmail =
+      me?.mail ||
+      me?.userPrincipalName ||
+      String(claims?.preferred_username || claims?.email || claims?.upn || '') ||
+      '';
+    const accountName = me?.displayName || String(claims?.name || accountEmail || 'Microsoft 365 User');
+    const accountObjectId = me?.id || String(claims?.oid || '');
+    const resolvedMsTenantId = String(claims?.tid || msTenantId);
+    const resolvedDomain = (org.primaryDomain || accountEmail.split('@')[1] || '').trim().toLowerCase();
 
-  const existingTenants = await params.adapters.listTenants();
-  let targetTenant =
-    existingTenants.find((t) => t.msTenantId && t.msTenantId === resolvedMsTenantId) ||
-    existingTenants.find(
-      (t) => resolvedDomain && t.primaryDomain.toLowerCase() === resolvedDomain
-    ) ||
-    null;
+    const existingTenants = await params.adapters.listTenants();
+    const isOnboardingOrSignup = Boolean(stored.onboardNewClient || signupIntent);
+    const isPlainSsoSignIn = Boolean(stored.sso && !isOnboardingOrSignup);
 
-  let createdNewTenant = false;
-  let subscriptionActivated = false;
-  if (!targetTenant && (stored.onboardNewClient || signupIntent)) {
-    const firstSeeded = existingTenants[0];
-    const newTenantId = `tenant-${resolvedMsTenantId.slice(0, 8)}`;
-    const fallbackSeats = signupIntent?.seats || 10;
-    const isTrial = signupIntent ? signupIntent.startAsTrial : true;
-    targetTenant = {
-      id: newTenantId,
-      name:
-        signupIntent?.organizationName?.trim() ||
-        org.organizationName ||
-        resolvedDomain ||
-        'Microsoft 365 Organization',
-      primaryDomain: resolvedDomain || 'microsoft365.local',
-      msTenantId: resolvedMsTenantId,
-      region: firstSeeded?.region || 'US East (Virginia)',
-      plan: 'Enterprise Annual',
-      planId: signupIntent?.planId || 'plan-enterprise',
-      billingCycle: signupIntent?.billingCycle || 'annual',
-      billingEmail: signupIntent?.billingEmail || accountEmail,
-      subscriptionStatus: isTrial ? 'Trial (14 days left)' : 'Active',
-      licensesTotal: fallbackSeats,
-      licensesUsed: 1,
-      signatureMode: 'combo',
-      autoresponderEnabled: true,
-      surveysEnabled: true,
-      sentItemsUpdateEnabled: true,
-      lastEntraSyncAt: new Date().toISOString(),
-      outlookAddin: {
-        mobileEnabled: true,
-        disableNativeSignatures: true,
-        matchFromAddress: true,
-        allowPreferredSignature: true,
-        allowSwitchCloudOutlook: true,
-        hideUserInfoLink: false,
-        composeNotifications: true,
-      },
-      smtp: {
-        enabled: false,
-        host: 'smtp.mailprovider.example',
-        port: 587,
-        secure: false,
-        user: '',
-        pass: '',
-        fromName: org.organizationName || resolvedDomain || 'Mail Gateway',
-        fromEmail: resolvedDomain ? `signatures@${resolvedDomain}` : 'signatures@example.com',
-      },
-      m365Provisioning: {
+    let targetTenant =
+      existingTenants.find((t) => t.msTenantId && t.msTenantId === resolvedMsTenantId) ||
+      existingTenants.find(
+        (t) =>
+          resolvedDomain &&
+          t.primaryDomain.toLowerCase() === resolvedDomain &&
+          (!t.msTenantId || t.msTenantId === resolvedMsTenantId)
+      ) ||
+      null;
+
+    let createdNewTenant = false;
+    let subscriptionActivated = false;
+
+    if (isPlainSsoSignIn) {
+      if (!targetTenant) {
+        throw new M365OAuthError(
+          `No ZedTwo subscription found for ${accountEmail} (${resolvedDomain || resolvedMsTenantId}). Please click "Sign up & Buy Subscription" first.`,
+          stored.returnOrigin
+        );
+      }
+      if (targetTenant.msTenantId && targetTenant.msTenantId !== resolvedMsTenantId) {
+        throw new M365OAuthError(
+          `Microsoft account ${accountEmail} belongs to a different Entra tenant than ${targetTenant.name}.`,
+          stored.returnOrigin
+        );
+      }
+    } else if (!targetTenant && isOnboardingOrSignup) {
+      const firstSeeded = existingTenants[0];
+      const newTenantId = `tenant-${resolvedMsTenantId.slice(0, 8)}`;
+      const fallbackSeats = signupIntent?.seats || 10;
+      const isTrial = signupIntent ? signupIntent.startAsTrial : true;
+      targetTenant = {
+        id: newTenantId,
+        name:
+          signupIntent?.organizationName?.trim() ||
+          org.organizationName ||
+          resolvedDomain ||
+          'Microsoft 365 Organization',
+        primaryDomain: resolvedDomain || 'microsoft365.local',
         msTenantId: resolvedMsTenantId,
-        oauthConnected: true,
-        directorySynced: false,
-        defaultRulesProvisioned: false,
-        addinVerifiedLive: false,
-        lastAddinHeartbeatAt: null,
-        lastAddinSenderEmail: null,
-        lastAddinPlatform: null,
-        lastAddinClientVersion: null,
-        lastProvisionedAt: null,
-        deployedVersion: OUTLOOK_ADDIN_MANIFEST_VERSION,
-      },
-    };
-    await params.adapters.saveTenant(targetTenant);
-    createdNewTenant = true;
-  } else if (!targetTenant) {
-    targetTenant = (await params.getTenantById(stored.tenantId)) ?? existingTenants[0] ?? null;
-  }
-
-  if (targetTenant && !targetTenant.msTenantId) {
-    targetTenant = { ...targetTenant, msTenantId: resolvedMsTenantId };
-    await params.adapters.saveTenant(targetTenant);
-  }
-
-  if (targetTenant && signupIntent && params.listSubscriptionPlans && params.saveSubscriptionOrder) {
-    const plans = await params.listSubscriptionPlans();
-    const chosenPlan = plans.find((p) => p.id === signupIntent.planId) ?? plans[0];
-    if (chosenPlan) {
-      const { order, updatedTenant } = buildSubscriptionOrderRecord({
-        id: `ord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        tenant: targetTenant,
-        plan: chosenPlan,
-        billingCycle: signupIntent.billingCycle,
-        seats: signupIntent.seats,
-        startAsTrial: signupIntent.startAsTrial,
-        paymentMethod: signupIntent.paymentMethodLabel,
-        buyerEmail: signupIntent.billingEmail || accountEmail,
-        buyerName: accountName,
-      });
-      targetTenant = updatedTenant;
-      await params.adapters.saveTenant(targetTenant);
-      await params.saveSubscriptionOrder(order);
-      subscriptionActivated = true;
-    }
-  }
-
-  const finalTenantId = targetTenant?.id || stored.tenantId;
-  const conn: OAuthConnectionRecord = {
-    tenantId: finalTenantId,
-    provider: 'microsoft',
-    msTenantId: resolvedMsTenantId,
-    organizationName: org.organizationName,
-    primaryDomain: resolvedDomain,
-    accountObjectId,
-    accountName,
-    accountEmail,
-    accessToken: tokens.accessToken,
-    refreshToken: tokens.refreshToken,
-    expiresAt: tokens.expiresAt,
-    scopes: tokens.scopes.length ? tokens.scopes : MS_DELEGATED_SCOPES,
-    connectedAt: new Date().toISOString(),
-    lastSyncAt: null,
-    lastSyncCount: 0,
-    lastError: null,
-  };
-  await params.adapters.saveConnection(conn);
-
-  let syncedUsers = 0;
-  let rulesCreated = 0;
-  let organizationName: string | null = org.organizationName || null;
-  if (targetTenant) {
-    try {
-      const provRes = await provisionMicrosoft365Tenant({
-        config: params.config,
-        tenant: targetTenant,
-        adapters: {
-          ...params.adapters,
-          getConnection: () => params.adapters.getConnection(),
-          saveConnection: (c) => params.adapters.saveConnection(c),
+        region: firstSeeded?.region || 'US East (Virginia)',
+        plan: 'Enterprise Annual',
+        planId: signupIntent?.planId || 'plan-enterprise',
+        billingCycle: signupIntent?.billingCycle || 'annual',
+        billingEmail: signupIntent?.billingEmail || accountEmail,
+        subscriptionStatus: isTrial ? 'Trial (14 days left)' : 'Active',
+        licensesTotal: fallbackSeats,
+        licensesUsed: 1,
+        signatureMode: 'combo',
+        autoresponderEnabled: true,
+        surveysEnabled: true,
+        sentItemsUpdateEnabled: true,
+        lastEntraSyncAt: new Date().toISOString(),
+        outlookAddin: {
+          mobileEnabled: true,
+          disableNativeSignatures: true,
+          matchFromAddress: true,
+          allowPreferredSignature: true,
+          allowSwitchCloudOutlook: true,
+          hideUserInfoLink: false,
+          composeNotifications: true,
         },
-        adminEmail: accountEmail,
-        adminName: accountName,
-        isPrimaryTenant: existingTenants[0]?.id === targetTenant.id && !createdNewTenant,
-        preferAppOnly: false,
-      });
-      targetTenant = provRes.tenant;
-      syncedUsers = provRes.syncedUsers;
-      rulesCreated = provRes.rulesCreated;
-      organizationName = provRes.tenant.name || organizationName;
-    } catch (syncErr) {
-      const msg = syncErr instanceof Error ? syncErr.message : 'Initial provisioning warning';
-      await params.adapters.saveConnection({ ...conn, lastError: msg });
+        smtp: {
+          enabled: false,
+          host: 'smtp.mailprovider.example',
+          port: 587,
+          secure: false,
+          user: '',
+          pass: '',
+          fromName: org.organizationName || resolvedDomain || 'Mail Gateway',
+          fromEmail: resolvedDomain ? `signatures@${resolvedDomain}` : 'signatures@example.com',
+        },
+        m365Provisioning: {
+          msTenantId: resolvedMsTenantId,
+          oauthConnected: true,
+          directorySynced: false,
+          defaultRulesProvisioned: false,
+          addinVerifiedLive: false,
+          lastAddinHeartbeatAt: null,
+          lastAddinSenderEmail: null,
+          lastAddinPlatform: null,
+          lastAddinClientVersion: null,
+          lastProvisionedAt: null,
+          deployedVersion: OUTLOOK_ADDIN_MANIFEST_VERSION,
+        },
+      };
+      await params.adapters.saveTenant(targetTenant);
+      createdNewTenant = true;
+    } else if (!targetTenant) {
+      // Explicit Admin Connect Microsoft 365 for stored.tenantId
+      const requestedTenant = (await params.getTenantById(stored.tenantId)) ?? existingTenants[0] ?? null;
+      if (!requestedTenant) {
+        throw new M365OAuthError('Target organization tenant was not found.', stored.returnOrigin);
+      }
+      if (requestedTenant.msTenantId && requestedTenant.msTenantId !== resolvedMsTenantId) {
+        throw new M365OAuthError(
+          `Microsoft account ${accountEmail} belongs to a different Entra tenant than ${requestedTenant.name} (${requestedTenant.primaryDomain}).`,
+          stored.returnOrigin
+        );
+      }
+      targetTenant = requestedTenant;
     }
-  }
 
-  return {
-    returnTo: stored.returnTo,
-    returnOrigin: stored.returnOrigin,
-    sso: Boolean(stored.sso || signupIntent),
-    tenantId: finalTenantId,
-    tenant: targetTenant,
-    msTenantId: resolvedMsTenantId,
-    accountEmail,
-    accountName,
-    organizationName,
-    syncedUsers,
-    rulesCreated,
-    createdNewTenant,
-    subscriptionActivated,
-  };
+    if (!targetTenant.msTenantId) {
+      targetTenant = { ...targetTenant, msTenantId: resolvedMsTenantId };
+      await params.adapters.saveTenant(targetTenant);
+    }
+
+    if (signupIntent && params.listSubscriptionPlans && params.saveSubscriptionOrder) {
+      const plans = await params.listSubscriptionPlans();
+      const chosenPlan = plans.find((p) => p.id === signupIntent.planId) ?? plans[0];
+      if (chosenPlan) {
+        const { order, updatedTenant } = buildSubscriptionOrderRecord({
+          id: `ord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          tenant: targetTenant,
+          plan: chosenPlan,
+          billingCycle: signupIntent.billingCycle,
+          seats: signupIntent.seats,
+          startAsTrial: signupIntent.startAsTrial,
+          paymentMethod: signupIntent.paymentMethodLabel,
+          buyerEmail: signupIntent.billingEmail || accountEmail,
+          buyerName: accountName,
+        });
+        targetTenant = updatedTenant;
+        await params.adapters.saveTenant(targetTenant);
+        await params.saveSubscriptionOrder(order);
+        subscriptionActivated = true;
+      }
+    }
+
+    const finalTenantId = targetTenant.id;
+    const existingConn = await params.adapters.getConnection(finalTenantId);
+    const hasValidOtherConn =
+      Boolean(existingConn?.tenantId === finalTenantId && existingConn.accessToken);
+    const shouldPersistConnAndSync =
+      !isPlainSsoSignIn || !hasValidOtherConn || Boolean(targetTenant.m365Provisioning?.oauthConnected === false);
+
+    let syncedUsers = 0;
+    let rulesCreated = 0;
+    let organizationName: string | null = targetTenant.name || org.organizationName || null;
+
+    if (shouldPersistConnAndSync) {
+      const conn: OAuthConnectionRecord = {
+        tenantId: finalTenantId,
+        provider: 'microsoft',
+        msTenantId: resolvedMsTenantId,
+        organizationName: org.organizationName,
+        primaryDomain: resolvedDomain,
+        accountObjectId,
+        accountName,
+        accountEmail,
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        expiresAt: tokens.expiresAt,
+        scopes: tokens.scopes.length ? tokens.scopes : MS_DELEGATED_SCOPES,
+        connectedAt: new Date().toISOString(),
+        lastSyncAt: null,
+        lastSyncCount: 0,
+        lastError: null,
+      };
+      await params.adapters.saveConnection(conn);
+
+      try {
+        const provRes = await provisionMicrosoft365Tenant({
+          config: params.config,
+          tenant: targetTenant,
+          adapters: {
+            ...params.adapters,
+            getConnection: (tid) => params.adapters.getConnection(tid || finalTenantId),
+            saveConnection: (c) => params.adapters.saveConnection(c),
+          },
+          adminEmail: accountEmail,
+          adminName: accountName,
+          isPrimaryTenant: existingTenants[0]?.id === targetTenant.id && !createdNewTenant,
+          preferAppOnly: false,
+        });
+        targetTenant = provRes.tenant;
+        syncedUsers = provRes.syncedUsers;
+        rulesCreated = provRes.rulesCreated;
+        organizationName = provRes.tenant.name || organizationName;
+      } catch (syncErr) {
+        const msg = syncErr instanceof Error ? syncErr.message : 'Initial provisioning warning';
+        await params.adapters.saveConnection({ ...conn, lastError: msg });
+      }
+    }
+
+    return {
+      returnTo: stored.returnTo,
+      returnOrigin: stored.returnOrigin,
+      sso: Boolean(stored.sso || signupIntent),
+      tenantId: finalTenantId,
+      tenant: targetTenant,
+      msTenantId: resolvedMsTenantId,
+      accountEmail,
+      accountName,
+      organizationName,
+      syncedUsers,
+      rulesCreated,
+      createdNewTenant,
+      subscriptionActivated,
+    };
+  } catch (err) {
+    if (err instanceof M365OAuthError) {
+      if (!err.returnOrigin && stored.returnOrigin) err.returnOrigin = stored.returnOrigin;
+      throw err;
+    }
+    const msg = err instanceof Error ? err.message : 'Microsoft 365 callback failed';
+    throw new M365OAuthError(msg, stored.returnOrigin);
+  }
 }
 
 export interface ProvisioningCheckItem {

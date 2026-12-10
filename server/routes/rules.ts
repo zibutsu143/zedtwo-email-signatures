@@ -4,16 +4,22 @@ import {
   deleteRule,
   findUserByEmail,
   getDb,
-  getPrimaryTenant,
   getRule,
   listConditionalPlaceholders,
   listRules,
+  listTenants,
   listUsers,
   saveRule,
 } from '../db.ts';
 import { resolvePlaceholders } from '../engine/placeholderEngine.ts';
 import { htmlToPlainText } from '../engine/htmlToPlainText.ts';
 import { evaluateRules } from '../engine/ruleEngine.ts';
+import {
+  entityBelongsToTenant,
+  filterRulesForTenant,
+  resolveTenantContext,
+  userBelongsToTenant,
+} from '../services/tenantIsolation.ts';
 import type { RuleKind, SignatureRule } from '../../src/types/models.ts';
 
 export const rulesRouter = Router();
@@ -95,20 +101,27 @@ function buildBlankRule(kind: RuleKind, priority: number, name?: string): Signat
 
 rulesRouter.get('/rules', (_req, res) => {
   const db = getDb();
-  res.json({ rules: listRules(db) });
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  res.json({ rules: filterRulesForTenant(listRules(db), tenant, primaryTenantId) });
 });
 
 rulesRouter.post('/rules', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
   const incoming = req.body as Partial<SignatureRule>;
   const kind: RuleKind = incoming.kind || 'cloud';
-  const sameKind = listRules(db).filter((r) => r.kind === kind);
+  const sameKind = filterRulesForTenant(listRules(db), tenant, primaryTenantId).filter(
+    (r) => r.kind === kind
+  );
   const maxPriority = sameKind.reduce((m, r) => Math.max(m, r.priority), 0);
   const base = buildBlankRule(kind, maxPriority + 1, incoming.name);
   const rule: SignatureRule = {
     ...base,
     ...incoming,
     id: incoming.id || base.id,
+    tenantId: tenant.id,
     lastEditedAt: new Date().toISOString(),
   };
   saveRule(db, rule);
@@ -117,8 +130,10 @@ rulesRouter.post('/rules', (req, res) => {
 
 rulesRouter.put('/rules/:id', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
   const existing = getRule(db, req.params.id);
-  if (!existing) {
+  if (!existing || !filterRulesForTenant([existing], tenant, primaryTenantId).length) {
     res.status(404).json({ error: 'Rule not found' });
     return;
   }
@@ -128,6 +143,7 @@ rulesRouter.put('/rules/:id', (req, res) => {
     ...incoming,
     design: incoming.design ? { ...existing.design, ...incoming.design } : existing.design,
     id: existing.id,
+    tenantId: tenant.id,
     lastEditedAt: new Date().toISOString(),
   };
   saveRule(db, updated);
@@ -136,22 +152,34 @@ rulesRouter.put('/rules/:id', (req, res) => {
 
 rulesRouter.delete('/rules/:id', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  const existing = getRule(db, req.params.id);
+  if (!existing || !filterRulesForTenant([existing], tenant, primaryTenantId).length) {
+    res.status(404).json({ error: 'Rule not found' });
+    return;
+  }
   deleteRule(db, req.params.id);
   res.json({ ok: true });
 });
 
 rulesRouter.post('/rules/:id/clone', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
   const existing = getRule(db, req.params.id);
-  if (!existing) {
+  if (!existing || !filterRulesForTenant([existing], tenant, primaryTenantId).length) {
     res.status(404).json({ error: 'Rule not found' });
     return;
   }
-  const sameKind = listRules(db).filter((r) => r.kind === existing.kind);
+  const sameKind = filterRulesForTenant(listRules(db), tenant, primaryTenantId).filter(
+    (r) => r.kind === existing.kind
+  );
   const maxPriority = sameKind.reduce((m, r) => Math.max(m, r.priority), 0);
   const cloned: SignatureRule = {
     ...structuredClone(existing),
     id: `rule-${crypto.randomUUID().slice(0, 8)}`,
+    tenantId: tenant.id,
     name: `${existing.name} - copy`,
     published: false,
     priority: maxPriority + 1,
@@ -163,8 +191,10 @@ rulesRouter.post('/rules/:id/clone', (req, res) => {
 
 rulesRouter.post('/rules/:id/convert', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
   const existing = getRule(db, req.params.id);
-  if (!existing) {
+  if (!existing || !filterRulesForTenant([existing], tenant, primaryTenantId).length) {
     res.status(404).json({ error: 'Rule not found' });
     return;
   }
@@ -173,10 +203,13 @@ rulesRouter.post('/rules/:id/convert', (req, res) => {
     return;
   }
   const targetKind: RuleKind = existing.kind === 'cloud' ? 'outlook' : 'cloud';
-  const sameKind = listRules(db).filter((r) => r.kind === targetKind);
+  const sameKind = filterRulesForTenant(listRules(db), tenant, primaryTenantId).filter(
+    (r) => r.kind === targetKind
+  );
   const maxPriority = sameKind.reduce((m, r) => Math.max(m, r.priority), 0);
   const converted: SignatureRule = {
     ...existing,
+    tenantId: tenant.id,
     kind: targetKind,
     priority: maxPriority + 1,
     published: false,
@@ -188,6 +221,8 @@ rulesRouter.post('/rules/:id/convert', (req, res) => {
 
 rulesRouter.post('/rules/reorder', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
   const { orderedIds } = req.body as { orderedIds: string[] };
   if (!Array.isArray(orderedIds)) {
     res.status(400).json({ error: 'orderedIds array required' });
@@ -195,15 +230,17 @@ rulesRouter.post('/rules/reorder', (req, res) => {
   }
   orderedIds.forEach((id, idx) => {
     const r = getRule(db, id);
-    if (r) {
+    if (r && filterRulesForTenant([r], tenant, primaryTenantId).length) {
       saveRule(db, { ...r, priority: idx + 1 });
     }
   });
-  res.json({ rules: listRules(db) });
+  res.json({ rules: filterRulesForTenant(listRules(db), tenant, primaryTenantId) });
 });
 
 rulesRouter.post('/rules/import', (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
   const payload = req.body as { rules?: SignatureRule[] };
   if (!Array.isArray(payload.rules)) {
     res.status(400).json({ error: 'Expected { rules: [...] }' });
@@ -214,19 +251,22 @@ rulesRouter.post('/rules/import', (req, res) => {
     const newRule: SignatureRule = {
       ...r,
       id: `rule-${crypto.randomUUID().slice(0, 8)}`,
+      tenantId: tenant.id,
       published: false,
       lastEditedAt: new Date().toISOString(),
     };
     saveRule(db, newRule);
     imported.push(newRule);
   }
-  res.status(201).json({ imported, rules: listRules(db) });
+  res.status(201).json({ imported, rules: filterRulesForTenant(listRules(db), tenant, primaryTenantId) });
 });
 
 rulesRouter.post('/rules/:id/render', async (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
   const rule = getRule(db, req.params.id);
-  if (!rule) {
+  if (!rule || !filterRulesForTenant([rule], tenant, primaryTenantId).length) {
     res.status(404).json({ error: 'Rule not found' });
     return;
   }
@@ -237,9 +277,14 @@ rulesRouter.post('/rules/:id/render', async (req, res) => {
     subject?: string;
     recipientEmail?: string;
   };
-  const users = listUsers(db);
-  const user = (userEmail ? findUserByEmail(db, userEmail) : null) ?? users[0] ?? null;
-  const conditionals = listConditionalPlaceholders(db);
+  const users = listUsers(db).filter((u) => userBelongsToTenant(u, tenant, primaryTenantId));
+  const user =
+    (userEmail ? users.find((u) => u.email.toLowerCase() === userEmail.trim().toLowerCase()) : null) ??
+    users[0] ??
+    null;
+  const conditionals = listConditionalPlaceholders(db).filter((c) =>
+    entityBelongsToTenant(c, tenant.id, primaryTenantId)
+  );
   const baseUrl = `${req.protocol}://${req.get('host')}`;
 
   const sourceHtml = htmlOverride ?? rule.design.primaryHtml;
@@ -256,6 +301,8 @@ rulesRouter.post('/rules/:id/render', async (req, res) => {
 
 rulesRouter.post('/rules/simulate', async (req, res) => {
   const db = getDb();
+  const session = res.locals.session as { tenantId?: string } | undefined;
+  const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
   const { fromEmail, toEmails, subject, bodyHtml, isReply, sendAt, modeFilter } = req.body as {
     fromEmail: string;
     toEmails: string[];
@@ -278,10 +325,12 @@ rulesRouter.post('/rules/simulate', async (req, res) => {
       baseUrl,
     },
     {
-      tenant: getPrimaryTenant(db),
-      rules: listRules(db),
-      users: listUsers(db),
-      conditionals: listConditionalPlaceholders(db),
+      tenant,
+      rules: filterRulesForTenant(listRules(db), tenant, primaryTenantId),
+      users: listUsers(db).filter((u) => userBelongsToTenant(u, tenant, primaryTenantId)),
+      conditionals: listConditionalPlaceholders(db).filter((c) =>
+        entityBelongsToTenant(c, tenant.id, primaryTenantId)
+      ),
     }
   );
   res.json(result);
