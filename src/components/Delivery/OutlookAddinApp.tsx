@@ -64,11 +64,11 @@ export const OutlookAddinApp: React.FC<OutlookAddinAppProps> = ({
         </div>
         <div className="border border-gray-200 rounded-lg p-4 bg-white space-y-2">
           <MonitorSmartphone className="w-5 h-5 text-[#2563eb]" />
-          <div className="font-bold text-sm">Admin Center Sideload / Deployment</div>
+          <div className="font-bold text-sm">Auto-Insert Setup &amp; Deployment (v1.0.1.0)</div>
           <ol className="text-xs text-gray-600 list-decimal pl-4 space-y-1">
-            <li>Download <code>zedtwo-mail-addin-manifest.xml</code>.</li>
-            <li>In your Mail Admin Center &rarr; Settings &rarr; Integrated apps &rarr; Upload custom apps.</li>
-            <li>Or sideload directly in webmail compose for instant testing.</li>
+            <li>Download <code>zedtwo-mail-addin-manifest.xml</code> (includes <code>OnNewMessageCompose</code> &amp; <code>OnMessageRecipientsChanged</code> auto-insert).</li>
+            <li>In Microsoft 365 Admin Center &rarr; <b>Settings &rarr; Integrated apps</b> (or Outlook Add-ins sideload), upload or update the app manifest.</li>
+            <li>Ensure at least one <b>Client (add-in)</b> rule is published and tenant Signature Mode is <b>Combo</b> or <b>Client</b>.</li>
           </ol>
         </div>
       </div>

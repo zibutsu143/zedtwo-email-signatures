@@ -169,11 +169,50 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
     const updatedLink = linksAfter.links.find((l: { id: string }) => l.id === firstLink.id);
     assert.equal(updatedLink.clicks, firstLink.clicks + 1);
 
-    // 3. Outlook Add-in manifest XML & preview taskpane
+    // 3. Outlook Add-in manifest XML, LaunchEvent auto-insert runtime, & compose-signature resolution
     const manifestRes = await fetch(`${base}/outlook-addin/manifest.xml`);
     assert.equal(manifestRes.status, 200);
     const xml = await manifestRes.text();
     assert.ok(xml.includes('<OfficeApp') && xml.includes('/outlook-addin/taskpane'));
+    assert.ok(xml.includes('xsi:type="LaunchEvent"') && xml.includes('OnNewMessageCompose'));
+    assert.ok(xml.includes('OnMessageRecipientsChanged') && xml.includes('<Runtimes>'));
+    assert.ok(xml.includes('/outlook-addin/commands.html') && xml.includes('/outlook-addin/autorun.js'));
+
+    const cmdHtmlRes = await fetch(`${base}/outlook-addin/commands.html`);
+    assert.equal(cmdHtmlRes.status, 200);
+    const cmdHtml = await cmdHtmlRes.text();
+    assert.ok(cmdHtml.includes('appsforoffice.microsoft.com/lib/1/hosted/office.js'));
+    assert.ok(cmdHtml.includes('/outlook-addin/autorun.js'));
+
+    const autorunJsRes = await fetch(`${base}/outlook-addin/autorun.js`);
+    assert.equal(autorunJsRes.status, 200);
+    const autorunJs = await autorunJsRes.text();
+    assert.ok(autorunJs.includes("Office.actions.associate('onNewMessageComposeHandler'"));
+    assert.ok(autorunJs.includes('/api/outlook-addin/compose-signature'));
+
+    const iconRes = await fetch(`${base}/outlook-addin/icon-80.png`);
+    assert.equal(iconRes.status, 200);
+    assert.equal(iconRes.headers.get('content-type'), 'image/png');
+
+    const wellKnownRes = await fetch(`${base}/.well-known/microsoft-officeaddins-allowed.json`);
+    assert.equal(wellKnownRes.status, 200);
+    const wellKnownJson = await wellKnownRes.json();
+    assert.ok(Array.isArray(wellKnownJson.allowed) && wellKnownJson.allowed[0].endsWith('/outlook-addin/autorun.js'));
+
+    const composeSigRes = await fetch(`${base}/api/outlook-addin/compose-signature`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fromEmail: 'david.johnson@northwind.io',
+        toEmails: [],
+        isReply: false,
+      }),
+    });
+    assert.equal(composeSigRes.status, 200);
+    const composeSig = await composeSigRes.json();
+    assert.equal(composeSig.insert, true);
+    assert.equal(composeSig.disableNative, true);
+    assert.ok(composeSig.html.includes('zedtwo-signature') && composeSig.html.includes('David Johnson'));
 
     const previewPaneRes = await fetch(`${base}/outlook-addin/taskpane?preview=1`);
     assert.equal(previewPaneRes.status, 200);

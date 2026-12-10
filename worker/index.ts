@@ -14,7 +14,15 @@ import {
   toPublicAuthStatus,
   type MicrosoftOAuthConfig,
 } from '../server/services/microsoftGraph.ts';
-import { generateOutlookManifestXml, renderOutlookTaskpaneHtml } from '../server/services/outlookAddin.ts';
+import {
+  generateOutlookManifestXml,
+  generateOutlookWellKnownJson,
+  getAddinIconPngBytes,
+  renderOutlookAutorunJs,
+  renderOutlookCommandsHtml,
+  renderOutlookTaskpaneHtml,
+  resolveClientComposeSignature,
+} from '../server/services/outlookAddin.ts';
 import type {
   AdminMember,
   AttributeConfig,
@@ -100,6 +108,8 @@ function appendQueryParams(basePath: string, params: Record<string, string>): st
 
 const app = new Hono<{ Bindings: Bindings }>();
 app.use('/api/*', cors());
+app.use('/outlook-addin/*', cors());
+app.use('/.well-known/*', cors());
 
 app.use('*', async (c, next) => {
   const path = new URL(c.req.url).pathname;
@@ -1435,6 +1445,66 @@ app.get('/outlook-addin/manifest.xml', async (c) => {
 app.get('/outlook-addin/taskpane', (c) => {
   const isPreview = c.req.query('preview') === '1';
   return c.html(renderOutlookTaskpaneHtml(getBaseUrl(c.req.url), isPreview));
+});
+
+app.get('/outlook-addin/commands.html', (c) => {
+  return c.html(renderOutlookCommandsHtml(getBaseUrl(c.req.url)));
+});
+
+app.get('/outlook-addin/autorun.js', (c) => {
+  return c.body(renderOutlookAutorunJs(getBaseUrl(c.req.url)), 200, {
+    'Content-Type': 'application/javascript; charset=utf-8',
+  });
+});
+
+app.get('/outlook-addin/icon-16.png', () =>
+  new Response(getAddinIconPngBytes('16'), {
+    headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' },
+  })
+);
+
+app.get('/outlook-addin/icon-32.png', () =>
+  new Response(getAddinIconPngBytes('32'), {
+    headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' },
+  })
+);
+
+app.get('/outlook-addin/icon-80.png', () =>
+  new Response(getAddinIconPngBytes('80'), {
+    headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' },
+  })
+);
+
+app.get('/.well-known/microsoft-officeaddins-allowed.json', (c) =>
+  c.json(generateOutlookWellKnownJson(getBaseUrl(c.req.url)))
+);
+
+app.post('/api/outlook-addin/compose-signature', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as {
+    fromEmail?: string;
+    toEmails?: string[];
+    subject?: string;
+    isReply?: boolean;
+    ruleIdOverride?: string;
+  };
+  const tenant = await d1GetPrimaryTenant(c.env.DB);
+  const result = await resolveClientComposeSignature(
+    {
+      fromEmail: body.fromEmail || '',
+      toEmails: body.toEmails ?? [],
+      subject: body.subject,
+      isReply: body.isReply,
+      ruleIdOverride: body.ruleIdOverride,
+      baseUrl: getBaseUrl(c.req.url),
+    },
+    {
+      tenant,
+      rules: await d1ListRules(c.env.DB),
+      users: await d1ListUsers(c.env.DB),
+      conditionals: await d1ListConditionals(c.env.DB),
+    }
+  );
+  return c.json(result);
 });
 
 // Serve static SPA assets

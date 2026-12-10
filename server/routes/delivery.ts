@@ -17,7 +17,15 @@ import {
 import { evaluateRules } from '../engine/ruleEngine.ts';
 import { buildEmlDocument, sendViaSmtp } from '../services/mailer.ts';
 import { sendMailViaMicrosoftGraph } from '../services/microsoftGraph.ts';
-import { generateOutlookManifestXml, renderOutlookTaskpaneHtml } from '../services/outlookAddin.ts';
+import {
+  generateOutlookManifestXml,
+  generateOutlookWellKnownJson,
+  getAddinIconPngBytes,
+  renderOutlookAutorunJs,
+  renderOutlookCommandsHtml,
+  renderOutlookTaskpaneHtml,
+  resolveClientComposeSignature,
+} from '../services/outlookAddin.ts';
 import { getNodeMicrosoftConfig } from './auth.ts';
 import type { MailMessage, TrackedLink } from '../../src/types/models.ts';
 
@@ -275,4 +283,59 @@ deliveryRouter.get('/outlook-addin/taskpane', (req, res) => {
   const isPreview = req.query.preview === '1';
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.send(renderOutlookTaskpaneHtml(baseUrl, isPreview));
+});
+
+deliveryRouter.get('/outlook-addin/commands.html', (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(renderOutlookCommandsHtml(baseUrl));
+});
+
+deliveryRouter.get('/outlook-addin/autorun.js', (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+  res.send(renderOutlookAutorunJs(baseUrl));
+});
+
+deliveryRouter.get('/outlook-addin/icon-:size.png', (req, res) => {
+  const rawSize = req.params.size;
+  const size = rawSize === '16' || rawSize === '32' || rawSize === '80' ? rawSize : '80';
+  res.setHeader('Content-Type', 'image/png');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.send(Buffer.from(getAddinIconPngBytes(size)));
+});
+
+deliveryRouter.get('/.well-known/microsoft-officeaddins-allowed.json', (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  res.json(generateOutlookWellKnownJson(baseUrl));
+});
+
+deliveryRouter.post('/api/outlook-addin/compose-signature', async (req, res) => {
+  const db = getDb();
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const body = (req.body ?? {}) as {
+    fromEmail?: string;
+    toEmails?: string[];
+    subject?: string;
+    isReply?: boolean;
+    ruleIdOverride?: string;
+  };
+  const tenant = getPrimaryTenant(db);
+  const result = await resolveClientComposeSignature(
+    {
+      fromEmail: body.fromEmail || '',
+      toEmails: body.toEmails ?? [],
+      subject: body.subject,
+      isReply: body.isReply,
+      ruleIdOverride: body.ruleIdOverride,
+      baseUrl,
+    },
+    {
+      tenant,
+      rules: listRules(db),
+      users: listUsers(db),
+      conditionals: listConditionalPlaceholders(db),
+    }
+  );
+  res.json(result);
 });

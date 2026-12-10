@@ -12,7 +12,8 @@
       "/api/*",
       "/survey/*",
       "/t/*",
-      "/outlook-addin/*"
+      "/outlook-addin/*",
+      "/.well-known/*"
     ]
   },
   "d1_databases": [

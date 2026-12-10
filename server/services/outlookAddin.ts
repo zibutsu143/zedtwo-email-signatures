@@ -1,7 +1,48 @@
-import type { Tenant } from '../../src/types/models.ts';
+import type {
+  ConditionalPlaceholder,
+  DirectoryUser,
+  SignatureRule,
+  Tenant,
+} from '../../src/types/models.ts';
+import { htmlToPlainText } from '../engine/htmlToPlainText.ts';
+import { resolvePlaceholders } from '../engine/placeholderEngine.ts';
+import { evaluateRules } from '../engine/ruleEngine.ts';
+
+const ADDIN_ICON_PNG_BASE64: Record<'16' | '32' | '80', string> = {
+  '16': 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAIklEQVR4nGPg5hP5TwlmABGqya/JwqMGjBowagC1DaAEAwAdPSW3i5RAjgAAAABJRU5ErkJggg==',
+  '32': 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAOklEQVR4nO3OoQ0AIBAEwfckKFqgMsqnCAhVHGLErp5qfZxk9TbXjgQAAAAAAAAAAAAAAAAA8A8g2QWmZyqg3k9AUAAAAABJRU5ErkJggg==',
+  '80': 'iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAAo0lEQVR4nO3QMQ2AUBTAwL+TMGEBZchHBAQLb6LJDa2AW9t+PJq3vp3XrUEAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxDgTwA17wUjdZMO+wwLsQAAAABJRU5ErkJggg==',
+};
+
+function escapeXml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+}
+
+export function getAddinIconPngBytes(size: '16' | '32' | '80'): Uint8Array {
+  const b64 = ADDIN_ICON_PNG_BASE64[size] ?? ADDIN_ICON_PNG_BASE64['80'];
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+export function generateOutlookWellKnownJson(baseUrl: string): { allowed: string[] } {
+  const cleanBase = baseUrl.replace(/\/$/, '');
+  return {
+    allowed: [`${cleanBase}/outlook-addin/autorun.js`],
+  };
+}
 
 export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): string {
   const cleanBase = baseUrl.replace(/\/$/, '');
+  const providerName = escapeXml(`${tenant.name} - Signatures Studio`);
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <OfficeApp
   xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
@@ -10,13 +51,13 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
   xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0"
   xsi:type="MailApp">
   <Id>8e2f6e1a-5d22-4f9c-b2c1-991a8f347701</Id>
-  <Version>1.0.0.0</Version>
-  <ProviderName>${tenant.name} — Signatures Studio</ProviderName>
+  <Version>1.0.1.0</Version>
+  <ProviderName>${providerName}</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="ZedTwo Signatures Add-in" />
-  <Description DefaultValue="Insert company-managed ZedTwo email signatures directly while composing." />
-  <IconUrl DefaultValue="${cleanBase}/favicon.ico" />
-  <HighResolutionIconUrl DefaultValue="${cleanBase}/favicon.ico" />
+  <Description DefaultValue="Automatically inserts company-managed ZedTwo email signatures when composing new emails and replies." />
+  <IconUrl DefaultValue="${cleanBase}/outlook-addin/icon-80.png" />
+  <HighResolutionIconUrl DefaultValue="${cleanBase}/outlook-addin/icon-80.png" />
   <SupportUrl DefaultValue="${cleanBase}" />
   <AppDomains>
     <AppDomain>${cleanBase}</AppDomain>
@@ -26,7 +67,7 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
   </Hosts>
   <Requirements>
     <Sets>
-      <Set Name="Mailbox" MinVersion="1.10" />
+      <Set Name="Mailbox" MinVersion="1.11" />
     </Sets>
   </Requirements>
   <FormSettings>
@@ -43,13 +84,19 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
   <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides" xsi:type="VersionOverridesV1_0">
     <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides/1.1" xsi:type="VersionOverridesV1_1">
       <Requirements>
-        <bt:Sets DefaultMinVersion="1.10">
+        <bt:Sets DefaultMinVersion="1.11">
           <bt:Set Name="Mailbox" />
         </bt:Sets>
       </Requirements>
       <Hosts>
         <Host xsi:type="MailHost">
+          <Runtimes>
+            <Runtime resid="WebViewRuntime.Url">
+              <Override type="javascript" resid="JSRuntime.Url" />
+            </Runtime>
+          </Runtimes>
           <DesktopFormFactor>
+            <FunctionFile resid="WebViewRuntime.Url" />
             <ExtensionPoint xsi:type="MessageComposeCommandSurface">
               <OfficeTab id="TabDefault">
                 <Group id="msgComposeGroup">
@@ -72,16 +119,25 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
                 </Group>
               </OfficeTab>
             </ExtensionPoint>
+            <ExtensionPoint xsi:type="LaunchEvent">
+              <LaunchEvents>
+                <LaunchEvent Type="OnNewMessageCompose" FunctionName="onNewMessageComposeHandler" />
+                <LaunchEvent Type="OnMessageRecipientsChanged" FunctionName="onRecipientsChangedHandler" />
+              </LaunchEvents>
+              <SourceLocation resid="WebViewRuntime.Url" />
+            </ExtensionPoint>
           </DesktopFormFactor>
         </Host>
       </Hosts>
       <Resources>
         <bt:Images>
-          <bt:Image id="Icon.16x16" DefaultValue="${cleanBase}/favicon.ico" />
-          <bt:Image id="Icon.32x32" DefaultValue="${cleanBase}/favicon.ico" />
-          <bt:Image id="Icon.80x80" DefaultValue="${cleanBase}/favicon.ico" />
+          <bt:Image id="Icon.16x16" DefaultValue="${cleanBase}/outlook-addin/icon-16.png" />
+          <bt:Image id="Icon.32x32" DefaultValue="${cleanBase}/outlook-addin/icon-32.png" />
+          <bt:Image id="Icon.80x80" DefaultValue="${cleanBase}/outlook-addin/icon-80.png" />
         </bt:Images>
         <bt:Urls>
+          <bt:Url id="WebViewRuntime.Url" DefaultValue="${cleanBase}/outlook-addin/commands.html" />
+          <bt:Url id="JSRuntime.Url" DefaultValue="${cleanBase}/outlook-addin/autorun.js" />
           <bt:Url id="Taskpane.Url" DefaultValue="${cleanBase}/outlook-addin/taskpane" />
         </bt:Urls>
         <bt:ShortStrings>
@@ -89,7 +145,7 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
           <bt:String id="TaskpaneButton.Label" DefaultValue="Email Signatures" />
         </bt:ShortStrings>
         <bt:LongStrings>
-          <bt:String id="TaskpaneButton.Tooltip" DefaultValue="Choose or insert your personalized ZedTwo signature." />
+          <bt:String id="TaskpaneButton.Tooltip" DefaultValue="Preview, choose, or re-insert your personalized ZedTwo signature." />
         </bt:LongStrings>
       </Resources>
     </VersionOverrides>
@@ -97,24 +153,243 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
 </OfficeApp>`;
 }
 
+export function renderOutlookCommandsHtml(baseUrl: string): string {
+  const cleanBase = baseUrl.replace(/\/$/, '');
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ZedTwo Signatures — Event Runtime</title>
+  <script type="text/javascript" src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script type="text/javascript" src="${cleanBase}/outlook-addin/autorun.js"></script>
+</head>
+<body></body>
+</html>`;
+}
+
+export function renderOutlookAutorunJs(baseUrl: string): string {
+  const cleanBase = baseUrl.replace(/\/$/, '');
+  return `(function () {
+  var BASE = ${JSON.stringify(cleanBase)};
+
+  function normalizeAddressList(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    var out = [];
+    for (var i = 0; i < rawList.length; i++) {
+      var entry = rawList[i];
+      if (!entry) continue;
+      if (typeof entry === 'string') out.push(entry);
+      else if (entry.emailAddress) out.push(entry.emailAddress);
+    }
+    return out;
+  }
+
+  function getComposeRecipients(item, cb) {
+    var emails = [];
+    var pending = 0;
+    function done() {
+      pending -= 1;
+      if (pending <= 0) cb(emails);
+    }
+    if (item.to && item.to.getAsync) pending += 1;
+    if (item.cc && item.cc.getAsync) pending += 1;
+    if (pending === 0) {
+      cb(emails);
+      return;
+    }
+    if (item.to && item.to.getAsync) {
+      item.to.getAsync(function (res) {
+        if (res && res.status === Office.AsyncResultStatus.Succeeded) {
+          emails = emails.concat(normalizeAddressList(res.value));
+        }
+        done();
+      });
+    }
+    if (item.cc && item.cc.getAsync) {
+      item.cc.getAsync(function (res) {
+        if (res && res.status === Office.AsyncResultStatus.Succeeded) {
+          emails = emails.concat(normalizeAddressList(res.value));
+        }
+        done();
+      });
+    }
+  }
+
+  function getSenderEmail(item, cb) {
+    var fallback =
+      (Office.context &&
+        Office.context.mailbox &&
+        Office.context.mailbox.userProfile &&
+        Office.context.mailbox.userProfile.emailAddress) ||
+      '';
+    if (item.from && item.from.getAsync) {
+      item.from.getAsync(function (res) {
+        if (
+          res &&
+          res.status === Office.AsyncResultStatus.Succeeded &&
+          res.value &&
+          res.value.emailAddress
+        ) {
+          cb(res.value.emailAddress);
+        } else {
+          cb(fallback);
+        }
+      });
+    } else {
+      cb(fallback);
+    }
+  }
+
+  function getIsReply(item, cb) {
+    if (item.getComposeTypeAsync) {
+      item.getComposeTypeAsync(function (res) {
+        if (res && res.status === Office.AsyncResultStatus.Succeeded && res.value) {
+          var ct = res.value.composeType;
+          cb(ct === 'reply' || ct === 'forward');
+        } else {
+          cb(false);
+        }
+      });
+    } else {
+      cb(false);
+    }
+  }
+
+  function postJson(url, payload, cb) {
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', url, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            cb(null, JSON.parse(xhr.responseText));
+          } catch (e) {
+            cb(e);
+          }
+        } else {
+          cb(new Error('HTTP ' + xhr.status));
+        }
+      };
+      xhr.onerror = function () {
+        cb(new Error('Network error'));
+      };
+      xhr.send(JSON.stringify(payload));
+    } catch (err) {
+      cb(err);
+    }
+  }
+
+  function runSignatureHandler(event, allowBodyFallback) {
+    try {
+      var item = Office.context && Office.context.mailbox && Office.context.mailbox.item;
+      if (!item || !item.body) {
+        if (event && event.completed) event.completed();
+        return;
+      }
+
+      getSenderEmail(item, function (fromEmail) {
+        getComposeRecipients(item, function (toEmails) {
+          getIsReply(item, function (isReply) {
+            postJson(
+              BASE + '/api/outlook-addin/compose-signature',
+              {
+                fromEmail: fromEmail,
+                toEmails: toEmails,
+                isReply: isReply,
+              },
+              function (err, data) {
+                if (err || !data) {
+                  if (event && event.completed) event.completed();
+                  return;
+                }
+                if (data.disableNative && item.disableClientSignatureAsync) {
+                  try {
+                    item.disableClientSignatureAsync(function () {});
+                  } catch (e) {}
+                }
+                if (data.insert && data.html && item.body.setSignatureAsync) {
+                  item.body.setSignatureAsync(
+                    data.html,
+                    { coercionType: Office.CoercionType.Html },
+                    function (sigRes) {
+                      if (
+                        allowBodyFallback &&
+                        sigRes &&
+                        sigRes.status === Office.AsyncResultStatus.Failed &&
+                        item.body.getAsync &&
+                        item.body.setAsync
+                      ) {
+                        item.body.getAsync(Office.CoercionType.Html, function (bodyRes) {
+                          var existing = (bodyRes && bodyRes.value) || '';
+                          if (existing.indexOf('zedtwo-signature') === -1) {
+                            item.body.setAsync(
+                              existing + '<br/>' + data.html,
+                              { coercionType: Office.CoercionType.Html },
+                              function () {
+                                if (event && event.completed) event.completed();
+                              }
+                            );
+                          } else if (event && event.completed) {
+                            event.completed();
+                          }
+                        });
+                      } else if (event && event.completed) {
+                        event.completed();
+                      }
+                    }
+                  );
+                } else {
+                  if (event && event.completed) event.completed();
+                }
+              }
+            );
+          });
+        });
+      });
+    } catch (e) {
+      if (event && event.completed) event.completed();
+    }
+  }
+
+  function onNewMessageComposeHandler(event) {
+    runSignatureHandler(event, true);
+  }
+
+  function onRecipientsChangedHandler(event) {
+    runSignatureHandler(event, false);
+  }
+
+  function registerHandlers() {
+    if (typeof Office !== 'undefined' && Office.actions && Office.actions.associate) {
+      Office.actions.associate('onNewMessageComposeHandler', onNewMessageComposeHandler);
+      Office.actions.associate('onRecipientsChangedHandler', onRecipientsChangedHandler);
+    }
+  }
+
+  registerHandlers();
+  if (typeof Office !== 'undefined' && Office.onReady) {
+    Office.onReady(function () {
+      registerHandlers();
+    });
+  }
+})();
+`;
+}
+
 export function renderOutlookTaskpaneHtml(baseUrl: string, isPreview = false): string {
   const cleanBase = baseUrl.replace(/\/$/, '');
-  const officeScriptLoader = isPreview
+  const officeHeadScript = isPreview
     ? ''
-    : `<script>
-    if (/_host_Info|et=|outlook/i.test(window.location.search)) {
-      var s = document.createElement('script');
-      s.src = 'https://appsforoffice.microsoft.com/lib/1/hosted/office.js';
-      document.head.appendChild(s);
-    }
-  </script>`;
+    : '<script type="text/javascript" src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>';
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>ZedTwo — Mail Client Add-in</title>
-  ${officeScriptLoader}
+  ${officeHeadScript}
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; margin: 0; background: #f3f4f6; color: #111827; }
     header { background: #0b0e14; color: #fff; padding: 12px 14px; border-bottom: 3px solid #2563eb; display: flex; justify-content: space-between; align-items: center; }
@@ -149,17 +424,28 @@ export function renderOutlookTaskpaneHtml(baseUrl: string, isPreview = false): s
   <script>
     const BASE = ${JSON.stringify(cleanBase)};
     let officeReady = false;
+    let hostUserEmail = '';
+
+    function syncUserDropdownToHost() {
+      if (!hostUserEmail) return;
+      const sel = document.getElementById('userSelect');
+      for (const opt of sel.options) {
+        if (opt.value.toLowerCase() === hostUserEmail.toLowerCase()) {
+          sel.value = opt.value;
+          break;
+        }
+      }
+    }
+
     if (window.Office && Office.onReady) {
       Office.onReady((info) => {
         if (info && info.host) {
           officeReady = true;
-          document.getElementById('hostBadge').textContent = 'Connected: ' + info.host;
+          document.getElementById('hostBadge').textContent = 'Auto-Insert Ready: ' + info.host;
           if (Office.context && Office.context.mailbox && Office.context.mailbox.userProfile) {
-            const email = Office.context.mailbox.userProfile.emailAddress;
-            const sel = document.getElementById('userSelect');
-            for (const opt of sel.options) {
-              if (opt.value.toLowerCase() === email.toLowerCase()) { sel.value = opt.value; break; }
-            }
+            hostUserEmail = Office.context.mailbox.userProfile.emailAddress || '';
+            syncUserDropdownToHost();
+            refreshPreview();
           }
         }
       });
@@ -178,6 +464,7 @@ export function renderOutlookTaskpaneHtml(baseUrl: string, isPreview = false): s
         o.textContent = u.displayName + ' (' + u.email + ')';
         userSel.appendChild(o);
       });
+      syncUserDropdownToHost();
       const ruleSel = document.getElementById('ruleSelect');
       rulesRes.rules.filter(r => r.kind === 'outlook' || r.kind === 'cloud').forEach(r => {
         const o = document.createElement('option');
@@ -207,7 +494,7 @@ export function renderOutlookTaskpaneHtml(baseUrl: string, isPreview = false): s
       const st = document.getElementById('status');
       if (officeReady && Office.context && Office.context.mailbox && Office.context.mailbox.item) {
         Office.context.mailbox.item.body.setSignatureAsync(
-          currentHtml,
+          '<div class="zedtwo-signature" style="margin-top:14px;">' + currentHtml + '</div>',
           { coercionType: Office.CoercionType.Html },
           (res) => {
             st.textContent = res.status === Office.AsyncResultStatus.Succeeded
@@ -230,4 +517,274 @@ export function renderOutlookTaskpaneHtml(baseUrl: string, isPreview = false): s
   </script>
 </body>
 </html>`;
+}
+
+export interface ComposeSignatureRequest {
+  fromEmail: string;
+  toEmails?: string[];
+  subject?: string;
+  isReply?: boolean;
+  ruleIdOverride?: string;
+  baseUrl?: string;
+}
+
+export interface ComposeSignatureResult {
+  insert: boolean;
+  disableNative: boolean;
+  ruleId: string | null;
+  ruleName: string | null;
+  html: string;
+  plainText: string;
+  matchedBy: 'override' | 'preferred' | 'rule_engine' | 'default_fallback' | 'none';
+  reason?: string;
+}
+
+async function renderStandaloneRuleBlock(
+  rule: SignatureRule,
+  senderUser: DirectoryUser | null,
+  conditionals: ConditionalPlaceholder[],
+  params: { subject: string; recipientEmail: string; isReply: boolean; baseUrl?: string }
+): Promise<{ html: string; plainText: string }> {
+  let templateHtml = rule.design.primaryHtml;
+  if (rule.design.conversationMode === 'first_only' && params.isReply) {
+    return { html: '', plainText: '' };
+  }
+  if (
+    rule.design.conversationMode === 'different_first_subsequent' &&
+    params.isReply &&
+    rule.design.subsequentHtml
+  ) {
+    templateHtml = rule.design.subsequentHtml;
+  }
+
+  const ctx = {
+    subject: params.subject,
+    recipientEmail: params.recipientEmail,
+    baseUrl: params.baseUrl,
+    ruleId: rule.id,
+  };
+  const sigHtml = await resolvePlaceholders(templateHtml, senderUser, conditionals, ctx, 'html');
+  const headerHtml = rule.design.headerHtml
+    ? await resolvePlaceholders(rule.design.headerHtml, senderUser, conditionals, ctx, 'html')
+    : '';
+  const leftBannerHtml = rule.design.leftBannerHtml
+    ? await resolvePlaceholders(rule.design.leftBannerHtml, senderUser, conditionals, ctx, 'html')
+    : '';
+  const rightBannerHtml = rule.design.rightBannerHtml
+    ? await resolvePlaceholders(rule.design.rightBannerHtml, senderUser, conditionals, ctx, 'html')
+    : '';
+
+  let content = sigHtml ? `<div class="zedtwo-signature" style="margin-top:14px;">${sigHtml}</div>` : '';
+  if (headerHtml) {
+    content = `<div class="zedtwo-header-banner" style="margin-bottom:12px;">${headerHtml}</div>${content}`;
+  }
+  if (leftBannerHtml || rightBannerHtml) {
+    content = `<table cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;"><tr>${
+      leftBannerHtml
+        ? `<td style="vertical-align:top;padding-right:14px;width:160px;">${leftBannerHtml}</td>`
+        : ''
+    }<td style="vertical-align:top;">${content}</td>${
+      rightBannerHtml
+        ? `<td style="vertical-align:top;padding-left:14px;width:160px;">${rightBannerHtml}</td>`
+        : ''
+    }</tr></table>`;
+  }
+
+  const plainSource =
+    rule.design.conversationMode === 'different_first_subsequent' &&
+    params.isReply &&
+    rule.design.subsequentPlainText
+      ? rule.design.subsequentPlainText
+      : rule.design.primaryPlainText;
+  const plainText = plainSource
+    ? await resolvePlaceholders(plainSource, senderUser, conditionals, ctx, 'plain')
+    : htmlToPlainText(content);
+
+  return { html: content, plainText };
+}
+
+export async function resolveClientComposeSignature(
+  req: ComposeSignatureRequest,
+  deps: {
+    tenant: Tenant;
+    rules: SignatureRule[];
+    users: DirectoryUser[];
+    conditionals: ConditionalPlaceholder[];
+  }
+): Promise<ComposeSignatureResult> {
+  const disableNative = Boolean(deps.tenant.outlookAddin?.disableNativeSignatures);
+  if (deps.tenant.signatureMode === 'cloud' && !req.ruleIdOverride) {
+    return {
+      insert: false,
+      disableNative,
+      ruleId: null,
+      ruleName: null,
+      html: '',
+      plainText: '',
+      matchedBy: 'none',
+      reason: 'Tenant signatureMode is set to cloud-only.',
+    };
+  }
+
+  const fromEmail = (req.fromEmail || '').trim();
+  const toEmails = (req.toEmails ?? []).map((e) => e.trim()).filter(Boolean);
+  const isReply = Boolean(req.isReply);
+  const subject = req.subject || '';
+  const senderUser =
+    deps.users.find((u) => u.email.trim().toLowerCase() === fromEmail.toLowerCase()) ??
+    (fromEmail
+      ? {
+          id: 'compose-fallback',
+          firstName: fromEmail.split('@')[0] || 'User',
+          lastName: '',
+          displayName: fromEmail.split('@')[0] || fromEmail,
+          initials: (fromEmail[0] || 'U').toUpperCase(),
+          email: fromEmail,
+          title: '',
+          department: '',
+          company: deps.tenant.name,
+          office: '',
+          phone: '',
+          mobile: '',
+          homePhone: '',
+          fax: '',
+          pager: '',
+          street: '',
+          city: '',
+          state: '',
+          postalCode: '',
+          country: '',
+          postOfficeBox: '',
+          webPage: deps.tenant.primaryDomain ? `https://${deps.tenant.primaryDomain}` : '',
+          notes: '',
+          photoUrl: '',
+          groups: [],
+          customAttributes: {},
+          codeTwoAttributes: {},
+        }
+      : null);
+
+  const publishedClientRules = [...deps.rules]
+    .filter((r) => r.published && r.kind === 'outlook')
+    .sort((a, b) => a.priority - b.priority);
+
+  if (req.ruleIdOverride) {
+    const rule = deps.rules.find((r) => r.id === req.ruleIdOverride);
+    if (rule) {
+      const rendered = await renderStandaloneRuleBlock(rule, senderUser, deps.conditionals, {
+        subject,
+        recipientEmail: toEmails[0] ?? '',
+        isReply,
+        baseUrl: req.baseUrl,
+      });
+      return {
+        insert: Boolean(rendered.html),
+        disableNative,
+        ruleId: rule.id,
+        ruleName: rule.name,
+        html: rendered.html,
+        plainText: rendered.plainText,
+        matchedBy: 'override',
+      };
+    }
+  }
+
+  if (
+    deps.tenant.outlookAddin?.allowPreferredSignature &&
+    senderUser?.preferredOutlookSignatureId
+  ) {
+    const pref = publishedClientRules.find((r) => r.id === senderUser.preferredOutlookSignatureId);
+    if (pref) {
+      const rendered = await renderStandaloneRuleBlock(pref, senderUser, deps.conditionals, {
+        subject,
+        recipientEmail: toEmails[0] ?? '',
+        isReply,
+        baseUrl: req.baseUrl,
+      });
+      if (rendered.html) {
+        return {
+          insert: true,
+          disableNative,
+          ruleId: pref.id,
+          ruleName: pref.name,
+          html: rendered.html,
+          plainText: rendered.plainText,
+          matchedBy: 'preferred',
+        };
+      }
+    }
+  }
+
+  const evalUsers = senderUser && senderUser.id === 'compose-fallback' ? [...deps.users, senderUser] : deps.users;
+  const evaluation = await evaluateRules(
+    {
+      fromEmail,
+      toEmails,
+      subject,
+      bodyHtml: '',
+      isReply,
+      modeFilter: 'outlook',
+      baseUrl: req.baseUrl,
+    },
+    {
+      tenant: deps.tenant,
+      rules: deps.rules,
+      users: evalUsers,
+      conditionals: deps.conditionals,
+    }
+  );
+
+  if (evaluation.appliedRuleIds.length > 0 && evaluation.finalHtml) {
+    return {
+      insert: true,
+      disableNative,
+      ruleId: evaluation.appliedRuleIds[0],
+      ruleName: evaluation.appliedRuleNames[0] || null,
+      html: evaluation.finalHtml,
+      plainText: evaluation.finalPlain,
+      matchedBy: 'rule_engine',
+    };
+  }
+
+  // When opening a fresh email before typing recipients, check defaultForNew / defaultForReplies
+  if (toEmails.length === 0) {
+    const defaultRule = publishedClientRules.find((r) =>
+      isReply ? r.logic?.defaultForReplies : r.logic?.defaultForNew
+    );
+    if (defaultRule) {
+      const rendered = await renderStandaloneRuleBlock(
+        defaultRule,
+        senderUser,
+        deps.conditionals,
+        {
+          subject,
+          recipientEmail: '',
+          isReply,
+          baseUrl: req.baseUrl,
+        }
+      );
+      if (rendered.html) {
+        return {
+          insert: true,
+          disableNative,
+          ruleId: defaultRule.id,
+          ruleName: defaultRule.name,
+          html: rendered.html,
+          plainText: rendered.plainText,
+          matchedBy: 'default_fallback',
+        };
+      }
+    }
+  }
+
+  return {
+    insert: false,
+    disableNative,
+    ruleId: null,
+    ruleName: null,
+    html: '',
+    plainText: '',
+    matchedBy: 'none',
+    reason: 'No published client-side signature rule matched.',
+  };
 }
