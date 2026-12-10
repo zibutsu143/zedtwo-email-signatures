@@ -152,21 +152,21 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
   };
 
   return (
-    <div className="p-6 max-w-6xl space-y-6 text-[#FFFFFB]">
+    <div className="p-6 max-w-6xl space-y-6 text-[#0B0B0D]">
       {activeNav === 'quick-use' && (
         <div className="space-y-5">
           <div>
-            <h2 className="text-lg font-bold text-[#FFFFFB] tracking-tight">
+            <h2 className="text-lg font-bold text-[#0B0B0D] tracking-tight">
               Get &amp; Use Your Email Signature Immediately
             </h2>
-            <p className="text-xs text-[#98AEB1] mt-0.5">
+            <p className="text-xs text-[#53727D] mt-0.5">
               Render any active signature for your user profile with all placeholders resolved, then copy directly into Gmail, Apple Mail, or any desktop/web email client.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 zt-card p-4">
             <div>
-              <label className="block text-xs font-semibold text-[#E6ECEE] mb-1.5">1. Select User Profile</label>
+              <label className="block text-xs font-semibold text-[#1E293B] mb-1.5">1. Select User Profile</label>
               <select
                 value={selectedUserEmail}
                 onChange={(e) => setSelectedUserEmail(e.target.value)}
@@ -180,7 +180,7 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#E6ECEE] mb-1.5">2. Select Signature Design / Rule</label>
+              <label className="block text-xs font-semibold text-[#1E293B] mb-1.5">2. Select Signature Design / Rule</label>
               <select
                 value={selectedRuleId}
                 onChange={(e) => setSelectedRuleId(e.target.value)}
@@ -217,7 +217,7 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
               }}
               className="zt-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs"
             >
-              <FileCode className="w-4 h-4 text-[#5EC4D4]" aria-hidden="true" />
+              <FileCode className="w-4 h-4 text-[#155E8A]" aria-hidden="true" />
               {copiedSource ? 'HTML Copied!' : 'Copy Raw HTML'}
             </button>
 
@@ -231,25 +231,25 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
               }
               className="zt-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs"
             >
-              <Download className="w-4 h-4 text-[#5EC4D4]" aria-hidden="true" /> Download .HTML
+              <Download className="w-4 h-4 text-[#155E8A]" aria-hidden="true" /> Download .HTML
             </button>
 
             <button
               onClick={handleDownloadEml}
               className="zt-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs"
             >
-              <Mail className="w-4 h-4 text-[#5EC4D4]" aria-hidden="true" /> Download .EML (with CID images)
+              <Mail className="w-4 h-4 text-[#155E8A]" aria-hidden="true" /> Download .EML (with CID images)
             </button>
           </div>
 
           {/* Live Output Preview */}
           <div className="zt-card overflow-hidden">
-            <div className="px-4 py-2.5 bg-[#12143D] border-b border-[#3D4F69] text-xs font-semibold text-[#E6ECEE]">
+            <div className="px-4 py-2.5 bg-[#EBF3F5] border-b border-[#C2D5DC] text-xs font-semibold text-[#192F60]">
               Rendered Signature Preview (Email-Safe Table Markup)
             </div>
-            <div className="p-6 bg-[#17184B]">
+            <div className="p-6 bg-[#F8FBF8]">
               <div
-                className="p-6 overflow-x-auto bg-white text-[#111827] rounded-lg border border-[#80989B]/70 shadow-lg"
+                className="p-6 overflow-x-auto bg-white text-[#111827] rounded-lg border border-[#53727D]/70 shadow-sm"
                 dangerouslySetInnerHTML={{ __html: renderedHtml }}
               />
             </div>
@@ -257,7 +257,7 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
 
           {/* Client Install Instructions */}
           <div className="zt-card p-5 space-y-3 text-xs">
-            <div className="flex flex-wrap items-center gap-2 font-semibold text-sm text-[#FFFFFB]">
+            <div className="flex flex-wrap items-center gap-2 font-semibold text-sm text-[#0B0B0D]">
               How to paste into your email app:
               {(['gmail', 'outlook', 'apple'] as const).map((c) => (
                 <button
@@ -265,8 +265,8 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
                   onClick={() => setGuideClient(c)}
                   className={`px-3 py-1 rounded-md text-xs cursor-pointer capitalize transition-colors ${
                     guideClient === c
-                      ? 'bg-[#2792C3] text-[#17184B] font-bold'
-                      : 'bg-[#232B45] border border-[#80989B]/60 text-[#E6ECEE] hover:bg-[#36455E]'
+                      ? 'bg-[#192F60] text-[#F8FBF8] font-bold'
+                      : 'bg-[#FFFFFF] border border-[#53727D]/60 text-[#1E293B] hover:bg-[#DCE8EC]'
                   }`}
                 >
                   {c === 'apple' ? 'Apple Mail' : c === 'outlook' ? 'Desktop / Webmail' : 'Gmail'}
@@ -274,24 +274,24 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
               ))}
             </div>
             {guideClient === 'gmail' && (
-              <ol className="list-decimal pl-5 space-y-1.5 text-[#E6ECEE] leading-relaxed">
-                <li>Click <b className="text-[#FFFFFB]">COPY RICH SIGNATURE</b> above.</li>
-                <li>Open Gmail &rarr; Settings (gear icon) &rarr; <b className="text-[#FFFFFB]">See all settings</b> &rarr; <b className="text-[#FFFFFB]">General</b> &rarr; <b className="text-[#FFFFFB]">Signature</b>.</li>
-                <li>Click <b className="text-[#FFFFFB]">Create new</b>, click inside the signature editor box, press <b className="text-[#FFFFFB]">Cmd+V / Ctrl+V</b>, and click <b className="text-[#FFFFFB]">Save Changes</b> at the bottom.</li>
+              <ol className="list-decimal pl-5 space-y-1.5 text-[#1E293B] leading-relaxed">
+                <li>Click <b className="text-[#0B0B0D]">COPY RICH SIGNATURE</b> above.</li>
+                <li>Open Gmail &rarr; Settings (gear icon) &rarr; <b className="text-[#0B0B0D]">See all settings</b> &rarr; <b className="text-[#0B0B0D]">General</b> &rarr; <b className="text-[#0B0B0D]">Signature</b>.</li>
+                <li>Click <b className="text-[#0B0B0D]">Create new</b>, click inside the signature editor box, press <b className="text-[#0B0B0D]">Cmd+V / Ctrl+V</b>, and click <b className="text-[#0B0B0D]">Save Changes</b> at the bottom.</li>
               </ol>
             )}
             {guideClient === 'outlook' && (
-              <ol className="list-decimal pl-5 space-y-1.5 text-[#E6ECEE] leading-relaxed">
-                <li>Click <b className="text-[#FFFFFB]">COPY RICH SIGNATURE</b> above (or download the Mail Client Add-in manifest from the Mail Client Add-in app).</li>
-                <li>In your desktop or web email client: go to <b className="text-[#FFFFFB]">Settings &rarr; Mail &rarr; Compose and reply</b> (or <b className="text-[#FFFFFB]">Signatures</b>).</li>
-                <li>Paste with <b className="text-[#FFFFFB]">Cmd+V / Ctrl+V</b>, choose it for New messages / Replies, and click <b className="text-[#FFFFFB]">Save</b>.</li>
+              <ol className="list-decimal pl-5 space-y-1.5 text-[#1E293B] leading-relaxed">
+                <li>Click <b className="text-[#0B0B0D]">COPY RICH SIGNATURE</b> above (or download the Mail Client Add-in manifest from the Mail Client Add-in app).</li>
+                <li>In your desktop or web email client: go to <b className="text-[#0B0B0D]">Settings &rarr; Mail &rarr; Compose and reply</b> (or <b className="text-[#0B0B0D]">Signatures</b>).</li>
+                <li>Paste with <b className="text-[#0B0B0D]">Cmd+V / Ctrl+V</b>, choose it for New messages / Replies, and click <b className="text-[#0B0B0D]">Save</b>.</li>
               </ol>
             )}
             {guideClient === 'apple' && (
-              <ol className="list-decimal pl-5 space-y-1.5 text-[#E6ECEE] leading-relaxed">
-                <li>Click <b className="text-[#FFFFFB]">COPY RICH SIGNATURE</b> above.</li>
-                <li>Open Apple Mail &rarr; <b className="text-[#FFFFFB]">Settings &rarr; Signatures</b> &rarr; create a new signature.</li>
-                <li>Uncheck &quot;Always match my default message font&quot;, paste with <b className="text-[#FFFFFB]">Cmd+V</b>, and close settings.</li>
+              <ol className="list-decimal pl-5 space-y-1.5 text-[#1E293B] leading-relaxed">
+                <li>Click <b className="text-[#0B0B0D]">COPY RICH SIGNATURE</b> above.</li>
+                <li>Open Apple Mail &rarr; <b className="text-[#0B0B0D]">Settings &rarr; Signatures</b> &rarr; create a new signature.</li>
+                <li>Uncheck &quot;Always match my default message font&quot;, paste with <b className="text-[#0B0B0D]">Cmd+V</b>, and close settings.</li>
               </ol>
             )}
           </div>
@@ -302,15 +302,15 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-lg font-bold text-[#FFFFFB] tracking-tight">Mail Composer &amp; Live Rule Delivery</h2>
-              <p className="text-xs text-[#98AEB1] mt-0.5">
+              <h2 className="text-lg font-bold text-[#0B0B0D] tracking-tight">Mail Composer &amp; Live Rule Delivery</h2>
+              <p className="text-xs text-[#53727D] mt-0.5">
                 Send through the local rule simulator or live SMTP relay. Matching signatures, banners, CSAT surveys, keyword removals, and autoresponders execute automatically.
               </p>
             </div>
             {!tenant?.smtp.enabled && (
               <button
                 onClick={onGoToAdminSmtp}
-                className="text-xs font-semibold text-[#5EC4D4] hover:text-[#FFFFFB] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[#155E8A] hover:text-[#192F60] hover:underline cursor-pointer"
               >
                 Configure SMTP credentials in Admin Panel &rarr;
               </button>
@@ -320,7 +320,7 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div className="zt-card p-4 space-y-3 text-sm">
               <div>
-                <label className="block text-xs font-semibold text-[#E6ECEE] mb-1">From (Sender)</label>
+                <label className="block text-xs font-semibold text-[#1E293B] mb-1">From (Sender)</label>
                 <select
                   value={fromEmail}
                   onChange={(e) => setFromEmail(e.target.value)}
@@ -334,7 +334,7 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#E6ECEE] mb-1">
+                <label className="block text-xs font-semibold text-[#1E293B] mb-1">
                   To (comma-separated)
                 </label>
                 <input
@@ -344,16 +344,16 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#E6ECEE] mb-1">Subject</label>
+                <label className="block text-xs font-semibold text-[#1E293B] mb-1">Subject</label>
                 <input
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
                   className="zt-input w-full"
                 />
               </div>
-              <div className="flex flex-wrap items-center gap-4 text-xs text-[#E6ECEE]">
+              <div className="flex flex-wrap items-center gap-4 text-xs text-[#1E293B]">
                 <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input type="checkbox" checked={isReply} onChange={(e) => setIsReply(e.target.checked)} className="accent-[#2792C3]" />
+                  <input type="checkbox" checked={isReply} onChange={(e) => setIsReply(e.target.checked)} className="accent-[#192F60]" />
                   Send as Reply (tests conversation &amp; &quot;Under latest reply&quot; placement)
                 </label>
                 <select
@@ -366,8 +366,8 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#E6ECEE] mb-1">
-                  Message Body (try typing <code className="px-1 py-0.5 rounded bg-[#141742] border border-[#3D4F69] font-mono text-[#5EC4D4]">#nosig</code> to test keyword suppression)
+                <label className="block text-xs font-semibold text-[#1E293B] mb-1">
+                  Message Body (try typing <code className="px-1 py-0.5 rounded bg-[#FFFFFF] border border-[#C2D5DC] font-mono text-[#192F60]">#nosig</code> to test keyword suppression)
                 </label>
                 <textarea
                   rows={6}
@@ -378,7 +378,7 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
               </div>
 
               {sendError && (
-                <div className="p-2.5 rounded-lg bg-[#232B45] border border-[#F87171]/60 text-[#FCA5A5] text-xs">
+                <div className="p-2.5 rounded-lg bg-[#FEE2E2] border border-[#B91C1C]/40 text-[#991B1B] text-xs">
                   {sendError}
                 </div>
               )}
@@ -396,7 +396,7 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
                   disabled={sending || !tenant?.smtp.enabled}
                   onClick={() => handleSend('smtp')}
                   title={!tenant?.smtp.enabled ? 'Enable SMTP in Admin Panel first' : ''}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#34D399] hover:bg-[#6EE7B7] text-[#17184B] text-xs font-bold rounded-md disabled:opacity-45 cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#166534] hover:bg-[#15803D] text-[#F8FBF8] text-xs font-bold rounded-md disabled:opacity-45 cursor-pointer transition-colors"
                 >
                   <Send className="w-3.5 h-3.5" aria-hidden="true" /> SEND REAL EMAIL VIA SMTP
                 </button>
@@ -408,47 +408,47 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
                       ? `Send via Microsoft Graph as ${msStatus.accountEmail}`
                       : 'Connect Microsoft 365 in Admin Panel with Mail.Send permission'
                   }
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#232B45] hover:bg-[#36455E] text-[#FFFFFB] text-xs font-semibold rounded-md border border-[#33A6B8]/70 disabled:opacity-45 cursor-pointer transition-colors"
+                  className="zt-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-xs disabled:opacity-45"
                 >
-                  <Mail className="w-3.5 h-3.5 text-[#5EC4D4]" aria-hidden="true" /> SEND VIA MICROSOFT 365
+                  <Mail className="w-3.5 h-3.5 text-[#155E8A]" aria-hidden="true" /> SEND VIA MICROSOFT 365
                 </button>
               </div>
             </div>
 
             <div className="zt-card overflow-hidden flex flex-col">
-              <div className="px-4 py-2.5 bg-[#12143D] border-b border-[#3D4F69] text-xs font-semibold text-[#E6ECEE]">
+              <div className="px-4 py-2.5 bg-[#EBF3F5] border-b border-[#C2D5DC] text-xs font-semibold text-[#192F60]">
                 Delivered Email Output (Click CSAT icons inside preview to test live Insights!)
               </div>
               {lastResult ? (
-                <div className="p-4 space-y-3 overflow-y-auto flex-1">
-                  <div className="text-xs space-y-1 border-b border-[#3D4F69] pb-3 text-[#E6ECEE]">
+                <div className="p-4 space-y-3 overflow-y-auto flex-1 bg-[#FFFFFF]">
+                  <div className="text-xs space-y-1 border-b border-[#C2D5DC] pb-3 text-[#1E293B]">
                     <div>
-                      <b className="text-[#FFFFFB]">Applied Rules:</b>{' '}
+                      <b className="text-[#0B0B0D]">Applied Rules:</b>{' '}
                       {lastResult.message.appliedRuleNames.join(', ') || 'None (suppressed or no match)'}
                     </div>
                     <div>
-                      <b className="text-[#FFFFFB]">Subject:</b> {lastResult.message.subject}
+                      <b className="text-[#0B0B0D]">Subject:</b> {lastResult.message.subject}
                     </div>
                   </div>
                   <div
-                    className="p-4 rounded-lg bg-white text-[#111827] border border-[#80989B]/70 text-sm overflow-x-auto shadow-md"
+                    className="p-4 rounded-lg bg-white text-[#111827] border border-[#53727D]/70 text-sm overflow-x-auto shadow-sm"
                     dangerouslySetInnerHTML={{ __html: lastResult.message.finalHtml }}
                   />
                   {lastResult.message.autoReplies.length > 0 && (
-                    <div className="mt-4 p-3 rounded-lg bg-[#232B45] border border-[#FBBF24]/55 text-xs space-y-1 text-[#FCD34D]">
-                      <div className="font-semibold text-[#FFFFFB]">
+                    <div className="mt-4 p-3 rounded-lg bg-[#FEF3C7] border border-[#B45309]/40 text-xs space-y-1 text-[#92400E]">
+                      <div className="font-semibold text-[#0B0B0D]">
                         Autoresponder Triggered ({lastResult.message.autoReplies[0].ruleName})
                       </div>
                       <div>To: {lastResult.message.autoReplies[0].to}</div>
                       <div
-                        className="mt-2 bg-white text-[#111827] p-3 rounded border border-[#80989B]/70 overflow-x-auto"
+                        className="mt-2 bg-white text-[#111827] p-3 rounded border border-[#53727D]/70 overflow-x-auto"
                         dangerouslySetInnerHTML={{ __html: lastResult.message.autoReplies[0].html }}
                       />
                     </div>
                   )}
                 </div>
               ) : (
-                <div className="p-8 text-center text-xs text-[#98AEB1]">
+                <div className="p-8 text-center text-xs text-[#53727D] bg-[#FFFFFF]">
                   Compose and send a message on the left to inspect the live rule-stamped email here.
                 </div>
               )}
@@ -459,29 +459,29 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
 
       {activeNav === 'sent-box' && (
         <div className="space-y-4">
-          <h2 className="text-lg font-bold text-[#FFFFFB] tracking-tight">Sent Items &amp; Simulated Inbox Log</h2>
+          <h2 className="text-lg font-bold text-[#0B0B0D] tracking-tight">Sent Items &amp; Simulated Inbox Log</h2>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="zt-card divide-y divide-[#3D4F69] max-h-[540px] overflow-y-auto">
+            <div className="zt-card divide-y divide-[#C2D5DC] max-h-[540px] overflow-y-auto bg-[#FFFFFF]">
               {messages.map((m) => (
                 <button
                   key={m.id}
                   onClick={() => setSelectedLogMsg(m)}
                   className={`w-full text-left p-3.5 text-xs cursor-pointer transition-colors ${
                     selectedLogMsg?.id === m.id
-                      ? 'bg-[#2792C3]/22 border-l-2 border-[#33A6B8]'
-                      : 'hover:bg-[#36455E]'
+                      ? 'bg-[#38A1DB]/15 border-l-2 border-[#192F60]'
+                      : 'hover:bg-[#EBF3F5]'
                   }`}
                 >
-                  <div className="flex items-center justify-between font-semibold text-[#FFFFFB] gap-2">
+                  <div className="flex items-center justify-between font-semibold text-[#0B0B0D] gap-2">
                     <span className="truncate">{m.subject}</span>
-                    <span className="uppercase text-[10px] px-1.5 py-0.5 rounded bg-[#232B45] border border-[#80989B]/60 text-[#5EC4D4] shrink-0 whitespace-nowrap">
+                    <span className="uppercase text-[10px] px-1.5 py-0.5 rounded bg-[#EBF3F5] border border-[#53727D]/55 text-[#192F60] shrink-0 whitespace-nowrap">
                       {m.deliveredVia}
                     </span>
                   </div>
-                  <div className="text-[#98AEB1] mt-1 truncate">
+                  <div className="text-[#53727D] mt-1 truncate">
                     {m.fromName} &rarr; {m.toEmails.join(', ')}
                   </div>
-                  <div className="text-[11px] text-[#98AEB1] mt-1 tabular-nums">
+                  <div className="text-[11px] text-[#53727D] mt-1 tabular-nums">
                     {new Date(m.sentAt).toLocaleString()}
                   </div>
                 </button>
@@ -490,25 +490,25 @@ export const DeliveryHubApp: React.FC<DeliveryHubAppProps> = ({
             <div className="lg:col-span-2 zt-card p-5 overflow-x-auto">
               {selectedLogMsg ? (
                 <div className="space-y-4">
-                  <div className="border-b border-[#3D4F69] pb-3 text-xs space-y-1 text-[#E6ECEE]">
-                    <div className="text-base font-bold text-[#FFFFFB]">{selectedLogMsg.subject}</div>
+                  <div className="border-b border-[#C2D5DC] pb-3 text-xs space-y-1 text-[#1E293B]">
+                    <div className="text-base font-bold text-[#0B0B0D]">{selectedLogMsg.subject}</div>
                     <div>
-                      <b className="text-[#FFFFFB]">From:</b> {selectedLogMsg.fromName} &lt;{selectedLogMsg.fromEmail}&gt;
+                      <b className="text-[#0B0B0D]">From:</b> {selectedLogMsg.fromName} &lt;{selectedLogMsg.fromEmail}&gt;
                     </div>
                     <div>
-                      <b className="text-[#FFFFFB]">To:</b> {selectedLogMsg.toEmails.join(', ')}
+                      <b className="text-[#0B0B0D]">To:</b> {selectedLogMsg.toEmails.join(', ')}
                     </div>
                     <div>
-                      <b className="text-[#FFFFFB]">Applied Rules:</b> {selectedLogMsg.appliedRuleNames.join(', ') || 'None'}
+                      <b className="text-[#0B0B0D]">Applied Rules:</b> {selectedLogMsg.appliedRuleNames.join(', ') || 'None'}
                     </div>
                   </div>
                   <div
-                    className="bg-white text-[#111827] rounded-lg border border-[#80989B]/70 p-5 overflow-x-auto shadow-md"
+                    className="bg-white text-[#111827] rounded-lg border border-[#53727D]/70 p-5 overflow-x-auto shadow-sm"
                     dangerouslySetInnerHTML={{ __html: selectedLogMsg.finalHtml }}
                   />
                 </div>
               ) : (
-                <div className="text-xs text-[#98AEB1]">Select a message to inspect.</div>
+                <div className="text-xs text-[#53727D]">Select a message to inspect.</div>
               )}
             </div>
           </div>

@@ -135,13 +135,13 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
   }, [customizingTpl, toggles]);
 
   return (
-    <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-[60] flex items-center justify-center p-4">
-      <div className="bg-[#2B374B] border border-[#80989B]/70 rounded-xl shadow-2xl w-full max-w-6xl h-[86vh] flex flex-col text-[#FFFFFB]">
+    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[60] flex items-center justify-center p-4">
+      <div className="bg-[#F8FBF8] border border-[#53727D]/70 rounded-xl shadow-2xl w-full max-w-6xl h-[86vh] flex flex-col text-[#0B0B0D]">
         {/* Header */}
-        <div className="px-6 py-4 bg-[#12143D] border-b border-[#3D4F69] rounded-t-xl flex items-center justify-between">
+        <div className="px-6 py-4 bg-[#FFFFFF] border-b border-[#C2D5DC] rounded-t-xl flex items-center justify-between">
           <div>
-            <h3 className="text-base font-bold text-[#FFFFFB]">Template library</h3>
-            <p className="text-xs text-[#98AEB1] mt-0.5">
+            <h3 className="text-base font-bold text-[#0B0B0D]">Template library</h3>
+            <p className="text-xs text-[#53727D] mt-0.5">
               Click any template to quickly customize it and use as your signature.
             </p>
           </div>
@@ -149,14 +149,14 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Template library"
-            className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer p-1 rounded"
+            className="text-[#53727D] hover:text-[#0B0B0D] cursor-pointer p-1 rounded"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Category filter bar */}
-        <div className="px-6 py-3 bg-[#12143D]/70 border-b border-[#3D4F69] flex items-center justify-between relative">
+        <div className="px-6 py-3 bg-[#EBF3F5] border-b border-[#C2D5DC] flex items-center justify-between relative">
           <div className="relative">
             <button
               type="button"
@@ -170,11 +170,11 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
             {catOpen && (
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setCatOpen(false)} />
-                <div className="absolute left-0 top-9 w-56 bg-[#232B45] border border-[#80989B]/70 rounded-xl shadow-2xl p-2 z-20 text-xs space-y-1">
+                <div className="absolute left-0 top-9 w-56 bg-[#FFFFFF] border border-[#53727D]/70 rounded-xl shadow-xl p-2 z-20 text-xs space-y-1">
                   <button
                     type="button"
                     onClick={() => setSelectedCategories([])}
-                    className="w-full text-left px-2.5 py-1.5 font-semibold text-[#5EC4D4] hover:bg-[#2792C3]/20 rounded-lg cursor-pointer"
+                    className="w-full text-left px-2.5 py-1.5 font-semibold text-[#155E8A] hover:bg-[#EBF3F5] rounded-lg cursor-pointer"
                   >
                     Show all
                   </button>
@@ -183,7 +183,7 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
                     return (
                       <label
                         key={cat}
-                        className="flex items-center gap-2 px-2.5 py-1.5 hover:bg-[#36455E] rounded-lg cursor-pointer text-[#E6ECEE]"
+                        className="flex items-center gap-2 px-2.5 py-1.5 hover:bg-[#EBF3F5] rounded-lg cursor-pointer text-[#1E293B]"
                       >
                         <input
                           type="checkbox"
@@ -193,7 +193,7 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
                               e.target.checked ? [...prev, cat] : prev.filter((c) => c !== cat)
                             );
                           }}
-                          className="accent-[#2792C3]"
+                          className="accent-[#192F60]"
                         />
                         {cat}
                       </label>
@@ -203,7 +203,7 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
               </>
             )}
           </div>
-          <div className="text-xs text-[#98AEB1] tabular-nums">
+          <div className="text-xs text-[#53727D] tabular-nums">
             Displaying {visibleTemplates.length} of {templates.length}
           </div>
         </div>
@@ -211,9 +211,9 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
         {/* Grid */}
         <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {visibleTemplates.map((tpl) => (
-            <div key={tpl.id} className="flex flex-col relative zt-card-elevated p-2.5 hover:border-[#33A6B8] transition-colors">
+            <div key={tpl.id} className="flex flex-col relative zt-card-elevated p-2.5 hover:border-[#192F60] transition-colors">
               <div className="flex items-center justify-between mb-2 px-0.5">
-                <span className="font-bold text-xs text-[#FFFFFB] truncate">{tpl.name}</span>
+                <span className="font-bold text-xs text-[#0B0B0D] truncate">{tpl.name}</span>
                 <button
                   type="button"
                   aria-label={`More actions for ${tpl.name}`}
@@ -221,19 +221,19 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
                     e.stopPropagation();
                     setMenuOpenId(menuOpenId === tpl.id ? null : tpl.id);
                   }}
-                  className="text-[#98AEB1] hover:text-[#FFFFFB] p-1 cursor-pointer rounded"
+                  className="text-[#53727D] hover:text-[#0B0B0D] p-1 cursor-pointer rounded"
                 >
                   <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
                 </button>
                 {menuOpenId === tpl.id && (
-                  <div className="absolute right-2 top-8 w-36 bg-[#12143D] border border-[#80989B]/70 rounded-lg shadow-2xl py-1 z-20 text-xs">
+                  <div className="absolute right-2 top-8 w-36 bg-[#FFFFFF] border border-[#53727D]/70 rounded-lg shadow-xl py-1 z-20 text-xs">
                     <button
                       type="button"
                       onClick={() => {
                         setMenuOpenId(null);
                         onSelectHtml(tpl.html, tpl.plainText);
                       }}
-                      className="w-full text-left px-3 py-1.5 hover:bg-[#232B45] text-[#E6ECEE] cursor-pointer"
+                      className="w-full text-left px-3 py-1.5 hover:bg-[#EBF3F5] text-[#1E293B] cursor-pointer"
                     >
                       Open directly
                     </button>
@@ -245,7 +245,7 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
                           await api.deleteTemplate(tpl.id);
                           await onRefreshTemplates();
                         }}
-                        className="w-full text-left px-3 py-1.5 hover:bg-[#232B45] text-[#FCA5A5] flex items-center gap-1.5 cursor-pointer"
+                        className="w-full text-left px-3 py-1.5 hover:bg-[#FEE2E2] text-[#991B1B] flex items-center gap-1.5 cursor-pointer"
                       >
                         <Trash2 className="w-3 h-3" aria-hidden="true" /> Delete
                       </button>
@@ -261,7 +261,7 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
                     ? onSelectHtml(tpl.html, tpl.plainText)
                     : openQuickCustomize(tpl)
                 }
-                className="h-44 border border-[#80989B]/70 rounded-lg bg-white text-gray-900 hover:border-[#33A6B8] transition-all p-2 overflow-hidden text-left cursor-pointer relative shadow-inner"
+                className="h-44 border border-[#53727D]/70 rounded-lg bg-white text-gray-900 hover:border-[#192F60] transition-all p-2 overflow-hidden text-left cursor-pointer relative shadow-inner"
               >
                 <div
                   className="origin-top-left scale-[0.44] w-[500px] pointer-events-none"
@@ -277,21 +277,21 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
 
       {/* Quick Customization Modal */}
       {customizingTpl && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
-          <div className="bg-[#2B374B] border border-[#80989B]/70 rounded-xl shadow-2xl w-full max-w-4xl flex flex-col max-h-[88vh] text-[#FFFFFB]">
-            <div className="px-6 py-4 bg-[#12143D] border-b border-[#3D4F69] rounded-t-xl flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#FFFFFB]">Quick customization</h3>
+        <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+          <div className="bg-[#F8FBF8] border border-[#53727D]/70 rounded-xl shadow-2xl w-full max-w-4xl flex flex-col max-h-[88vh] text-[#0B0B0D]">
+            <div className="px-6 py-4 bg-[#FFFFFF] border-b border-[#C2D5DC] rounded-t-xl flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#0B0B0D]">Quick customization</h3>
               <button
                 type="button"
                 onClick={() => setCustomizingTpl(null)}
                 aria-label="Close Quick customization"
-                className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer p-1 rounded"
+                className="text-[#53727D] hover:text-[#0B0B0D] cursor-pointer p-1 rounded"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="px-6 pt-3 text-xs text-[#98AEB1]">
+            <div className="px-6 pt-3 text-xs text-[#53727D]">
               Choose which sections should be included in the template before opening it in the editor.
             </div>
 
@@ -306,8 +306,8 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
                   return (
                     <div
                       key={sec}
-                      className={`flex items-center justify-between text-xs rounded-lg border border-[#3D4F69] bg-[#12143D] px-3 py-2 ${
-                        hasSection ? 'text-[#E6ECEE]' : 'text-[#98AEB1] opacity-60'
+                      className={`flex items-center justify-between text-xs rounded-lg border border-[#C2D5DC] bg-[#EBF3F5] px-3 py-2 ${
+                        hasSection ? 'text-[#0B0B0D]' : 'text-[#53727D] opacity-60'
                       }`}
                     >
                       <span>{sec}</span>
@@ -319,11 +319,11 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
                         disabled={!hasSection}
                         onClick={() => setToggles((prev) => ({ ...prev, [sec]: !prev[sec] }))}
                         className={`w-10 h-5 rounded-full transition-colors p-0.5 cursor-pointer disabled:opacity-40 ${
-                          on ? 'bg-[#2792C3]' : 'bg-[#3D4F69]'
+                          on ? 'bg-[#192F60]' : 'bg-[#C2D5DC]'
                         }`}
                       >
                         <div
-                          className={`w-4 h-4 rounded-full bg-[#FFFFFB] shadow transition-transform ${
+                          className={`w-4 h-4 rounded-full bg-[#FFFFFF] shadow transition-transform ${
                             on ? 'translate-x-5' : 'translate-x-0'
                           }`}
                         />
@@ -333,16 +333,16 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
                 })}
               </div>
 
-              {/* Preview vs Template tabs (with white email paper body) */}
-              <div className="flex-1 border border-[#80989B]/70 rounded-xl overflow-hidden flex flex-col bg-[#12143D]">
-                <div className="flex border-b border-[#3D4F69] bg-[#12143D] text-xs font-semibold">
+              {/* Preview vs Template tabs (white email paper body framed in washi chrome) */}
+              <div className="flex-1 border border-[#53727D]/70 rounded-xl overflow-hidden flex flex-col bg-[#FFFFFF]">
+                <div className="flex border-b border-[#C2D5DC] bg-[#EBF3F5] text-xs font-semibold">
                   <button
                     type="button"
                     onClick={() => setPreviewTab('preview')}
                     className={`flex-1 py-2.5 cursor-pointer transition-colors ${
                       previewTab === 'preview'
-                        ? 'bg-[#2792C3]/22 text-[#5EC4D4] border-b-2 border-[#33A6B8]'
-                        : 'text-[#98AEB1] hover:text-[#FFFFFB]'
+                        ? 'bg-[#FFFFFF] text-[#192F60] border-b-2 border-[#192F60]'
+                        : 'text-[#53727D] hover:text-[#0B0B0D]'
                     }`}
                   >
                     Preview
@@ -352,8 +352,8 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
                     onClick={() => setPreviewTab('template')}
                     className={`flex-1 py-2.5 cursor-pointer transition-colors ${
                       previewTab === 'template'
-                        ? 'bg-[#2792C3]/22 text-[#5EC4D4] border-b-2 border-[#33A6B8]'
-                        : 'text-[#98AEB1] hover:text-[#FFFFFB]'
+                        ? 'bg-[#FFFFFF] text-[#192F60] border-b-2 border-[#192F60]'
+                        : 'text-[#53727D] hover:text-[#0B0B0D]'
                     }`}
                   >
                     Template
@@ -372,7 +372,7 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
               </div>
             </div>
 
-            <div className="px-6 py-3.5 bg-[#12143D] border-t border-[#3D4F69] rounded-b-xl flex justify-end gap-3">
+            <div className="px-6 py-3.5 bg-[#EBF3F5] border-t border-[#C2D5DC] rounded-b-xl flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setCustomizingTpl(null)}

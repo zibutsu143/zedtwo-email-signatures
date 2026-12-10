@@ -58,33 +58,33 @@ export const MyUserInfoApp: React.FC<MyUserInfoAppProps> = ({
     });
   }, [user?.email, user?.displayName, user?.title, user?.phone, user?.mobile, user?.photoUrl, rules]);
 
-  if (!user) return <div className="p-6 text-sm text-[#98AEB1]">No users available.</div>;
+  if (!user) return <div className="p-6 text-sm text-[#53727D]">No users available.</div>;
 
   const visibleAttrs = attributes.filter((a) => a.visible);
 
   return (
-    <div className="p-6 max-w-5xl space-y-6 text-[#FFFFFB]">
+    <div className="p-6 max-w-5xl space-y-6 text-[#0B0B0D]">
       {activeNav === 'profile' && (
         <div className="space-y-5">
           <div>
-            <h2 className="text-lg font-bold text-[#FFFFFB] tracking-tight">My user info</h2>
-            <p className="text-xs text-[#98AEB1] mt-0.5">
+            <h2 className="text-lg font-bold text-[#0B0B0D] tracking-tight">My user info</h2>
+            <p className="text-xs text-[#53727D] mt-0.5">
               Update your personal signature details (only fields enabled by your administrator are editable).
             </p>
           </div>
 
           <div className="zt-card p-5 space-y-5">
-            <div className="flex flex-wrap items-center gap-4 pb-4 border-b border-[#3D4F69]">
+            <div className="flex flex-wrap items-center gap-4 pb-4 border-b border-[#C2D5DC]">
               <img
                 src={photoUrl || user.photoUrl}
                 alt={user.displayName}
-                className="w-16 h-16 rounded-lg object-cover border border-[#80989B]/70 bg-[#141742]"
+                className="w-16 h-16 rounded-lg object-cover border border-[#53727D]/70 bg-[#FFFFFF]"
               />
               <div>
-                <div className="font-bold text-base text-[#FFFFFB]">{user.displayName}</div>
-                <div className="text-xs text-[#98AEB1] mb-2">{user.email}</div>
+                <div className="font-bold text-base text-[#0B0B0D]">{user.displayName}</div>
+                <div className="text-xs text-[#53727D] mb-2">{user.email}</div>
                 <label className="zt-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer">
-                  <Upload className="w-3.5 h-3.5 text-[#5EC4D4]" aria-hidden="true" /> Change Profile Photo
+                  <Upload className="w-3.5 h-3.5 text-[#155E8A]" aria-hidden="true" /> Change Profile Photo
                   <input
                     type="file"
                     accept="image/*"
@@ -111,9 +111,9 @@ export const MyUserInfoApp: React.FC<MyUserInfoAppProps> = ({
                     : fields[attr.key] ?? '';
                 return (
                   <div key={attr.key}>
-                    <label className="block text-xs font-semibold text-[#E6ECEE] mb-1">
+                    <label className="block text-xs font-semibold text-[#1E293B] mb-1">
                       {attr.label}{' '}
-                      {!attr.editable && <span className="text-[10px] text-[#98AEB1]">(read-only)</span>}
+                      {!attr.editable && <span className="text-[10px] text-[#53727D]">(read-only)</span>}
                     </label>
                     <input
                       value={value}
@@ -126,7 +126,7 @@ export const MyUserInfoApp: React.FC<MyUserInfoAppProps> = ({
                         }
                       }}
                       className={`zt-input w-full text-sm ${
-                        attr.editable ? '' : 'opacity-60 cursor-not-allowed bg-[#12143D]'
+                        attr.editable ? '' : 'opacity-65 cursor-not-allowed bg-[#DCE8EC]'
                       }`}
                     />
                   </div>
@@ -134,7 +134,7 @@ export const MyUserInfoApp: React.FC<MyUserInfoAppProps> = ({
               })}
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-[#E6ECEE] mb-1">
+                <label className="block text-xs font-semibold text-[#1E293B] mb-1">
                   Preferred Client Signature
                 </label>
                 <select
@@ -170,7 +170,7 @@ export const MyUserInfoApp: React.FC<MyUserInfoAppProps> = ({
               >
                 <Save className="w-3.5 h-3.5" aria-hidden="true" /> SAVE CHANGES
               </button>
-              {savedMsg && <span className="text-xs text-[#6EE7B7] font-medium">{savedMsg}</span>}
+              {savedMsg && <span className="text-xs text-[#166534] font-medium">{savedMsg}</span>}
             </div>
           </div>
         </div>
@@ -178,7 +178,7 @@ export const MyUserInfoApp: React.FC<MyUserInfoAppProps> = ({
 
       {/* Personal Signature Cards (always accessible below or on My Signatures tab) */}
       <div className="space-y-4">
-        <h3 className="text-base font-bold text-[#FFFFFB] tracking-tight">
+        <h3 className="text-base font-bold text-[#0B0B0D] tracking-tight">
           {activeNav === 'my-signatures' ? 'My Personalized Signatures' : 'Live Preview of Your Signatures'}
         </h3>
         <div className="grid grid-cols-1 gap-4">
@@ -187,10 +187,10 @@ export const MyUserInfoApp: React.FC<MyUserInfoAppProps> = ({
             const isCopied = copiedId === rule.id;
             return (
               <div key={rule.id} className="zt-card p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#3D4F69]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#C2D5DC]">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-semibold text-sm text-[#FFFFFB] truncate">{rule.name}</span>
-                    <span className="px-2 py-0.5 rounded bg-[#232B45] border border-[#33A6B8]/60 text-[#5EC4D4] text-[11px] font-medium uppercase whitespace-nowrap">
+                    <span className="font-semibold text-sm text-[#0B0B0D] truncate">{rule.name}</span>
+                    <span className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#38A1DB] text-[#192F60] text-[11px] font-medium uppercase whitespace-nowrap">
                       {rule.kind === 'outlook' ? 'client' : rule.kind}
                     </span>
                   </div>
@@ -218,12 +218,12 @@ export const MyUserInfoApp: React.FC<MyUserInfoAppProps> = ({
                       }}
                       className="zt-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
                     >
-                      <Download className="w-3.5 h-3.5 text-[#5EC4D4]" aria-hidden="true" /> .HTML
+                      <Download className="w-3.5 h-3.5 text-[#155E8A]" aria-hidden="true" /> .HTML
                     </button>
                   </div>
                 </div>
                 <div
-                  className="p-4 border border-[#80989B]/70 rounded-lg bg-white text-[#111827] overflow-x-auto shadow-md"
+                  className="p-4 border border-[#53727D]/70 rounded-lg bg-white text-[#111827] overflow-x-auto shadow-sm"
                   dangerouslySetInnerHTML={{ __html: rendered?.html || '<span class="text-xs text-gray-500">Rendering...</span>' }}
                 />
               </div>

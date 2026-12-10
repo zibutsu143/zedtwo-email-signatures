@@ -178,10 +178,10 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-[#FFFFFB] tracking-tight">
+          <h2 className="text-lg font-bold text-[#0B0B0D] tracking-tight">
             Subscriptions, Plans &amp; License Limits
           </h2>
-          <p className="text-xs text-[#98AEB1] mt-0.5">
+          <p className="text-xs text-[#53727D] mt-0.5">
             Create subscription packages, purchase or upgrade seat capacities in MVR, and monitor live directory license compliance.
           </p>
         </div>
@@ -205,21 +205,21 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
             onClick={() => setCreatePlanOpen(!createPlanOpen)}
             className="zt-btn-secondary whitespace-nowrap"
           >
-            <Plus className="w-3.5 h-3.5 text-[#5EC4D4]" aria-hidden="true" />
+            <Plus className="w-3.5 h-3.5 text-[#192F60]" aria-hidden="true" />
             Create Subscription Plan
           </button>
         </div>
       </div>
 
       {feedback && (
-        <div role="status" className="p-3.5 rounded-xl bg-[#232B45] border border-[#34D399]/55 text-[#6EE7B7] text-xs flex items-center gap-2 font-medium">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#34D399]" aria-hidden="true" />
+        <div role="status" className="p-3.5 rounded-xl bg-[#DCFCE7] border border-[#15803D]/40 text-[#166534] text-xs flex items-center gap-2 font-medium">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#166534]" aria-hidden="true" />
           <span>{feedback}</span>
         </div>
       )}
       {error && (
-        <div role="alert" className="p-3.5 rounded-xl bg-[#232B45] border border-[#F87171]/60 text-[#FCA5A5] text-xs flex items-center gap-2 font-medium">
-          <AlertTriangle className="w-4 h-4 shrink-0 text-[#F87171]" aria-hidden="true" />
+        <div role="alert" className="p-3.5 rounded-xl bg-[#FEE2E2] border border-[#B91C1C]/40 text-[#991B1B] text-xs flex items-center gap-2 font-medium">
+          <AlertTriangle className="w-4 h-4 shrink-0 text-[#B91C1C]" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
@@ -228,12 +228,12 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
       {createPlanOpen && (
         <form
           onSubmit={handleCreatePlan}
-          className="rounded-xl border border-[#33A6B8]/60 bg-[#232B45] p-5 space-y-4"
+          className="rounded-xl border border-[#38A1DB] bg-[#EBF3F5] p-5 space-y-4 shadow-sm"
         >
-          <div className="font-bold text-sm text-[#FFFFFB]">New Subscription Plan</div>
+          <div className="font-bold text-sm text-[#0B0B0D]">New Subscription Plan</div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
             <div>
-              <label className="block font-semibold text-[#E6ECEE] mb-1">Plan Name *</label>
+              <label className="block font-semibold text-[#1E293B] mb-1">Plan Name *</label>
               <input
                 required
                 value={newPlanName}
@@ -243,7 +243,7 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#E6ECEE] mb-1">Monthly MVR / Seat</label>
+              <label className="block font-semibold text-[#1E293B] mb-1">Monthly MVR / Seat</label>
               <input
                 type="number"
                 step="0.25"
@@ -255,7 +255,7 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#E6ECEE] mb-1">Annual Discount %</label>
+              <label className="block font-semibold text-[#1E293B] mb-1">Annual Discount %</label>
               <input
                 type="number"
                 min="0"
@@ -266,7 +266,7 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#E6ECEE] mb-1">Trial Days</label>
+              <label className="block font-semibold text-[#1E293B] mb-1">Trial Days</label>
               <input
                 type="number"
                 min="0"
@@ -277,7 +277,7 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#E6ECEE] mb-1">Min Seats</label>
+              <label className="block font-semibold text-[#1E293B] mb-1">Min Seats</label>
               <input
                 type="number"
                 min="1"
@@ -287,7 +287,7 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#E6ECEE] mb-1">Max Seats</label>
+              <label className="block font-semibold text-[#1E293B] mb-1">Max Seats</label>
               <input
                 type="number"
                 min="1"
@@ -297,7 +297,7 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block font-semibold text-[#E6ECEE] mb-1">Tagline</label>
+              <label className="block font-semibold text-[#1E293B] mb-1">Tagline</label>
               <input
                 value={newPlanTagline}
                 onChange={(e) => setNewPlanTagline(e.target.value)}
@@ -306,7 +306,7 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
               />
             </div>
             <div className="md:col-span-3">
-              <label className="block font-semibold text-[#E6ECEE] mb-1">
+              <label className="block font-semibold text-[#1E293B] mb-1">
                 Features (comma-separated)
               </label>
               <input
@@ -316,12 +316,12 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
               />
             </div>
             <div className="flex items-end pb-1.5">
-              <label className="inline-flex items-center gap-2 font-semibold text-[#E6ECEE] cursor-pointer">
+              <label className="inline-flex items-center gap-2 font-semibold text-[#1E293B] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={newPlanPublic}
                   onChange={(e) => setNewPlanPublic(e.target.checked)}
-                  className="accent-[#2792C3]"
+                  className="accent-[#192F60]"
                 />
                 Show on public Sign-Up
               </label>
@@ -349,10 +349,10 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
             <div className="zt-card p-5 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="text-[11px] font-semibold text-[#98AEB1] uppercase tracking-wider">
+                  <div className="text-[11px] font-semibold text-[#53727D] uppercase tracking-wider">
                     Active Organization License Utilization
                   </div>
-                  <div className="text-base font-bold text-[#FFFFFB] mt-0.5">
+                  <div className="text-base font-bold text-[#0B0B0D] mt-0.5">
                     {licenseSummary.tenantName} &mdash; {licenseSummary.planName}
                   </div>
                 </div>
@@ -360,11 +360,11 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
                   <span
                     className={`px-2.5 py-1 rounded-md text-xs font-semibold border whitespace-nowrap ${
                       licenseSummary.subscriptionStatus === 'Active'
-                        ? 'bg-[#232B45] text-[#6EE7B7] border-[#34D399]/55'
+                        ? 'bg-[#DCFCE7] text-[#166534] border-[#15803D]/40'
                         : licenseSummary.subscriptionStatus === 'Expired' ||
                           licenseSummary.subscriptionStatus === 'Canceled'
-                        ? 'bg-[#232B45] text-[#FCA5A5] border-[#F87171]/60'
-                        : 'bg-[#232B45] text-[#FCD34D] border-[#FBBF24]/60'
+                        ? 'bg-[#FEE2E2] text-[#991B1B] border-[#B91C1C]/40'
+                        : 'bg-[#FEF3C7] text-[#92400E] border-[#B45309]/40'
                     }`}
                   >
                     {licenseSummary.subscriptionStatus}
@@ -387,9 +387,9 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex justify-between text-xs font-medium text-[#E6ECEE] tabular-nums">
+                <div className="flex justify-between text-xs font-medium text-[#1E293B] tabular-nums">
                   <span>
-                    <Users className="w-3.5 h-3.5 inline mr-1 text-[#5EC4D4]" aria-hidden="true" />
+                    <Users className="w-3.5 h-3.5 inline mr-1 text-[#192F60]" aria-hidden="true" />
                     {licenseSummary.licensesUsed} of {licenseSummary.licensesTotal} seats assigned
                   </span>
                   <span>
@@ -398,14 +398,14 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
                       : `${licenseSummary.remainingSeats} seats remaining`}
                   </span>
                 </div>
-                <div className="w-full h-2.5 rounded-full bg-[#141742] overflow-hidden border border-[#3D4F69]">
+                <div className="w-full h-2.5 rounded-full bg-[#DCE8EC] overflow-hidden border border-[#C2D5DC]">
                   <div
                     className={`h-full transition-all ${
                       licenseSummary.overLimit
-                        ? 'bg-[#F87171]'
+                        ? 'bg-[#B91C1C]'
                         : licenseSummary.atLimit
-                        ? 'bg-[#FBBF24]'
-                        : 'bg-[#2792C3]'
+                        ? 'bg-[#B45309]'
+                        : 'bg-[#192F60]'
                     }`}
                     style={{ width: `${Math.min(100, licenseSummary.utilizationPercent)}%` }}
                   />
@@ -413,13 +413,13 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
               </div>
 
               {licenseSummary.warningMessage ? (
-                <div className="p-3 rounded-lg bg-[#232B45] border border-[#FBBF24]/60 text-[#FCD34D] text-xs flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+                <div className="p-3 rounded-lg bg-[#FEF3C7] border border-[#B45309]/40 text-[#92400E] text-xs flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-[#B45309]" aria-hidden="true" />
                   <span>{licenseSummary.warningMessage}</span>
                 </div>
               ) : (
-                <div className="flex items-center gap-2 text-xs text-[#6EE7B7] tabular-nums">
-                  <ShieldCheck className="w-4 h-4 shrink-0 text-[#34D399]" aria-hidden="true" />
+                <div className="flex items-center gap-2 text-xs text-[#166534] tabular-nums font-medium">
+                  <ShieldCheck className="w-4 h-4 shrink-0 text-[#166534]" aria-hidden="true" />
                   Within licensed seat limit ({licenseSummary.remainingSeats} seats available for new mailboxes).
                 </div>
               )}
@@ -454,13 +454,13 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
                   }}
                   className={`border rounded-xl p-4 cursor-pointer transition-all flex flex-col justify-between ${
                     isSelected
-                      ? 'bg-[#232B45] border-[#33A6B8] ring-2 ring-[#33A6B8]/40 shadow-lg shadow-[#0a0b26]/30'
-                      : 'bg-[#2B374B] border-[#3D4F69] hover:border-[#80989B] hover:bg-[#36455E]'
+                      ? 'bg-[#FFFFFF] border-[#192F60] ring-2 ring-[#38A1DB]/50 shadow-md'
+                      : 'bg-[#F8FBF8] border-[#C2D5DC] hover:border-[#53727D] hover:bg-[#FFFFFF]'
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-sm text-[#FFFFFB]">{plan.name}</span>
+                      <span className="font-bold text-sm text-[#0B0B0D]">{plan.name}</span>
                       {plan.isCustom && (
                         <button
                           type="button"
@@ -469,7 +469,7 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
                             const res = await api.deleteSubscriptionPlan(plan.id);
                             setPlans(res.plans);
                           }}
-                          className="text-[#98AEB1] hover:text-[#FCA5A5] cursor-pointer p-0.5 rounded"
+                          className="text-[#53727D] hover:text-[#991B1B] cursor-pointer p-0.5 rounded"
                           title="Delete custom plan"
                           aria-label={`Delete ${plan.name}`}
                         >
@@ -477,18 +477,18 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
                         </button>
                       )}
                     </div>
-                    <div className="mt-2 text-lg font-extrabold text-[#FFFFFB] tabular-nums">
+                    <div className="mt-2 text-lg font-extrabold text-[#0B0B0D] tabular-nums">
                       {formatMvr(plan.pricePerSeatMonthly * factor)}
-                      <span className="text-[11px] font-normal text-[#98AEB1]"> / seat / mo</span>
+                      <span className="text-[11px] font-normal text-[#53727D]"> / seat / mo</span>
                     </div>
-                    <div className="text-[11px] text-[#98AEB1] mt-0.5 tabular-nums">
+                    <div className="text-[11px] text-[#53727D] mt-0.5 tabular-nums">
                       {formatSeatRange(plan.minSeats, plan.maxSeats)} &bull;{' '}
                       {plan.annualDiscountPercent}% annual off
                     </div>
-                    <ul className="mt-3 space-y-1.5 text-[11px] text-[#E6ECEE]">
+                    <ul className="mt-3 space-y-1.5 text-[11px] text-[#1E293B]">
                       {plan.features.slice(0, 3).map((f) => (
                         <li key={f} className="flex items-start gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#166534] shrink-0 mt-0.5" aria-hidden="true" />
                           <span>{f}</span>
                         </li>
                       ))}
@@ -502,19 +502,19 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
 
         {/* Buy / Upgrade Subscription Checkout Box */}
         <form onSubmit={handleCheckout} className="zt-card p-5 space-y-4 h-fit">
-          <div className="flex items-center gap-2 font-bold text-sm text-[#FFFFFB] pb-2.5 border-b border-[#3D4F69]">
-            <CreditCard className="w-4 h-4 text-[#5EC4D4]" aria-hidden="true" />
+          <div className="flex items-center gap-2 font-bold text-sm text-[#0B0B0D] pb-2.5 border-b border-[#C2D5DC]">
+            <CreditCard className="w-4 h-4 text-[#192F60]" aria-hidden="true" />
             Buy / Upgrade Subscription
           </div>
 
-          <div className="flex rounded-lg bg-[#12143D] border border-[#3D4F69] p-0.5 text-xs">
+          <div className="flex rounded-lg bg-[#F8FBF8] border border-[#C2D5DC] p-0.5 text-xs">
             <button
               type="button"
               onClick={() => setBillingCycle('monthly')}
               className={`flex-1 py-1.5 rounded-md cursor-pointer transition-colors ${
                 billingCycle === 'monthly'
-                  ? 'bg-[#2792C3] shadow font-bold text-[#17184B]'
-                  : 'text-[#98AEB1] hover:text-[#FFFFFB]'
+                  ? 'bg-[#192F60] shadow font-bold text-[#F8FBF8]'
+                  : 'text-[#53727D] hover:text-[#0B0B0D]'
               }`}
             >
               Monthly
@@ -524,8 +524,8 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
               onClick={() => setBillingCycle('annual')}
               className={`flex-1 py-1.5 rounded-md cursor-pointer transition-colors ${
                 billingCycle === 'annual'
-                  ? 'bg-[#2792C3] shadow font-bold text-[#17184B]'
-                  : 'text-[#98AEB1] hover:text-[#FFFFFB]'
+                  ? 'bg-[#192F60] shadow font-bold text-[#F8FBF8]'
+                  : 'text-[#53727D] hover:text-[#0B0B0D]'
               }`}
             >
               Annual
@@ -533,7 +533,7 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
           </div>
 
           <div className="text-xs">
-            <label htmlFor="zt-billing-plan" className="block font-semibold text-[#E6ECEE] mb-1">Selected Plan</label>
+            <label htmlFor="zt-billing-plan" className="block font-semibold text-[#1E293B] mb-1">Selected Plan</label>
             <select
               id="zt-billing-plan"
               name="checkoutPlanId"
@@ -550,7 +550,7 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
           </div>
 
           <div className="text-xs">
-            <label htmlFor="zt-billing-seats" className="block font-semibold text-[#E6ECEE] mb-1">
+            <label htmlFor="zt-billing-seats" className="block font-semibold text-[#1E293B] mb-1">
               License Seats ({formatSeatRange(selectedPlan?.minSeats ?? 1, selectedPlan?.maxSeats ?? 10000, false)})
             </label>
             <input
@@ -566,20 +566,22 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
             />
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-[#E6ECEE] cursor-pointer">
+          <label className="flex items-center gap-2 text-xs text-[#1E293B] cursor-pointer">
             <input
               type="checkbox"
               checked={startAsTrial}
               onChange={(e) => setStartAsTrial(e.target.checked)}
-              className="accent-[#2792C3]"
+              className="accent-[#192F60]"
             />
             Activate as {selectedPlan?.trialDays || 14}-day free trial
           </label>
 
           {!startAsTrial && (
             <div className="text-xs">
-              <label className="block font-semibold text-[#E6ECEE] mb-1">Payment Method</label>
+              <label htmlFor="zt-billing-method" className="block font-semibold text-[#1E293B] mb-1">Payment Method</label>
               <input
+                id="zt-billing-method"
+                name="paymentMethod"
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
                 className="zt-input py-1.5 text-xs"
@@ -587,18 +589,18 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
             </div>
           )}
 
-          <div className="p-3.5 rounded-lg bg-[#232B45] border border-[#3D4F69] space-y-1.5 text-xs tabular-nums">
-            <div className="flex justify-between text-[#98AEB1]">
+          <div className="p-3.5 rounded-lg bg-[#FFFFFF] border border-[#C2D5DC] space-y-1.5 text-xs tabular-nums">
+            <div className="flex justify-between text-[#53727D]">
               <span>Unit price</span>
               <span>{formatMvr(pricing.unit)} / seat / mo</span>
             </div>
             {pricing.savings > 0 && (
-              <div className="flex justify-between text-[#34D399] font-medium">
+              <div className="flex justify-between text-[#166534] font-medium">
                 <span>Annual discount saved</span>
                 <span>{formatMvr(-pricing.savings)}</span>
               </div>
             )}
-            <div className="flex justify-between font-bold text-sm text-[#FFFFFB] pt-1.5 border-t border-[#3D4F69]">
+            <div className="flex justify-between font-bold text-sm text-[#0B0B0D] pt-1.5 border-t border-[#C2D5DC]">
               <span>Total due</span>
               <span>{formatMvr(pricing.total)}</span>
             </div>
@@ -617,12 +619,12 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
 
       {/* Orders & Invoices Ledger */}
       <div className="zt-table-wrap">
-        <div className="px-4 py-3 border-b border-[#3D4F69] bg-[#12143D] flex items-center gap-2 font-bold text-sm text-[#FFFFFB]">
-          <Receipt className="w-4 h-4 text-[#5EC4D4]" aria-hidden="true" />
+        <div className="px-4 py-3 border-b border-[#C2D5DC] bg-[#EBF3F5] flex items-center gap-2 font-bold text-sm text-[#0B0B0D]">
+          <Receipt className="w-4 h-4 text-[#192F60]" aria-hidden="true" />
           Subscription Orders &amp; Invoices ({orders.length})
         </div>
         {orders.length === 0 ? (
-          <div className="p-8 text-center text-xs text-[#98AEB1]">
+          <div className="p-8 text-center text-xs text-[#53727D]">
             No subscription checkout orders recorded yet. Purchase or upgrade a plan above to generate your first invoice.
           </div>
         ) : (
@@ -638,26 +640,26 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
                   <th className="py-2.5 px-4">Buyer &amp; Date</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#3D4F69]/70">
+              <tbody className="divide-y divide-[#C2D5DC]/75">
                 {orders.map((ord) => (
-                  <tr key={ord.id} className="hover:bg-[#36455E]/60 transition-colors">
-                    <td className="py-3 px-4 font-mono text-[11px] text-[#E6ECEE]">{ord.id}</td>
+                  <tr key={ord.id} className="hover:bg-[#EBF3F5]/65 transition-colors">
+                    <td className="py-3 px-4 font-mono text-[11px] text-[#1E293B]">{ord.id}</td>
                     <td className="py-3 px-4">
-                      <div className="font-semibold text-[#FFFFFB]">{ord.planName}</div>
-                      <div className="text-[11px] text-[#98AEB1] capitalize">{ord.billingCycle}</div>
+                      <div className="font-semibold text-[#0B0B0D]">{ord.planName}</div>
+                      <div className="text-[11px] text-[#53727D] capitalize">{ord.billingCycle}</div>
                     </td>
-                    <td className="py-3 px-4 font-semibold text-[#E6ECEE] tabular-nums">{ord.seatsPurchased}</td>
-                    <td className="py-3 px-4 font-semibold text-[#34D399] tabular-nums">
+                    <td className="py-3 px-4 font-semibold text-[#1E293B] tabular-nums">{ord.seatsPurchased}</td>
+                    <td className="py-3 px-4 font-semibold text-[#166534] tabular-nums">
                       {formatMvr(getOrderAmountMvr(ord))}
                     </td>
                     <td className="py-3 px-4">
-                      <span className="px-2 py-0.5 rounded bg-[#232B45] border border-[#34D399]/50 text-[#6EE7B7] font-semibold uppercase text-[10px]">
+                      <span className="px-2 py-0.5 rounded bg-[#DCFCE7] border border-[#15803D]/40 text-[#166534] font-semibold uppercase text-[10px]">
                         {ord.status}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-[#E6ECEE]">
+                    <td className="py-3 px-4 text-[#1E293B]">
                       <div>{ord.buyerEmail}</div>
-                      <div className="text-[11px] text-[#98AEB1]">
+                      <div className="text-[11px] text-[#53727D]">
                         {new Date(ord.createdAt).toLocaleString()}
                       </div>
                     </td>

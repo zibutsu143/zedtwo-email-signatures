@@ -140,28 +140,28 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
   const altSubdomainUrl = currentApp === 'admin' ? appUrls.signatures : appUrls.admin;
 
   return (
-    <div className="min-h-screen bg-[#17184B] text-[#FFFFFB] flex flex-col relative overflow-x-hidden">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,rgba(39,146,195,0.20),transparent_70%)]" />
+    <div className="min-h-screen bg-[#F8FBF8] text-[#0B0B0D] flex flex-col relative overflow-x-hidden">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,rgba(56,161,219,0.16),transparent_70%)]" />
       {/* Header */}
-      <header className="relative z-20 border-b border-[#3D4F69] bg-[#12143D]/95 backdrop-blur-md px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+      <header className="relative z-20 border-b border-[#C2D5DC] bg-[#FFFFFF]/95 backdrop-blur-md px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 shrink-0 rounded-lg bg-gradient-to-br from-[#2792C3] to-[#33A6B8] flex items-center justify-center font-extrabold text-[#17184B] text-sm shadow-lg shadow-[#0a0b26]/50 border border-[#80989B]/40">
+          <div className="w-9 h-9 shrink-0 rounded-lg bg-[#192F60] flex items-center justify-center font-extrabold text-[#F8FBF8] text-sm shadow-sm border border-[#38A1DB]">
             Z2
           </div>
           <div className="min-w-0">
-            <div className="font-bold text-[#FFFFFB] tracking-tight text-sm flex flex-wrap items-center gap-2">
+            <div className="font-bold text-[#0B0B0D] tracking-tight text-sm flex flex-wrap items-center gap-2">
               <span>ZedTwo {appLabel}</span>
-              <span className="px-2 py-0.5 rounded-md bg-[#2B374B] border border-[#80989B]/60 text-[11px] font-mono text-[#5EC4D4] max-w-full truncate whitespace-nowrap">
+              <span className="px-2 py-0.5 rounded-md bg-[#EBF3F5] border border-[#53727D]/60 text-[11px] font-mono text-[#192F60] max-w-full truncate whitespace-nowrap">
                 {typeof window !== 'undefined' ? window.location.host : ''}
               </span>
             </div>
-            <div className="text-xs text-[#98AEB1]">
+            <div className="text-xs text-[#53727D]">
               Enterprise Email Signatures &amp; Cloud M365 Identity Gateway
             </div>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs max-w-full">
-          <span className="inline-flex items-center gap-1.5 text-[#6EE7B7] bg-[#232B45] border border-[#34D399]/50 px-2.5 py-1.5 rounded-lg whitespace-nowrap">
+          <span className="inline-flex items-center gap-1.5 text-[#166534] bg-[#DCFCE7] border border-[#15803D]/40 px-2.5 py-1.5 rounded-lg whitespace-nowrap font-medium">
             <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> Protected by Microsoft 365 SSO
           </span>
           <a
@@ -170,7 +170,7 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
             rel="noreferrer"
             className="zt-btn-secondary whitespace-nowrap"
           >
-            <Globe className="w-3.5 h-3.5 text-[#5EC4D4] shrink-0" aria-hidden="true" />
+            <Globe className="w-3.5 h-3.5 text-[#155E8A] shrink-0" aria-hidden="true" />
             {altSubdomainLabel} <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
           </a>
         </div>
@@ -179,22 +179,22 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
       <main className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-6">
         <div className="w-full max-w-5xl space-y-6">
           {error && (
-            <div role="alert" className="p-3.5 rounded-xl bg-[#2B374B] border border-[#F87171]/60 text-[#FCA5A5] text-xs flex items-center gap-2.5">
-              <AlertTriangle className="w-4 h-4 shrink-0 text-[#F87171]" aria-hidden="true" />
+            <div role="alert" className="p-3.5 rounded-xl bg-[#FEE2E2] border border-[#B91C1C]/40 text-[#991B1B] text-xs flex items-center gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-[#B91C1C]" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
 
           {/* Mode Toggle */}
           <div className="flex items-center justify-center">
-            <div className="inline-flex rounded-xl bg-[#12143D] p-1 border border-[#3D4F69] shadow-inner">
+            <div className="inline-flex rounded-xl bg-[#EBF3F5] p-1 border border-[#C2D5DC] shadow-inner">
               <button
                 type="button"
                 onClick={() => setTab('signin')}
                 className={`px-5 py-2 rounded-lg text-xs cursor-pointer transition-all ${
                   tab === 'signin'
-                    ? 'bg-[#2792C3] text-[#17184B] font-bold shadow-md shadow-[#0a0b26]/40'
-                    : 'text-[#E6ECEE] hover:text-[#FFFFFB] hover:bg-[#2B374B] font-semibold'
+                    ? 'bg-[#192F60] text-[#F8FBF8] font-bold shadow-sm'
+                    : 'text-[#1E293B] hover:text-[#0B0B0D] hover:bg-[#DCE8EC] font-semibold'
                 }`}
               >
                 Sign in with Microsoft 365
@@ -204,8 +204,8 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                 onClick={() => setTab('signup')}
                 className={`px-5 py-2 rounded-lg text-xs cursor-pointer transition-all ${
                   tab === 'signup'
-                    ? 'bg-[#2792C3] text-[#17184B] font-bold shadow-md shadow-[#0a0b26]/40'
-                    : 'text-[#E6ECEE] hover:text-[#FFFFFB] hover:bg-[#2B374B] font-semibold'
+                    ? 'bg-[#192F60] text-[#F8FBF8] font-bold shadow-sm'
+                    : 'text-[#1E293B] hover:text-[#0B0B0D] hover:bg-[#DCE8EC] font-semibold'
                 }`}
               >
                 Sign up &amp; Buy Subscription
@@ -214,21 +214,21 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
           </div>
 
           {tab === 'signin' ? (
-            <div className="max-w-md mx-auto zt-card p-7 shadow-2xl space-y-5">
+            <div className="max-w-md mx-auto zt-card p-7 shadow-lg space-y-5">
               <div className="text-center space-y-2">
-                <div className="w-12 h-12 rounded-xl bg-[#232B45] border border-[#33A6B8]/60 text-[#5EC4D4] flex items-center justify-center mx-auto">
+                <div className="w-12 h-12 rounded-xl bg-[#FFFFFF] border border-[#38A1DB] text-[#192F60] flex items-center justify-center mx-auto shadow-xs">
                   <ShieldCheck className="w-6 h-6" aria-hidden="true" />
                 </div>
-                <h1 className="text-xl font-bold text-[#FFFFFB] tracking-tight">Sign in to ZedTwo</h1>
-                <p className="text-xs text-[#98AEB1] leading-relaxed">
+                <h1 className="text-xl font-bold text-[#0B0B0D] tracking-tight">Sign in to ZedTwo</h1>
+                <p className="text-xs text-[#53727D] leading-relaxed">
                   Single Sign-On via Microsoft 365 Entra ID. Sign in once to access both{' '}
-                  <span className="text-[#FFFFFB] font-semibold">Admin Panel</span> and{' '}
-                  <span className="text-[#FFFFFB] font-semibold">Signatures Studio</span> across subdomains.
+                  <span className="text-[#0B0B0D] font-semibold">Admin Panel</span> and{' '}
+                  <span className="text-[#0B0B0D] font-semibold">Signatures Studio</span> across subdomains.
                 </p>
               </div>
 
               <div>
-                <label htmlFor="zt-sso-login-hint" className="block text-[11px] font-semibold text-[#98AEB1] mb-1.5">
+                <label htmlFor="zt-sso-login-hint" className="block text-[11px] font-semibold text-[#53727D] mb-1.5">
                   Work Email (optional hint)
                 </label>
                 <input
@@ -247,7 +247,7 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                 type="button"
                 disabled={!msConfigured}
                 onClick={handleM365SignIn}
-                className="w-full py-2.5 px-4 rounded-lg bg-[#2792C3] hover:bg-[#33A6B8] text-[#17184B] font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-[#0a0b26]/40 cursor-pointer disabled:opacity-50 transition-colors"
+                className="w-full py-2.5 px-4 rounded-lg bg-[#192F60] hover:bg-[#234182] text-[#F8FBF8] font-bold text-sm flex items-center justify-center gap-2.5 shadow-sm cursor-pointer disabled:opacity-50 transition-colors"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 21 21" fill="none" aria-hidden="true">
                   <rect x="1" y="1" width="9" height="9" fill="#f25022" />
@@ -258,12 +258,12 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                 Continue with Microsoft 365 SSO
               </button>
 
-              <div className="pt-3 border-t border-[#3D4F69] text-center text-xs text-[#98AEB1]">
+              <div className="pt-3 border-t border-[#C2D5DC] text-center text-xs text-[#53727D]">
                 New organization?{' '}
                 <button
                   type="button"
                   onClick={() => setTab('signup')}
-                  className="text-[#5EC4D4] hover:text-[#FFFFFB] hover:underline font-semibold cursor-pointer"
+                  className="text-[#155E8A] hover:text-[#192F60] hover:underline font-semibold cursor-pointer"
                 >
                   Choose a plan &amp; create subscription &rarr;
                 </button>
@@ -275,19 +275,19 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
               <div className="lg:col-span-2 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-lg font-bold text-[#FFFFFB] tracking-tight">Select Subscription Plan</h2>
-                    <p className="text-xs text-[#98AEB1]">
+                    <h2 className="text-lg font-bold text-[#0B0B0D] tracking-tight">Select Subscription Plan</h2>
+                    <p className="text-xs text-[#53727D]">
                       Every seat includes Outlook Web, Mac, iOS, Android &amp; Cloud signatures synced to Microsoft 365.
                     </p>
                   </div>
-                  <div className="inline-flex rounded-lg bg-[#12143D] border border-[#3D4F69] p-0.5 text-xs">
+                  <div className="inline-flex rounded-lg bg-[#EBF3F5] border border-[#C2D5DC] p-0.5 text-xs">
                     <button
                       type="button"
                       onClick={() => setBillingCycle('monthly')}
                       className={`px-3 py-1.5 rounded-md cursor-pointer transition-colors ${
                         billingCycle === 'monthly'
-                          ? 'bg-[#2792C3] text-[#17184B] font-bold'
-                          : 'text-[#98AEB1] hover:text-[#FFFFFB]'
+                          ? 'bg-[#192F60] text-[#F8FBF8] font-bold'
+                          : 'text-[#53727D] hover:text-[#0B0B0D]'
                       }`}
                     >
                       Monthly
@@ -297,8 +297,8 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                       onClick={() => setBillingCycle('annual')}
                       className={`px-3 py-1.5 rounded-md cursor-pointer transition-colors ${
                         billingCycle === 'annual'
-                          ? 'bg-[#2792C3] text-[#17184B] font-bold'
-                          : 'text-[#98AEB1] hover:text-[#FFFFFB]'
+                          ? 'bg-[#192F60] text-[#F8FBF8] font-bold'
+                          : 'text-[#53727D] hover:text-[#0B0B0D]'
                       }`}
                     >
                       Annual (Save 20%+)
@@ -321,27 +321,27 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                         onClick={() => handleSelectPlan(plan)}
                         className={`text-left rounded-xl p-4 border cursor-pointer transition-all flex flex-col justify-between ${
                           isSelected
-                            ? 'bg-[#232B45] border-[#33A6B8] ring-2 ring-[#33A6B8]/40 shadow-lg shadow-[#0a0b26]/40'
-                            : 'bg-[#2B374B] border-[#3D4F69] hover:border-[#80989B] hover:bg-[#36455E]'
+                            ? 'bg-[#FFFFFF] border-[#192F60] ring-2 ring-[#38A1DB]/50 shadow-md'
+                            : 'bg-[#F8FBF8] border-[#C2D5DC] hover:border-[#53727D] hover:bg-[#FFFFFF]'
                         }`}
                       >
                         <div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-[#FFFFFB] text-sm">{plan.name}</span>
-                            {isSelected && <CheckCircle2 className="w-4 h-4 text-[#5EC4D4] shrink-0" aria-hidden="true" />}
+                            <span className="font-bold text-[#0B0B0D] text-sm">{plan.name}</span>
+                            {isSelected && <CheckCircle2 className="w-4 h-4 text-[#192F60] shrink-0" aria-hidden="true" />}
                           </div>
-                          <p className="text-[11px] text-[#98AEB1] mt-1">{plan.tagline}</p>
+                          <p className="text-[11px] text-[#53727D] mt-1">{plan.tagline}</p>
                           <div className="mt-3 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
-                            <span className="text-xl font-extrabold text-[#FFFFFB] whitespace-nowrap">{formatMvr(unit)}</span>
-                            <span className="text-[11px] text-[#98AEB1] whitespace-nowrap">/ seat / mo</span>
+                            <span className="text-xl font-extrabold text-[#0B0B0D] whitespace-nowrap">{formatMvr(unit)}</span>
+                            <span className="text-[11px] text-[#53727D] whitespace-nowrap">/ seat / mo</span>
                           </div>
-                          <div className="text-[11px] text-[#98AEB1] mt-0.5 tabular-nums">
+                          <div className="text-[11px] text-[#53727D] mt-0.5 tabular-nums">
                             {formatSeatRange(plan.minSeats, plan.maxSeats)}
                           </div>
-                          <ul className="mt-3 space-y-1.5 text-[11px] text-[#E6ECEE]">
+                          <ul className="mt-3 space-y-1.5 text-[11px] text-[#1E293B]">
                             {plan.features.map((f) => (
                               <li key={f} className="flex items-start gap-1.5">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#166534] shrink-0 mt-0.5" aria-hidden="true" />
                                 <span>{f}</span>
                               </li>
                             ))}
@@ -353,15 +353,15 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                 </div>
               </div>
 
-              {/* Checkout card */}
+              {/* Checkout Form */}
               <div className="zt-card p-5 space-y-4 h-fit">
-                <div className="flex items-center gap-2 font-bold text-[#FFFFFB] text-sm pb-3 border-b border-[#3D4F69]">
-                  <CreditCard className="w-4 h-4 text-[#5EC4D4]" aria-hidden="true" />
+                <div className="flex items-center gap-2 font-bold text-[#0B0B0D] text-sm pb-3 border-b border-[#C2D5DC]">
+                  <CreditCard className="w-4 h-4 text-[#192F60]" aria-hidden="true" />
                   Organization &amp; License Checkout
                 </div>
 
                 <div>
-                  <label htmlFor="zt-signup-org" className="block text-[11px] font-semibold text-[#98AEB1] mb-1">
+                  <label htmlFor="zt-signup-org" className="block text-[11px] font-semibold text-[#53727D] mb-1">
                     <Building2 className="w-3 h-3 inline mr-1" aria-hidden="true" />
                     Company / Tenant Name
                   </label>
@@ -379,7 +379,7 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="zt-signup-email" className="block text-[11px] font-semibold text-[#98AEB1] mb-1">
+                  <label htmlFor="zt-signup-email" className="block text-[11px] font-semibold text-[#53727D] mb-1">
                     Billing &amp; M365 Admin Email
                   </label>
                   <input
@@ -396,7 +396,7 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="zt-signup-seats" className="block text-[11px] font-semibold text-[#98AEB1] mb-1">
+                  <label htmlFor="zt-signup-seats" className="block text-[11px] font-semibold text-[#53727D] mb-1">
                     <Users className="w-3 h-3 inline mr-1" aria-hidden="true" />
                     Licensed Mailbox Seats ({formatSeatRange(selectedPlan?.minSeats ?? 1, selectedPlan?.maxSeats ?? 1000, false)})
                   </label>
@@ -413,21 +413,21 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                   />
                 </div>
 
-                <label htmlFor="zt-signup-trial" className="flex items-center gap-2 text-xs text-[#E6ECEE] cursor-pointer pt-1">
+                <label htmlFor="zt-signup-trial" className="flex items-center gap-2 text-xs text-[#1E293B] cursor-pointer pt-1">
                   <input
                     id="zt-signup-trial"
                     name="startAsTrial"
                     type="checkbox"
                     checked={startAsTrial}
                     onChange={(e) => setStartAsTrial(e.target.checked)}
-                    className="accent-[#2792C3]"
+                    className="accent-[#192F60]"
                   />
                   Start {selectedPlan?.trialDays || 14}-day free trial first (MVR 0 due today)
                 </label>
 
                 {!startAsTrial && (
                   <div>
-                    <label htmlFor="zt-signup-card" className="block text-[11px] font-semibold text-[#98AEB1] mb-1">
+                    <label htmlFor="zt-signup-card" className="block text-[11px] font-semibold text-[#53727D] mb-1">
                       Payment Method Reference
                     </label>
                     <input
@@ -442,20 +442,20 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                   </div>
                 )}
 
-                <div className="p-3.5 rounded-lg bg-[#232B45] border border-[#3D4F69] space-y-1.5 text-xs tabular-nums">
-                  <div className="flex justify-between text-[#98AEB1]">
+                <div className="p-3.5 rounded-lg bg-[#FFFFFF] border border-[#C2D5DC] space-y-1.5 text-xs tabular-nums">
+                  <div className="flex justify-between text-[#53727D]">
                     <span>
                       {selectedPlan?.name} ({seats} seats)
                     </span>
                     <span>{formatMvr(pricing.unit)}/seat</span>
                   </div>
                   {pricing.savings > 0 && (
-                    <div className="flex justify-between text-[#34D399] text-[11px]">
+                    <div className="flex justify-between text-[#166534] font-medium text-[11px]">
                       <span>Annual billing savings</span>
                       <span>{formatMvr(-pricing.savings)}/yr</span>
                     </div>
                   )}
-                  <div className="flex justify-between font-bold text-[#FFFFFB] pt-1.5 border-t border-[#3D4F69] text-sm">
+                  <div className="flex justify-between font-bold text-[#0B0B0D] pt-1.5 border-t border-[#C2D5DC] text-sm">
                     <span>{startAsTrial ? 'Due Today (Trial)' : `Total (${billingCycle})`}</span>
                     <span>{formatMvr(pricing.total)}</span>
                   </div>

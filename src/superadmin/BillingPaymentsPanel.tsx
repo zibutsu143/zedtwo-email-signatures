@@ -126,29 +126,29 @@ export function BillingPaymentsPanel({
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="zt-card p-4">
-          <div className="flex items-center justify-between text-xs text-[#98AEB1]">
+          <div className="flex items-center justify-between text-xs text-[#53727D]">
             <span>Collected Paid Revenue (MVR)</span>
-            <Banknote className="h-4 w-4 text-[#34D399]" aria-hidden="true" />
+            <Banknote className="h-4 w-4 text-[#166534]" aria-hidden="true" />
           </div>
-          <div className="text-2xl font-bold text-[#FFFFFB] mt-2 tabular-nums">
+          <div className="text-2xl font-bold text-[#0B0B0D] mt-2 tabular-nums">
             {formatMvr(paidTotal)}
           </div>
         </div>
         <div className="zt-card p-4">
-          <div className="flex items-center justify-between text-xs text-[#98AEB1]">
+          <div className="flex items-center justify-between text-xs text-[#53727D]">
             <span>Pending Invoices</span>
-            <Receipt className="h-4 w-4 text-[#FBBF24]" aria-hidden="true" />
+            <Receipt className="h-4 w-4 text-[#B45309]" aria-hidden="true" />
           </div>
-          <div className="text-2xl font-bold text-[#FCD34D] mt-2 tabular-nums">
+          <div className="text-2xl font-bold text-[#92400E] mt-2 tabular-nums">
             {formatMvr(pendingTotal)}
           </div>
         </div>
         <div className="zt-card p-4">
-          <div className="flex items-center justify-between text-xs text-[#98AEB1]">
+          <div className="flex items-center justify-between text-xs text-[#53727D]">
             <span>Refunded Volume</span>
-            <CreditCard className="h-4 w-4 text-[#F87171]" aria-hidden="true" />
+            <CreditCard className="h-4 w-4 text-[#B91C1C]" aria-hidden="true" />
           </div>
-          <div className="text-2xl font-bold text-[#FCA5A5] mt-2 tabular-nums">
+          <div className="text-2xl font-bold text-[#991B1B] mt-2 tabular-nums">
             {formatMvr(refundedTotal)}
           </div>
         </div>
@@ -157,8 +157,10 @@ export function BillingPaymentsPanel({
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 zt-card p-4">
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 w-full sm:w-auto sm:flex-1 min-w-0">
           <div className="relative w-full sm:flex-1 sm:min-w-[220px] sm:max-w-sm">
-            <Search className="h-4 w-4 text-[#98AEB1] absolute left-3 top-2.5 pointer-events-none" aria-hidden="true" />
+            <Search className="h-4 w-4 text-[#53727D] absolute left-3 top-2.5 pointer-events-none" aria-hidden="true" />
             <input
+              id="bp-search"
+              name="invoiceSearch"
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -168,6 +170,8 @@ export function BillingPaymentsPanel({
             />
           </div>
           <select
+            id="bp-status-filter"
+            name="statusFilter"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | SubscriptionOrder['status'])}
             aria-label="Filter by order status"
@@ -206,37 +210,39 @@ export function BillingPaymentsPanel({
                 <th className="py-3 px-4 text-right">Status Control</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#3D4F69] text-xs">
+            <tbody className="divide-y divide-[#C2D5DC] text-xs">
               {filteredOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-[#98AEB1]">
+                  <td colSpan={7} className="py-10 text-center text-[#53727D]">
                     No billing transactions found.
                   </td>
                 </tr>
               ) : (
                 filteredOrders.map((o) => (
-                  <tr key={o.id} className="hover:bg-[#36455E]/60 transition-colors">
+                  <tr key={o.id} className="hover:bg-[#EBF3F5]/70 transition-colors">
                     <td className="py-3 px-4">
-                      <div className="font-mono text-[#E6ECEE]">{o.id}</div>
-                      <div className="text-[11px] text-[#98AEB1] tabular-nums">
+                      <div className="font-mono text-[#1E293B]">{o.id}</div>
+                      <div className="text-[11px] text-[#53727D] tabular-nums">
                         {new Date(o.createdAt).toLocaleString()}
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      <div className="font-semibold text-[#FFFFFB]">{o.tenantName}</div>
-                      <div className="text-[11px] text-[#98AEB1]">{o.buyerEmail}</div>
+                      <div className="font-semibold text-[#0B0B0D]">{o.tenantName}</div>
+                      <div className="text-[11px] text-[#53727D]">{o.buyerEmail}</div>
                     </td>
                     <td className="py-3 px-4">
-                      <div className="text-[#E6ECEE]">{o.planName}</div>
-                      <div className="text-[11px] text-[#98AEB1] capitalize">{o.billingCycle}</div>
+                      <div className="text-[#1E293B]">{o.planName}</div>
+                      <div className="text-[11px] text-[#53727D] capitalize">{o.billingCycle}</div>
                     </td>
-                    <td className="py-3 px-4 text-[#E6ECEE] font-medium tabular-nums">{o.seatsPurchased}</td>
-                    <td className="py-3 px-4 font-semibold text-[#6EE7B7] tabular-nums">
+                    <td className="py-3 px-4 text-[#1E293B] font-medium tabular-nums">{o.seatsPurchased}</td>
+                    <td className="py-3 px-4 font-semibold text-[#166534] tabular-nums">
                       {formatMvr(getOrderAmountMvr(o))}
                     </td>
-                    <td className="py-3 px-4 text-[#E6ECEE]">{o.paymentMethod}</td>
+                    <td className="py-3 px-4 text-[#1E293B]">{o.paymentMethod}</td>
                     <td className="py-3 px-4 text-right">
                       <select
+                        id={`bp-order-${o.id}`}
+                        name={`orderStatus-${o.id}`}
                         disabled={updatingOrderId === o.id}
                         value={o.status}
                         onChange={(e) =>
@@ -265,19 +271,19 @@ export function BillingPaymentsPanel({
 
       {/* Charge / Assign Plan Modal */}
       {chargeModalTenant && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#0B0B0D]/45 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleChargeSubmit}
             className="zt-card-elevated w-full max-w-lg rounded-2xl p-6 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-[#3D4F69] pb-3">
-              <h3 className="text-base font-semibold text-[#FFFFFB]">
+            <div className="flex items-center justify-between border-b border-[#C2D5DC] pb-3">
+              <h3 className="text-base font-semibold text-[#0B0B0D]">
                 Charge &amp; Provision Subscription
               </h3>
               <button
                 type="button"
                 onClick={() => onSetChargeModalTenant(null)}
-                className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer"
+                className="text-[#53727D] hover:text-[#0B0B0D] cursor-pointer"
                 aria-label="Close modal"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -285,8 +291,10 @@ export function BillingPaymentsPanel({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="sm:col-span-2">
-                <label className="block text-[#98AEB1] mb-1">Target Tenant</label>
+                <label htmlFor="bp-tenant" className="block text-[#53727D] mb-1">Target Tenant</label>
                 <select
+                  id="bp-tenant"
+                  name="targetTenantId"
                   value={chargeModalTenant.id}
                   onChange={(e) => {
                     const next = tenants.find((item) => item.id === e.target.value) || null;
@@ -302,8 +310,10 @@ export function BillingPaymentsPanel({
                 </select>
               </div>
               <div>
-                <label className="block text-[#98AEB1] mb-1">Subscription Plan</label>
+                <label htmlFor="bp-plan" className="block text-[#53727D] mb-1">Subscription Plan</label>
                 <select
+                  id="bp-plan"
+                  name="planId"
                   value={planId}
                   onChange={(e) => setPlanId(e.target.value)}
                   className="zt-input w-full px-3 py-2"
@@ -316,8 +326,10 @@ export function BillingPaymentsPanel({
                 </select>
               </div>
               <div>
-                <label className="block text-[#98AEB1] mb-1">Billing Cycle</label>
+                <label htmlFor="bp-cycle" className="block text-[#53727D] mb-1">Billing Cycle</label>
                 <select
+                  id="bp-cycle"
+                  name="billingCycle"
                   value={billingCycle}
                   onChange={(e) => setBillingCycle(e.target.value as 'monthly' | 'annual')}
                   className="zt-input w-full px-3 py-2"
@@ -327,8 +339,10 @@ export function BillingPaymentsPanel({
                 </select>
               </div>
               <div>
-                <label className="block text-[#98AEB1] mb-1">Licensed Seats</label>
+                <label htmlFor="bp-seats" className="block text-[#53727D] mb-1">Licensed Seats</label>
                 <input
+                  id="bp-seats"
+                  name="seats"
                   type="number"
                   min={1}
                   value={seats}
@@ -337,8 +351,10 @@ export function BillingPaymentsPanel({
                 />
               </div>
               <div>
-                <label className="block text-[#98AEB1] mb-1">Order Payment Status</label>
+                <label htmlFor="bp-status" className="block text-[#53727D] mb-1">Order Payment Status</label>
                 <select
+                  id="bp-status"
+                  name="paymentStatus"
                   disabled={startAsTrial}
                   value={startAsTrial ? 'trial' : paymentStatus}
                   onChange={(e) => setPaymentStatus(e.target.value as SubscriptionOrder['status'])}
@@ -351,16 +367,20 @@ export function BillingPaymentsPanel({
                 </select>
               </div>
               <div>
-                <label className="block text-[#98AEB1] mb-1">Payment Reference</label>
+                <label htmlFor="bp-method" className="block text-[#53727D] mb-1">Payment Reference</label>
                 <input
+                  id="bp-method"
+                  name="paymentMethod"
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value)}
                   className="zt-input w-full px-3 py-2"
                 />
               </div>
               <div>
-                <label className="block text-[#98AEB1] mb-1">Billing Email</label>
+                <label htmlFor="bp-email" className="block text-[#53727D] mb-1">Billing Email</label>
                 <input
+                  id="bp-email"
+                  name="buyerEmail"
                   type="email"
                   value={buyerEmail}
                   onChange={(e) => setBuyerEmail(e.target.value)}
@@ -368,12 +388,14 @@ export function BillingPaymentsPanel({
                   className="zt-input w-full px-3 py-2"
                 />
               </div>
-              <label className="sm:col-span-2 flex items-center gap-2 text-[#E6ECEE] pt-1 cursor-pointer">
+              <label className="sm:col-span-2 flex items-center gap-2 text-[#1E293B] pt-1 cursor-pointer">
                 <input
+                  id="bp-trial"
+                  name="startAsTrial"
                   type="checkbox"
                   checked={startAsTrial}
                   onChange={(e) => setStartAsTrial(e.target.checked)}
-                  className="accent-[#2792C3]"
+                  className="accent-[#192F60]"
                 />
                 Provision as Free Trial (overrides paid status)
               </label>

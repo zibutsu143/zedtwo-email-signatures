@@ -1,53 +1,55 @@
 @import "tailwindcss";
 
 :root {
-  /* UI/UX Pro Max registry tokens: Edo Iron & Slate */
-  --bg-canvas: #17184B;
-  --bg-surface: #2B374B;
-  --accent-primary: #2792C3;
-  --accent-subtle: #33A6B8;
-  --text-primary: #FFFFFB;
-  --text-muted: #80989B;
-  --text-muted-aa: #98AEB1;
-  --border-subtle: #80989B;
+  /* UI/UX Pro Max registry tokens: Washi & Ai-zome */
+  --bg-canvas: #F8FBF8;
+  --bg-surface: #EBF3F5;
+  --accent-primary: #192F60;
+  --accent-subtle: #38A1DB;
+  --text-primary: #0B0B0D;
+  --text-muted: #53727D;
+  --text-muted-aa: #53727D;
+  --border-subtle: #53727D;
 
   /* Semantic design-system tokens */
   --color-background: var(--bg-canvas);
   --color-card: var(--bg-surface);
   --color-primary: var(--accent-primary);
-  --color-on-primary: #17184B;
+  --color-on-primary: #F8FBF8;
   --color-secondary: var(--accent-subtle);
   --color-accent: var(--accent-subtle);
+  --color-on-accent: #0B0B0D;
   --color-foreground: var(--text-primary);
-  --color-muted: #232B45;
-  --color-muted-foreground: var(--text-muted-aa);
+  --color-muted: #F8FBF8;
+  --color-muted-foreground: var(--text-muted);
   --color-border: var(--border-subtle);
-  --color-destructive: #F87171;
-  --color-ring: var(--accent-subtle);
+  --color-destructive: #B91C1C;
+  --color-on-destructive: #F8FBF8;
+  --color-ring: var(--accent-primary);
 
   /* Component palette variables */
   --zt-bg: var(--bg-canvas);
-  --zt-surface-1: #12143D;
+  --zt-surface-1: #EBF3F5;
   --zt-surface-2: var(--bg-surface);
-  --zt-surface-3: #232B45;
-  --zt-surface-hover: #36455E;
-  --zt-input-bg: #141742;
-  --zt-border: #3D4F69;
+  --zt-surface-3: #F8FBF8;
+  --zt-surface-hover: #DCE8EC;
+  --zt-input-bg: #FFFFFF;
+  --zt-border: #C2D5DC;
   --zt-border-strong: var(--border-subtle);
   --zt-text: var(--text-primary);
-  --zt-text-secondary: #E6ECEE;
-  --zt-text-muted: var(--text-muted-aa);
+  --zt-text-secondary: #1E293B;
+  --zt-text-muted: var(--text-muted);
   --zt-accent: var(--accent-primary);
-  --zt-accent-hover: var(--accent-subtle);
-  --zt-on-accent: #17184B;
-  --zt-link: #5EC4D4;
-  color-scheme: dark;
+  --zt-accent-hover: #234182;
+  --zt-on-accent: #F8FBF8;
+  --zt-link: #155E8A;
+  color-scheme: light;
 }
 
 @layer base {
   html,
   body {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     background-color: var(--zt-bg);
     color: var(--zt-text);
   }
@@ -59,24 +61,24 @@
   }
 
   :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid #33A6B8;
+    outline: 2px solid #192F60;
     outline-offset: 2px;
   }
 
-  /* Custom sleek Edo Iron & Slate scrollbars */
+  /* Custom quiet Washi & Ai-zome scrollbars */
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #12143D;
+    background: #F8FBF8;
   }
   ::-webkit-scrollbar-thumb {
-    background: #3D4F69;
+    background: #B8CDD3;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #80989B;
+    background: #53727D;
   }
 
   /* Keep inline images inside email signature anchors/paragraphs horizontal */
@@ -94,13 +96,14 @@
     background-color: var(--zt-surface-2);
     border: 1px solid var(--zt-border);
     border-radius: 0.75rem;
-    box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 4px 16px -8px rgba(25, 47, 96, 0.12);
   }
 
   .zt-card-elevated {
-    background-color: var(--zt-surface-3);
+    background-color: #FFFFFF;
     border: 1px solid var(--zt-border-strong);
     border-radius: 0.75rem;
+    box-shadow: 0 10px 28px -12px rgba(25, 47, 96, 0.16);
   }
 
   .zt-input {
@@ -114,12 +117,12 @@
     transition: border-color 150ms ease, box-shadow 150ms ease;
   }
   .zt-input::placeholder {
-    color: #98AEB1;
+    color: #53727D;
   }
   .zt-input:focus {
     outline: none;
-    border-color: #33A6B8;
-    box-shadow: 0 0 0 3px rgba(51, 166, 184, 0.28);
+    border-color: #192F60;
+    box-shadow: 0 0 0 3px rgba(56, 161, 219, 0.25);
   }
 
   .zt-btn-primary {
@@ -133,14 +136,14 @@
     font-size: 0.75rem;
     padding: 0.5rem 0.875rem;
     border-radius: 0.5rem;
-    border: 1px solid #33A6B8;
-    box-shadow: 0 1px 2px rgba(10, 12, 38, 0.45), inset 0 1px 0 rgba(255, 255, 251, 0.18);
+    border: 1px solid #192F60;
+    box-shadow: 0 1px 2px rgba(25, 47, 96, 0.2);
     transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
     cursor: pointer;
   }
   .zt-btn-primary:hover:not(:disabled) {
     background-color: var(--zt-accent-hover);
-    border-color: #80989B;
+    border-color: #234182;
   }
   .zt-btn-primary:disabled {
     opacity: 0.5;
@@ -152,8 +155,8 @@
     align-items: center;
     justify-content: center;
     gap: 0.375rem;
-    background-color: var(--zt-surface-3);
-    color: var(--zt-text);
+    background-color: #FFFFFF;
+    color: var(--zt-accent);
     font-weight: 600;
     font-size: 0.75rem;
     padding: 0.5rem 0.875rem;
@@ -164,8 +167,8 @@
   }
   .zt-btn-secondary:hover:not(:disabled) {
     background-color: var(--zt-surface-hover);
-    border-color: #33A6B8;
-    color: #FFFFFB;
+    border-color: #192F60;
+    color: #0B0B0D;
   }
   .zt-btn-secondary:disabled {
     opacity: 0.5;
@@ -173,15 +176,16 @@
   }
 
   .zt-table-wrap {
-    background-color: var(--zt-surface-2);
+    background-color: #FFFFFF;
     border: 1px solid var(--zt-border);
     border-radius: 0.75rem;
     overflow: hidden;
+    box-shadow: 0 4px 16px -8px rgba(25, 47, 96, 0.08);
   }
   .zt-table-head {
     background-color: var(--zt-surface-1);
     border-bottom: 1px solid var(--zt-border-strong);
-    color: var(--zt-text-muted);
+    color: var(--zt-accent);
     font-size: 0.6875rem;
     font-weight: 600;
     text-transform: uppercase;
@@ -200,7 +204,7 @@
   }
 }
 
-/* Signature Editor visual gridlines for table layouts (always framed on light email paper) */
+/* Signature Editor visual gridlines for table layouts (always framed on white email paper) */
 .editor-canvas table td,
 .editor-canvas table th {
   outline: 1px dashed #9ca3af;
@@ -210,21 +214,21 @@
 }
 
 .editor-canvas table td.selected-cell {
-  outline: 2px solid #2792C3;
-  background-color: rgba(39, 146, 195, 0.12);
+  outline: 2px solid #192F60;
+  background-color: rgba(56, 161, 219, 0.14);
 }
 
-/* Miniature email signature preview sheet (white email canvas framed cleanly in dark UI) */
+/* Miniature email signature preview sheet (white email canvas framed cleanly in washi chrome) */
 .sig-thumb-box {
   width: 186px;
   height: 82px;
   overflow: hidden;
-  border: 1px solid #80989B;
+  border: 1px solid #53727D;
   border-radius: 0.5rem;
   background: #ffffff;
   color: #111827;
   position: relative;
-  box-shadow: inset 0 0 0 1px rgba(23, 24, 75, 0.12);
+  box-shadow: 0 1px 3px rgba(25, 47, 96, 0.12);
 }
 
 .sig-thumb-inner {

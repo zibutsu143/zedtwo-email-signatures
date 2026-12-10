@@ -121,11 +121,11 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 zt-card p-4">
         <div>
-          <h2 className="text-sm font-semibold text-[#FFFFFB] flex items-center gap-2">
-            <Layers className="h-4 w-4 text-[#5EC4D4]" aria-hidden="true" />
+          <h2 className="text-sm font-semibold text-[#0B0B0D] flex items-center gap-2">
+            <Layers className="h-4 w-4 text-[#192F60]" aria-hidden="true" />
             Subscription Tiers &amp; Pricing Catalog
           </h2>
-          <p className="text-xs text-[#98AEB1] mt-0.5">
+          <p className="text-xs text-[#53727D] mt-0.5">
             Create public self-serve checkout plans or private custom enterprise SKUs.
           </p>
         </div>
@@ -148,71 +148,71 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h3 className="text-base font-bold text-[#FFFFFB] truncate">{p.name}</h3>
-                  <p className="text-xs text-[#98AEB1]">{p.tagline}</p>
+                  <h3 className="text-base font-bold text-[#0B0B0D] truncate">{p.name}</h3>
+                  <p className="text-xs text-[#53727D]">{p.tagline}</p>
                 </div>
                 <span
                   className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${
                     p.isPublic
-                      ? 'bg-[#232B45] border-[#34D399]/55 text-[#6EE7B7]'
-                      : 'bg-[#232B45] border-[#80989B]/60 text-[#98AEB1]'
+                      ? 'bg-[#DCFCE7] border-[#15803D]/40 text-[#166534]'
+                      : 'bg-[#F8FBF8] border-[#C2D5DC] text-[#53727D]'
                   }`}
                 >
                   {p.isPublic ? 'Public Checkout' : 'Private SKU'}
                 </span>
               </div>
 
-              <div className="flex items-baseline gap-2 border-y border-[#3D4F69] py-3">
-                <span className="text-2xl font-bold text-[#FFFFFB] tabular-nums">
+              <div className="flex items-baseline gap-2 border-y border-[#C2D5DC] py-3">
+                <span className="text-2xl font-bold text-[#0B0B0D] tabular-nums">
                   {formatMvr(p.pricePerSeatMonthly)}
                 </span>
-                <span className="text-xs text-[#98AEB1]">/ user / month</span>
+                <span className="text-xs text-[#53727D]">/ user / month</span>
                 {p.annualDiscountPercent > 0 && (
-                  <span className="ml-auto text-[11px] font-semibold text-[#5EC4D4] tabular-nums whitespace-nowrap">
+                  <span className="ml-auto text-[11px] font-semibold text-[#155E8A] tabular-nums whitespace-nowrap">
                     -{p.annualDiscountPercent}% annual
                   </span>
                 )}
               </div>
 
-              <div className="text-xs text-[#E6ECEE] leading-relaxed">{p.description}</div>
+              <div className="text-xs text-[#1E293B] leading-relaxed">{p.description}</div>
 
-              <div className="grid grid-cols-2 gap-2 text-[11px] bg-[#141742] border border-[#3D4F69] rounded-lg p-2.5 tabular-nums">
+              <div className="grid grid-cols-2 gap-2 text-[11px] bg-[#F8FBF8] border border-[#C2D5DC] rounded-lg p-2.5 tabular-nums">
                 <div>
-                  <span className="text-[#98AEB1]">Seats Range:</span>{' '}
-                  <span className="text-[#FFFFFB] font-medium">
+                  <span className="text-[#53727D]">Seats Range:</span>{' '}
+                  <span className="text-[#0B0B0D] font-medium">
                     {formatSeatRange(p.minSeats, p.maxSeats, false)}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#98AEB1]">Trial:</span>{' '}
-                  <span className="text-[#FFFFFB] font-medium">{p.trialDays} days</span>
+                  <span className="text-[#53727D]">Trial:</span>{' '}
+                  <span className="text-[#0B0B0D] font-medium">{p.trialDays} days</span>
                 </div>
               </div>
 
-              <ul className="space-y-1.5 text-xs text-[#E6ECEE]">
+              <ul className="space-y-1.5 text-xs text-[#1E293B]">
                 {p.features.map((feat, idx) => (
                   <li key={`${p.id}-f-${idx}`} className="flex items-start gap-1.5">
-                    <Check className="h-3.5 w-3.5 text-[#5EC4D4] shrink-0 mt-0.5" aria-hidden="true" />
+                    <Check className="h-3.5 w-3.5 text-[#155E8A] shrink-0 mt-0.5" aria-hidden="true" />
                     <span>{feat}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#3D4F69]">
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#C2D5DC]">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => openEdit(p)}
                   className="zt-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px]"
                 >
-                  <Edit3 className="h-3.5 w-3.5 text-[#5EC4D4]" aria-hidden="true" />
+                  <Edit3 className="h-3.5 w-3.5 text-[#192F60]" aria-hidden="true" />
                   Edit
                 </button>
                 <button
                   type="button"
                   onClick={() => void togglePublic(p)}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#80989B]/60 bg-[#141742] hover:bg-[#36455E] px-2.5 py-1.5 text-[11px] text-[#E6ECEE] cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#53727D]/55 bg-[#FFFFFF] hover:bg-[#EBF3F5] px-2.5 py-1.5 text-[11px] text-[#1E293B] cursor-pointer transition-colors"
                 >
                   {p.isPublic ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
                   {p.isPublic ? 'Hide' : 'Publish'}
@@ -223,7 +223,7 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
                   <button
                     type="button"
                     onClick={() => void handleDelete(p.id)}
-                    className="rounded-md bg-[#F87171] hover:bg-[#FCA5A5] px-2 py-1 text-[11px] font-bold text-[#17184B] cursor-pointer"
+                    className="rounded-md bg-[#B91C1C] hover:bg-[#991B1B] px-2 py-1 text-[11px] font-bold text-[#F8FBF8] cursor-pointer"
                   >
                     Confirm
                   </button>
@@ -240,7 +240,7 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
                   type="button"
                   onClick={() => setConfirmDeleteId(p.id)}
                   aria-label={`Delete ${p.name}`}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#F87171]/60 bg-[#232B45] hover:bg-[#36455E] px-2 py-1.5 text-[11px] text-[#FCA5A5] cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#B91C1C]/40 bg-[#FEE2E2] hover:bg-[#FECACA] px-2 py-1.5 text-[11px] text-[#991B1B] cursor-pointer transition-colors"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -252,19 +252,19 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
 
       {/* Create / Edit Plan Modal */}
       {draft && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#0B0B0D]/45 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleSave}
             className="zt-card-elevated w-full max-w-lg rounded-2xl p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto"
           >
-            <div className="flex items-center justify-between border-b border-[#3D4F69] pb-3">
-              <h3 className="text-base font-semibold text-[#FFFFFB]">
+            <div className="flex items-center justify-between border-b border-[#C2D5DC] pb-3">
+              <h3 className="text-base font-semibold text-[#0B0B0D]">
                 {draft.id ? 'Edit Subscription Plan' : 'Create Subscription Plan'}
               </h3>
               <button
                 type="button"
                 onClick={() => setDraft(null)}
-                className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer"
+                className="text-[#53727D] hover:text-[#0B0B0D] cursor-pointer"
                 aria-label="Close modal"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -273,8 +273,10 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
-                <label className="block text-[#98AEB1] mb-1">Plan Name</label>
+                <label htmlFor="pl-name" className="block text-[#53727D] mb-1">Plan Name</label>
                 <input
+                  id="pl-name"
+                  name="planName"
                   required
                   value={draft.name}
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
@@ -283,8 +285,10 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
                 />
               </div>
               <div>
-                <label className="block text-[#98AEB1] mb-1">Tagline</label>
+                <label htmlFor="pl-tagline" className="block text-[#53727D] mb-1">Tagline</label>
                 <input
+                  id="pl-tagline"
+                  name="planTagline"
                   value={draft.tagline}
                   onChange={(e) => setDraft({ ...draft, tagline: e.target.value })}
                   placeholder="For multi-region orgs"
@@ -292,16 +296,20 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[#98AEB1] mb-1">Description</label>
+                <label htmlFor="pl-description" className="block text-[#53727D] mb-1">Description</label>
                 <input
+                  id="pl-description"
+                  name="planDescription"
                   value={draft.description}
                   onChange={(e) => setDraft({ ...draft, description: e.target.value })}
                   className="zt-input w-full px-3 py-2"
                 />
               </div>
               <div>
-                <label className="block text-[#98AEB1] mb-1">Monthly Price / Seat (MVR)</label>
+                <label htmlFor="pl-price" className="block text-[#53727D] mb-1">Monthly Price / Seat (MVR)</label>
                 <input
+                  id="pl-price"
+                  name="pricePerSeatMonthly"
                   type="number"
                   step="0.01"
                   min={0}
@@ -313,8 +321,10 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
                 />
               </div>
               <div>
-                <label className="block text-[#98AEB1] mb-1">Annual Discount (%)</label>
+                <label htmlFor="pl-discount" className="block text-[#53727D] mb-1">Annual Discount (%)</label>
                 <input
+                  id="pl-discount"
+                  name="annualDiscountPercent"
                   type="number"
                   min={0}
                   max={80}
@@ -326,8 +336,10 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
                 />
               </div>
               <div>
-                <label className="block text-[#98AEB1] mb-1">Minimum Seats</label>
+                <label htmlFor="pl-min-seats" className="block text-[#53727D] mb-1">Minimum Seats</label>
                 <input
+                  id="pl-min-seats"
+                  name="minSeats"
                   type="number"
                   min={1}
                   value={draft.minSeats}
@@ -336,8 +348,10 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
                 />
               </div>
               <div>
-                <label className="block text-[#98AEB1] mb-1">Maximum Seats</label>
+                <label htmlFor="pl-max-seats" className="block text-[#53727D] mb-1">Maximum Seats</label>
                 <input
+                  id="pl-max-seats"
+                  name="maxSeats"
                   type="number"
                   min={1}
                   value={draft.maxSeats}
@@ -346,8 +360,10 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
                 />
               </div>
               <div>
-                <label className="block text-[#98AEB1] mb-1">Default Trial Days</label>
+                <label htmlFor="pl-trial-days" className="block text-[#53727D] mb-1">Default Trial Days</label>
                 <input
+                  id="pl-trial-days"
+                  name="trialDays"
                   type="number"
                   min={0}
                   value={draft.trialDays}
@@ -356,19 +372,23 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
                 />
               </div>
               <div className="flex items-end pb-1">
-                <label className="flex items-center gap-2 text-[#E6ECEE] cursor-pointer">
+                <label className="flex items-center gap-2 text-[#1E293B] cursor-pointer">
                   <input
+                    id="pl-public"
+                    name="isPublic"
                     type="checkbox"
                     checked={draft.isPublic}
                     onChange={(e) => setDraft({ ...draft, isPublic: e.target.checked })}
-                    className="accent-[#2792C3]"
+                    className="accent-[#192F60]"
                   />
                   Visible in self-serve checkout
                 </label>
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[#98AEB1] mb-1">Features (one per line)</label>
+                <label htmlFor="pl-features" className="block text-[#53727D] mb-1">Features (one per line)</label>
                 <textarea
+                  id="pl-features"
+                  name="featuresText"
                   rows={4}
                   value={draft.featuresText}
                   onChange={(e) => setDraft({ ...draft, featuresText: e.target.value })}

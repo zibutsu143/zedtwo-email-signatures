@@ -413,24 +413,24 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
   const customCodeTwoAttrs = attributes.filter((a) => a.source === 'codetwo');
 
   return (
-    <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-[#12143D] border border-[#80989B]/70 w-full h-full max-w-[1380px] max-h-[94vh] rounded-xl shadow-2xl flex flex-col overflow-hidden text-[#FFFFFB]">
-        {/* Top Deep Tetsu-kon Ribbon Titlebar */}
-        <div className="h-11 bg-[#12143D] border-b border-[#3D4F69] text-[#FFFFFB] px-4 flex items-center justify-between shrink-0">
+    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-50 flex items-center justify-center p-2 sm:p-4">
+      <div className="bg-[#F8FBF8] border border-[#53727D]/70 w-full h-full max-w-[1380px] max-h-[94vh] rounded-xl shadow-2xl flex flex-col overflow-hidden text-[#0B0B0D]">
+        {/* Top Washi Ribbon Titlebar */}
+        <div className="h-11 bg-[#FFFFFF] border-b border-[#C2D5DC] text-[#0B0B0D] px-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <button
               onClick={handleSaveAndApply}
               disabled={saving}
               title="Apply & Save Signature"
-              className="px-3 py-1.5 rounded-md bg-[#2792C3] hover:bg-[#33A6B8] text-[#17184B] disabled:opacity-50 cursor-pointer flex items-center gap-1.5 text-xs font-bold shadow-sm transition-colors"
+              className="px-3 py-1.5 rounded-md bg-[#192F60] hover:bg-[#234182] text-[#F8FBF8] disabled:opacity-50 cursor-pointer flex items-center gap-1.5 text-xs font-bold shadow-sm transition-colors"
             >
               <Save className="w-3.5 h-3.5" aria-hidden="true" /> {saving ? 'Saving...' : 'Apply & Save'}
             </button>
-            <div className="h-4 w-px bg-[#3D4F69] mx-1" />
+            <div className="h-4 w-px bg-[#C2D5DC] mx-1" />
             <button
               onClick={handleUndo}
               disabled={historyIdx <= 0}
-              className="p-1.5 rounded-md hover:bg-[#232B45] text-[#E6ECEE] disabled:opacity-35 cursor-pointer transition-colors"
+              className="p-1.5 rounded-md hover:bg-[#EBF3F5] text-[#1E293B] disabled:opacity-35 cursor-pointer transition-colors"
               title="Undo"
               aria-label="Undo"
             >
@@ -439,7 +439,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
             <button
               onClick={handleRedo}
               disabled={historyIdx >= history.length - 1}
-              className="p-1.5 rounded-md hover:bg-[#232B45] text-[#E6ECEE] disabled:opacity-35 cursor-pointer transition-colors"
+              className="p-1.5 rounded-md hover:bg-[#EBF3F5] text-[#1E293B] disabled:opacity-35 cursor-pointer transition-colors"
               title="Redo"
               aria-label="Redo"
             >
@@ -447,16 +447,16 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
             </button>
           </div>
 
-          <div className="text-xs font-semibold text-[#E6ECEE] truncate">
+          <div className="text-xs font-semibold text-[#1E293B] truncate">
             Signature Studio &mdash; {draftRule.name}{' '}
-            <span className="ml-1.5 px-2 py-0.5 rounded bg-[#232B45] border border-[#80989B]/60 text-[10px] font-mono text-[#5EC4D4]">
+            <span className="ml-1.5 px-2 py-0.5 rounded bg-[#EBF3F5] border border-[#53727D]/60 text-[10px] font-mono text-[#192F60]">
               {activeSection}
             </span>
           </div>
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-md hover:bg-[#232B45] text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer transition-colors"
+            className="p-1.5 rounded-md hover:bg-[#EBF3F5] text-[#53727D] hover:text-[#0B0B0D] cursor-pointer transition-colors"
             title="Close without saving"
             aria-label="Close without saving"
           >
@@ -466,14 +466,14 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
 
         {/* Ribbon Tab Strip */}
         {saveError && (
-          <div className="bg-[#232B45] border-b border-[#F87171]/60 px-4 py-1.5 text-xs text-[#FCA5A5] flex items-center justify-between shrink-0">
+          <div className="bg-[#FEE2E2] border-b border-[#B91C1C]/40 px-4 py-1.5 text-xs text-[#991B1B] flex items-center justify-between shrink-0">
             <span>{saveError}</span>
-            <button onClick={() => setSaveError(null)} className="text-[#FCA5A5] hover:text-[#FFFFFB] font-semibold cursor-pointer">
+            <button onClick={() => setSaveError(null)} className="text-[#991B1B] hover:text-[#0B0B0D] font-semibold cursor-pointer">
               Dismiss
             </button>
           </div>
         )}
-        <div className="bg-[#12143D] border-b border-[#3D4F69] px-4 flex items-center gap-5 text-[13px] shrink-0">
+        <div className="bg-[#FFFFFF] border-b border-[#C2D5DC] px-4 flex items-center gap-5 text-[13px] shrink-0">
           {(
             [
               { id: 'main', label: 'Main' },
@@ -488,8 +488,8 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
               onClick={() => setActiveTab(t.id)}
               className={`py-2.5 px-1 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === t.id
-                  ? 'border-[#33A6B8] font-semibold text-[#FFFFFB]'
-                  : 'border-transparent text-[#98AEB1] hover:text-[#FFFFFB]'
+                  ? 'border-[#192F60] font-semibold text-[#192F60]'
+                  : 'border-transparent text-[#53727D] hover:text-[#0B0B0D]'
               }`}
             >
               {t.label}
@@ -498,32 +498,32 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
         </div>
 
         {/* Ribbon Toolbar Groups */}
-        <div className="bg-[#2B374B] border-b border-[#3D4F69] px-3 py-2 flex items-stretch gap-3 overflow-x-auto shrink-0 text-[11px] text-[#E6ECEE]">
+        <div className="bg-[#EBF3F5] border-b border-[#C2D5DC] px-3 py-2 flex items-stretch gap-3 overflow-x-auto shrink-0 text-[11px] text-[#1E293B]">
           {activeTab === 'main' && (
             <>
               {/* Template Group */}
-              <div className="flex flex-col justify-between pr-3 border-r border-[#3D4F69] relative">
+              <div className="flex flex-col justify-between pr-3 border-r border-[#C2D5DC] relative">
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => setTemplateMenuOpen((v) => !v)}
-                    className="flex flex-col items-center px-2.5 py-1 rounded-md hover:bg-[#36455E] hover:text-[#FFFFFB] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-2.5 py-1 rounded-md hover:bg-[#DCE8EC] hover:text-[#0B0B0D] cursor-pointer transition-colors"
                   >
-                    <LayoutGrid className="w-5 h-5 text-[#5EC4D4] mb-0.5" aria-hidden="true" />
+                    <LayoutGrid className="w-5 h-5 text-[#155E8A] mb-0.5" aria-hidden="true" />
                     <span>Templates &#9662;</span>
                   </button>
                 </div>
-                <div className="text-[10px] text-center text-[#98AEB1] pt-0.5">Template</div>
+                <div className="text-[10px] text-center text-[#53727D] pt-0.5">Template</div>
               </div>
 
               {/* Format Group */}
-              <div className="flex flex-col justify-between pr-3 border-r border-[#3D4F69]">
+              <div className="flex flex-col justify-between pr-3 border-r border-[#C2D5DC]">
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => setFormatMode('html')}
                     className={`flex flex-col items-center px-2 py-1 rounded-md cursor-pointer transition-colors ${
                       formatMode === 'html'
-                        ? 'bg-[#2792C3]/22 border border-[#33A6B8]/65 text-[#5EC4D4] font-semibold'
-                        : 'border border-transparent hover:bg-[#36455E]'
+                        ? 'bg-[#192F60] border border-[#192F60] text-[#F8FBF8] font-semibold'
+                        : 'border border-transparent hover:bg-[#DCE8EC]'
                     }`}
                   >
                     <span className="text-sm font-bold leading-5">Aa</span>
@@ -533,8 +533,8 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                     onClick={() => setFormatMode('plain')}
                     className={`flex flex-col items-center px-2 py-1 rounded-md cursor-pointer transition-colors ${
                       formatMode === 'plain'
-                        ? 'bg-[#2792C3]/22 border border-[#33A6B8]/65 text-[#5EC4D4] font-semibold'
-                        : 'border border-transparent hover:bg-[#36455E]'
+                        ? 'bg-[#192F60] border border-[#192F60] text-[#F8FBF8] font-semibold'
+                        : 'border border-transparent hover:bg-[#DCE8EC]'
                     }`}
                   >
                     <FileText className="w-4 h-4 mb-0.5" aria-hidden="true" />
@@ -547,50 +547,50 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                       setPlainState(res.plainText);
                       setFormatMode('plain');
                     }}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#36455E] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
                     title="Convert HTML signature to Plain text"
                   >
-                    <span className="text-xs font-semibold text-[#5EC4D4] leading-5">&rarr; TXT</span>
+                    <span className="text-xs font-semibold text-[#155E8A] leading-5">&rarr; TXT</span>
                     <span>HTML to plain</span>
                   </button>
                 </div>
-                <div className="text-[10px] text-center text-[#98AEB1] pt-0.5">Format</div>
+                <div className="text-[10px] text-center text-[#53727D] pt-0.5">Format</div>
               </div>
 
               {/* View Group */}
-              <div className="flex flex-col justify-between pr-3 border-r border-[#3D4F69]">
+              <div className="flex flex-col justify-between pr-3 border-r border-[#C2D5DC]">
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => setPreviewOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#36455E] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
                   >
-                    <Eye className="w-4 h-4 text-[#5EC4D4] mb-0.5" aria-hidden="true" />
+                    <Eye className="w-4 h-4 text-[#155E8A] mb-0.5" aria-hidden="true" />
                     <span>Signature preview</span>
                   </button>
                   <button
                     onClick={() => setSourceOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#36455E] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
                   >
-                    <Code2 className="w-4 h-4 text-[#E6ECEE] mb-0.5" aria-hidden="true" />
+                    <Code2 className="w-4 h-4 text-[#1E293B] mb-0.5" aria-hidden="true" />
                     <span>HTML source</span>
                   </button>
                   <button
                     onClick={() => setShowSampleThread((v) => !v)}
                     className={`flex flex-col items-center px-2 py-1 rounded-md cursor-pointer transition-colors ${
                       showSampleThread
-                        ? 'bg-[#2792C3]/22 border border-[#33A6B8]/65 text-[#5EC4D4] font-semibold'
-                        : 'border border-transparent hover:bg-[#36455E]'
+                        ? 'bg-[#192F60] border border-[#192F60] text-[#F8FBF8] font-semibold'
+                        : 'border border-transparent hover:bg-[#DCE8EC]'
                     }`}
                   >
                     <MessageSquare className="w-4 h-4 mb-0.5" aria-hidden="true" />
                     <span>Sample thread</span>
                   </button>
                 </div>
-                <div className="text-[10px] text-center text-[#98AEB1] pt-0.5">View</div>
+                <div className="text-[10px] text-center text-[#53727D] pt-0.5">View</div>
               </div>
 
               {/* Font Group */}
-              <div className="flex flex-col justify-between pr-3 border-r border-[#3D4F69]">
+              <div className="flex flex-col justify-between pr-3 border-r border-[#C2D5DC]">
                 <div className="space-y-1">
                   <div className="flex items-center gap-1">
                     <select
@@ -600,7 +600,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                         execFormat('fontName', e.target.value);
                       }}
                       aria-label="Font family"
-                      className="px-1.5 py-0.5 border border-[#80989B]/60 rounded bg-[#141742] text-[#FFFFFB] text-[11px]"
+                      className="px-1.5 py-0.5 border border-[#53727D] rounded bg-[#FFFFFF] text-[#0B0B0D] text-[11px]"
                     >
                       <option>Arial</option>
                       <option>Segoe UI</option>
@@ -623,7 +623,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                         execFormat('fontSize', map[e.target.value] || '2');
                       }}
                       aria-label="Font size"
-                      className="px-1.5 py-0.5 border border-[#80989B]/60 rounded bg-[#141742] text-[#FFFFFB] text-[11px]"
+                      className="px-1.5 py-0.5 border border-[#53727D] rounded bg-[#FFFFFF] text-[#0B0B0D] text-[11px]"
                     >
                       <option>8pt</option>
                       <option>10pt</option>
@@ -633,19 +633,19 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                     </select>
                   </div>
                   <div className="flex items-center gap-0.5">
-                    <button onClick={() => execFormat('bold')} className="p-1 rounded hover:bg-[#36455E] cursor-pointer" title="Bold" aria-label="Bold">
+                    <button onClick={() => execFormat('bold')} className="p-1 rounded hover:bg-[#DCE8EC] cursor-pointer" title="Bold" aria-label="Bold">
                       <Bold className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
-                    <button onClick={() => execFormat('italic')} className="p-1 rounded hover:bg-[#36455E] cursor-pointer" title="Italic" aria-label="Italic">
+                    <button onClick={() => execFormat('italic')} className="p-1 rounded hover:bg-[#DCE8EC] cursor-pointer" title="Italic" aria-label="Italic">
                       <Italic className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
-                    <button onClick={() => execFormat('underline')} className="p-1 rounded hover:bg-[#36455E] cursor-pointer" title="Underline" aria-label="Underline">
+                    <button onClick={() => execFormat('underline')} className="p-1 rounded hover:bg-[#DCE8EC] cursor-pointer" title="Underline" aria-label="Underline">
                       <Underline className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
-                    <button onClick={() => execFormat('strikeThrough')} className="p-1 rounded hover:bg-[#36455E] cursor-pointer" title="Strikethrough" aria-label="Strikethrough">
+                    <button onClick={() => execFormat('strikeThrough')} className="p-1 rounded hover:bg-[#DCE8EC] cursor-pointer" title="Strikethrough" aria-label="Strikethrough">
                       <Strikethrough className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
-                    <button onClick={() => execFormat('removeFormat')} className="p-1 rounded hover:bg-[#36455E] cursor-pointer" title="Clear formatting" aria-label="Clear formatting">
+                    <button onClick={() => execFormat('removeFormat')} className="p-1 rounded hover:bg-[#DCE8EC] cursor-pointer" title="Clear formatting" aria-label="Clear formatting">
                       <RemoveFormatting className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                     <input
@@ -672,26 +672,26 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                     />
                   </div>
                 </div>
-                <div className="text-[10px] text-center text-[#98AEB1] pt-0.5">Font</div>
+                <div className="text-[10px] text-center text-[#53727D] pt-0.5">Font</div>
               </div>
 
               {/* Alignment Group */}
-              <div className="flex flex-col justify-between pr-3 border-r border-[#3D4F69]">
+              <div className="flex flex-col justify-between pr-3 border-r border-[#C2D5DC]">
                 <div className="grid grid-cols-2 gap-0.5">
-                  <button onClick={() => execFormat('justifyLeft')} className="p-1 rounded hover:bg-[#36455E] cursor-pointer" title="Align left" aria-label="Align left">
+                  <button onClick={() => execFormat('justifyLeft')} className="p-1 rounded hover:bg-[#DCE8EC] cursor-pointer" title="Align left" aria-label="Align left">
                     <AlignLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
-                  <button onClick={() => execFormat('justifyCenter')} className="p-1 rounded hover:bg-[#36455E] cursor-pointer" title="Align center" aria-label="Align center">
+                  <button onClick={() => execFormat('justifyCenter')} className="p-1 rounded hover:bg-[#DCE8EC] cursor-pointer" title="Align center" aria-label="Align center">
                     <AlignCenter className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
-                  <button onClick={() => execFormat('justifyRight')} className="p-1 rounded hover:bg-[#36455E] cursor-pointer" title="Align right" aria-label="Align right">
+                  <button onClick={() => execFormat('justifyRight')} className="p-1 rounded hover:bg-[#DCE8EC] cursor-pointer" title="Align right" aria-label="Align right">
                     <AlignRight className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
-                  <button onClick={() => execFormat('justifyFull')} className="p-1 rounded hover:bg-[#36455E] cursor-pointer" title="Justify" aria-label="Justify">
+                  <button onClick={() => execFormat('justifyFull')} className="p-1 rounded hover:bg-[#DCE8EC] cursor-pointer" title="Justify" aria-label="Justify">
                     <AlignJustify className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
-                <div className="text-[10px] text-center text-[#98AEB1] pt-0.5">Alignment</div>
+                <div className="text-[10px] text-center text-[#53727D] pt-0.5">Alignment</div>
               </div>
 
               {/* Insert Group */}
@@ -699,44 +699,44 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                 <div className="flex items-center gap-0.5">
                   <button
                     onClick={() => setTableModalOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#36455E] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
                   >
-                    <Table className="w-4 h-4 mb-0.5 text-[#E6ECEE]" aria-hidden="true" />
+                    <Table className="w-4 h-4 mb-0.5 text-[#1E293B]" aria-hidden="true" />
                     <span>Table</span>
                   </button>
                   <button
                     onClick={() => setPicOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#36455E] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
                   >
-                    <ImageIcon className="w-4 h-4 text-[#5EC4D4] mb-0.5" aria-hidden="true" />
+                    <ImageIcon className="w-4 h-4 text-[#155E8A] mb-0.5" aria-hidden="true" />
                     <span>Picture</span>
                   </button>
                   <button
                     onClick={() => setLinkOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#36455E] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
                   >
-                    <Link2 className="w-4 h-4 text-[#5EC4D4] mb-0.5" aria-hidden="true" />
+                    <Link2 className="w-4 h-4 text-[#155E8A] mb-0.5" aria-hidden="true" />
                     <span>Link</span>
                   </button>
                   <button
                     onClick={() => setSocialOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#36455E] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
                   >
-                    <Share2 className="w-4 h-4 text-[#5EC4D4] mb-0.5" aria-hidden="true" />
+                    <Share2 className="w-4 h-4 text-[#155E8A] mb-0.5" aria-hidden="true" />
                     <span>Social link</span>
                   </button>
                   <button
                     onClick={() => setMeetingOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#36455E] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
                   >
-                    <Calendar className="w-4 h-4 text-[#E6ECEE] mb-0.5" aria-hidden="true" />
+                    <Calendar className="w-4 h-4 text-[#1E293B] mb-0.5" aria-hidden="true" />
                     <span>Meeting link</span>
                   </button>
                   <button
                     onClick={() => setSurveyOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#36455E] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
                   >
-                    <SmilePlus className="w-4 h-4 text-[#5EC4D4] mb-0.5" aria-hidden="true" />
+                    <SmilePlus className="w-4 h-4 text-[#155E8A] mb-0.5" aria-hidden="true" />
                     <span>One-click survey</span>
                   </button>
                   <button
@@ -744,9 +744,9 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                       setPlaceholderMenuOpen((v) => !v);
                       setCodeTwoMenuOpen(false);
                     }}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#36455E] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
                   >
-                    <UserCircle2 className="w-4 h-4 text-[#5EC4D4] mb-0.5" aria-hidden="true" />
+                    <UserCircle2 className="w-4 h-4 text-[#155E8A] mb-0.5" aria-hidden="true" />
                     <span>Placeholder &#9662;</span>
                   </button>
                   <button
@@ -754,42 +754,42 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                       setCodeTwoMenuOpen((v) => !v);
                       setPlaceholderMenuOpen(false);
                     }}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#36455E] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
                   >
-                    <span className="font-mono font-bold text-xs text-[#5EC4D4] leading-4">{'{Z2}'}</span>
+                    <span className="font-mono font-bold text-xs text-[#192F60] leading-4">{'{Z2}'}</span>
                     <span>ZedTwo attribs</span>
                   </button>
                   <button
                     onClick={() => setCondOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#36455E] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
                   >
-                    <span className="font-mono font-bold text-xs text-[#E6ECEE] leading-4">{'{*}'}</span>
+                    <span className="font-mono font-bold text-xs text-[#1E293B] leading-4">{'{*}'}</span>
                     <span>Conditional</span>
                   </button>
                   <button
                     onClick={wrapSelectionWithRT}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#36455E] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
                     title="Wrap selected text with {RT}...{/RT} so empty placeholders remove the whole label"
                   >
-                    <span className="font-mono font-bold text-xs text-[#FCA5A5] leading-4">{'{x}'}</span>
+                    <span className="font-mono font-bold text-xs text-[#B91C1C] leading-4">{'{x}'}</span>
                     <span>Remove if blank</span>
                   </button>
                   <button
                     onClick={() => setSnippetOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#36455E] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
                   >
-                    <Code2 className="w-4 h-4 text-[#5EC4D4] mb-0.5" aria-hidden="true" />
+                    <Code2 className="w-4 h-4 text-[#155E8A] mb-0.5" aria-hidden="true" />
                     <span>HTML snippet</span>
                   </button>
                 </div>
-                <div className="text-[10px] text-center text-[#98AEB1] pt-0.5">Insert</div>
+                <div className="text-[10px] text-center text-[#53727D] pt-0.5">Insert</div>
               </div>
             </>
           )}
 
           {activeTab === 'layout' && (
             <>
-              <div className="flex flex-col justify-between pr-3 border-r border-[#3D4F69]">
+              <div className="flex flex-col justify-between pr-3 border-r border-[#C2D5DC]">
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() =>
@@ -800,8 +800,8 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                     }
                     className={`px-3 py-1.5 rounded-md cursor-pointer transition-colors ${
                       draftRule.design.signaturePosition === 'under_latest_reply'
-                        ? 'bg-[#2792C3]/22 border border-[#33A6B8]/65 text-[#5EC4D4] font-semibold'
-                        : 'border border-transparent hover:bg-[#36455E]'
+                        ? 'bg-[#192F60] border border-[#192F60] text-[#F8FBF8] font-semibold'
+                        : 'border border-transparent hover:bg-[#DCE8EC]'
                     }`}
                   >
                     Under the latest reply
@@ -815,17 +815,17 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                     }
                     className={`px-3 py-1.5 rounded-md cursor-pointer transition-colors ${
                       draftRule.design.signaturePosition === 'very_bottom'
-                        ? 'bg-[#2792C3]/22 border border-[#33A6B8]/65 text-[#5EC4D4] font-semibold'
-                        : 'border border-transparent hover:bg-[#36455E]'
+                        ? 'bg-[#192F60] border border-[#192F60] text-[#F8FBF8] font-semibold'
+                        : 'border border-transparent hover:bg-[#DCE8EC]'
                     }`}
                   >
                     At the very bottom
                   </button>
                 </div>
-                <div className="text-[10px] text-center text-[#98AEB1] pt-0.5">Signature position</div>
+                <div className="text-[10px] text-center text-[#53727D] pt-0.5">Signature position</div>
               </div>
 
-              <div className="flex flex-col justify-between pr-3 border-r border-[#3D4F69]">
+              <div className="flex flex-col justify-between pr-3 border-r border-[#C2D5DC]">
                 <div className="flex items-center gap-1">
                   {(
                     [
@@ -840,22 +840,22 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                       onClick={() => switchSection(sec)}
                       className={`px-3 py-1.5 rounded-md cursor-pointer transition-colors ${
                         activeSection === sec
-                          ? 'bg-[#2792C3]/22 border border-[#33A6B8]/65 text-[#5EC4D4] font-semibold'
-                          : 'border border-transparent hover:bg-[#36455E]'
+                          ? 'bg-[#192F60] border border-[#192F60] text-[#F8FBF8] font-semibold'
+                          : 'border border-transparent hover:bg-[#DCE8EC]'
                       }`}
                     >
                       {lbl}
                     </button>
                   ))}
                 </div>
-                <div className="text-[10px] text-center text-[#98AEB1] pt-0.5">
+                <div className="text-[10px] text-center text-[#53727D] pt-0.5">
                   Edit email section (currently: {activeSection})
                 </div>
               </div>
 
-              <div className="flex flex-col justify-between pr-3 border-r border-[#3D4F69]">
+              <div className="flex flex-col justify-between pr-3 border-r border-[#C2D5DC]">
                 <div className="flex items-center gap-2 px-1">
-                  <span className="text-[#98AEB1]">Repeat rule:</span>
+                  <span className="text-[#53727D]">Repeat rule:</span>
                   <select
                     value={draftRule.design.sectionBehaviors[activeSection].repeatMode}
                     onChange={(e) => {
@@ -874,7 +874,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                         },
                       }));
                     }}
-                    className="px-2 py-1 border border-[#80989B]/60 rounded bg-[#141742] text-[#FFFFFB]"
+                    className="px-2 py-1 border border-[#53727D] rounded bg-[#FFFFFF] text-[#0B0B0D]"
                   >
                     <option value="every_email">Add to every email</option>
                     <option value="first_only">Add to the first email only</option>
@@ -886,7 +886,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                     </option>
                   </select>
                 </div>
-                <div className="text-[10px] text-center text-[#98AEB1] pt-0.5">Section settings</div>
+                <div className="text-[10px] text-center text-[#53727D] pt-0.5">Section settings</div>
               </div>
 
               <div className="flex flex-col justify-between">
@@ -894,47 +894,47 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                   onClick={() => setShowSampleThread((v) => !v)}
                   className={`px-3 py-1.5 rounded-md cursor-pointer transition-colors ${
                     showSampleThread
-                      ? 'bg-[#2792C3]/22 border border-[#33A6B8]/65 text-[#5EC4D4] font-semibold'
-                      : 'border border-transparent hover:bg-[#36455E]'
+                      ? 'bg-[#192F60] border border-[#192F60] text-[#F8FBF8] font-semibold'
+                      : 'border border-transparent hover:bg-[#DCE8EC]'
                   }`}
                 >
                   Show sample email thread
                 </button>
-                <div className="text-[10px] text-center text-[#98AEB1] pt-0.5">View</div>
+                <div className="text-[10px] text-center text-[#53727D] pt-0.5">View</div>
               </div>
             </>
           )}
 
           {activeTab === 'formatting' && (
             <div className="flex items-center gap-4">
-              <label className="flex items-center gap-1.5 text-[#E6ECEE]">
+              <label className="flex items-center gap-1.5 text-[#1E293B]">
                 Top margin (pt):
                 <input
                   type="number"
                   step="0.5"
                   value={marginTopPt}
                   onChange={(e) => setMarginTopPt(Number(e.target.value))}
-                  className="w-16 px-2 py-1 border border-[#80989B]/60 rounded bg-[#141742] text-[#FFFFFB] tabular-nums"
+                  className="w-16 px-2 py-1 border border-[#53727D] rounded bg-[#FFFFFF] text-[#0B0B0D] tabular-nums"
                 />
               </label>
-              <label className="flex items-center gap-1.5 text-[#E6ECEE]">
+              <label className="flex items-center gap-1.5 text-[#1E293B]">
                 Bottom margin (pt):
                 <input
                   type="number"
                   step="0.5"
                   value={marginBottomPt}
                   onChange={(e) => setMarginBottomPt(Number(e.target.value))}
-                  className="w-16 px-2 py-1 border border-[#80989B]/60 rounded bg-[#141742] text-[#FFFFFB] tabular-nums"
+                  className="w-16 px-2 py-1 border border-[#53727D] rounded bg-[#FFFFFF] text-[#0B0B0D] tabular-nums"
                 />
               </label>
-              <label className="flex items-center gap-1.5 text-[#E6ECEE]">
+              <label className="flex items-center gap-1.5 text-[#1E293B]">
                 Line spacing:
                 <input
                   type="number"
                   step="0.05"
                   value={lineSpacing}
                   onChange={(e) => setLineSpacing(Number(e.target.value))}
-                  className="w-16 px-2 py-1 border border-[#80989B]/60 rounded bg-[#141742] text-[#FFFFFB] tabular-nums"
+                  className="w-16 px-2 py-1 border border-[#53727D] rounded bg-[#FFFFFF] text-[#0B0B0D] tabular-nums"
                 />
               </label>
               <button
@@ -950,7 +950,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                     syncHtmlIntoSection(updated);
                   }
                 }}
-                className="px-3 py-1 bg-[#2792C3] hover:bg-[#33A6B8] text-[#17184B] font-bold rounded-md cursor-pointer transition-colors"
+                className="px-3 py-1 bg-[#192F60] hover:bg-[#234182] text-[#F8FBF8] font-bold rounded-md cursor-pointer transition-colors"
               >
                 Apply to Block
               </button>
@@ -960,44 +960,44 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
           {activeTab === 'table' && (
             <div className="flex items-center gap-3 flex-wrap">
               {!inTable && (
-                <span className="text-[#FCD34D] font-medium">
+                <span className="text-[#92400E] font-medium">
                   Click inside any signature table cell to enable cell editing:
                 </span>
               )}
-              <div className="flex items-center gap-1 border-r border-[#3D4F69] pr-2">
-                <button onClick={() => handleTableAction('delete_row')} className="px-2 py-1 hover:bg-[#36455E] rounded cursor-pointer">
+              <div className="flex items-center gap-1 border-r border-[#C2D5DC] pr-2">
+                <button onClick={() => handleTableAction('delete_row')} className="px-2 py-1 hover:bg-[#DCE8EC] rounded cursor-pointer">
                   Del row
                 </button>
-                <button onClick={() => handleTableAction('delete_col')} className="px-2 py-1 hover:bg-[#36455E] rounded cursor-pointer">
+                <button onClick={() => handleTableAction('delete_col')} className="px-2 py-1 hover:bg-[#DCE8EC] rounded cursor-pointer">
                   Del col
                 </button>
-                <button onClick={() => handleTableAction('delete_table')} className="px-2 py-1 hover:bg-[#232B45] text-[#FCA5A5] rounded cursor-pointer">
+                <button onClick={() => handleTableAction('delete_table')} className="px-2 py-1 hover:bg-[#FEE2E2] text-[#991B1B] rounded cursor-pointer">
                   Del table
                 </button>
               </div>
-              <div className="flex items-center gap-1 border-r border-[#3D4F69] pr-2">
-                <button onClick={() => handleTableAction('insert_above')} className="px-2 py-1 hover:bg-[#36455E] rounded cursor-pointer">
+              <div className="flex items-center gap-1 border-r border-[#C2D5DC] pr-2">
+                <button onClick={() => handleTableAction('insert_above')} className="px-2 py-1 hover:bg-[#DCE8EC] rounded cursor-pointer">
                   + Above
                 </button>
-                <button onClick={() => handleTableAction('insert_below')} className="px-2 py-1 hover:bg-[#36455E] rounded cursor-pointer">
+                <button onClick={() => handleTableAction('insert_below')} className="px-2 py-1 hover:bg-[#DCE8EC] rounded cursor-pointer">
                   + Below
                 </button>
-                <button onClick={() => handleTableAction('insert_left')} className="px-2 py-1 hover:bg-[#36455E] rounded cursor-pointer">
+                <button onClick={() => handleTableAction('insert_left')} className="px-2 py-1 hover:bg-[#DCE8EC] rounded cursor-pointer">
                   + Left
                 </button>
-                <button onClick={() => handleTableAction('insert_right')} className="px-2 py-1 hover:bg-[#36455E] rounded cursor-pointer">
+                <button onClick={() => handleTableAction('insert_right')} className="px-2 py-1 hover:bg-[#DCE8EC] rounded cursor-pointer">
                   + Right
                 </button>
               </div>
-              <div className="flex items-center gap-1 border-r border-[#3D4F69] pr-2">
+              <div className="flex items-center gap-1 border-r border-[#C2D5DC] pr-2">
                 <input
                   type="number"
                   value={cellWidthPx}
                   onChange={(e) => setCellWidthPx(Number(e.target.value))}
                   aria-label="Cell width pixels"
-                  className="w-14 px-1.5 py-0.5 border border-[#80989B]/60 rounded bg-[#141742] text-[#FFFFFB] tabular-nums"
+                  className="w-14 px-1.5 py-0.5 border border-[#53727D] rounded bg-[#FFFFFF] text-[#0B0B0D] tabular-nums"
                 />
-                <button onClick={() => handleTableAction('set_width')} className="px-2 py-1 bg-[#232B45] hover:bg-[#36455E] border border-[#80989B]/60 rounded cursor-pointer">
+                <button onClick={() => handleTableAction('set_width')} className="px-2 py-1 bg-[#FFFFFF] hover:bg-[#DCE8EC] border border-[#53727D] text-[#0B0B0D] rounded cursor-pointer">
                   Width px
                 </button>
                 <input
@@ -1005,26 +1005,26 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                   value={cellPaddingPx}
                   onChange={(e) => setCellPaddingPx(Number(e.target.value))}
                   aria-label="Cell padding pixels"
-                  className="w-12 px-1.5 py-0.5 border border-[#80989B]/60 rounded bg-[#141742] text-[#FFFFFB] tabular-nums"
+                  className="w-12 px-1.5 py-0.5 border border-[#53727D] rounded bg-[#FFFFFF] text-[#0B0B0D] tabular-nums"
                 />
-                <button onClick={() => handleTableAction('set_padding')} className="px-2 py-1 bg-[#232B45] hover:bg-[#36455E] border border-[#80989B]/60 rounded cursor-pointer">
+                <button onClick={() => handleTableAction('set_padding')} className="px-2 py-1 bg-[#FFFFFF] hover:bg-[#DCE8EC] border border-[#53727D] text-[#0B0B0D] rounded cursor-pointer">
                   Pad px
                 </button>
               </div>
               <div className="flex items-center gap-1">
-                <button onClick={() => handleTableAction('align_top_left')} className="px-1.5 py-0.5 border border-[#80989B]/60 bg-[#232B45] hover:bg-[#36455E] rounded cursor-pointer">
+                <button onClick={() => handleTableAction('align_top_left')} className="px-1.5 py-0.5 border border-[#53727D] bg-[#FFFFFF] hover:bg-[#DCE8EC] rounded cursor-pointer">
                   Top-L
                 </button>
-                <button onClick={() => handleTableAction('align_middle_center')} className="px-1.5 py-0.5 border border-[#80989B]/60 bg-[#232B45] hover:bg-[#36455E] rounded cursor-pointer">
+                <button onClick={() => handleTableAction('align_middle_center')} className="px-1.5 py-0.5 border border-[#53727D] bg-[#FFFFFF] hover:bg-[#DCE8EC] rounded cursor-pointer">
                   Mid-C
                 </button>
-                <button onClick={() => handleTableAction('align_bottom_right')} className="px-1.5 py-0.5 border border-[#80989B]/60 bg-[#232B45] hover:bg-[#36455E] rounded cursor-pointer">
+                <button onClick={() => handleTableAction('align_bottom_right')} className="px-1.5 py-0.5 border border-[#53727D] bg-[#FFFFFF] hover:bg-[#DCE8EC] rounded cursor-pointer">
                   Bot-R
                 </button>
-                <button onClick={() => handleTableAction('toggle_cell_border')} className="px-2 py-0.5 border border-[#80989B]/60 bg-[#232B45] hover:bg-[#36455E] rounded cursor-pointer">
+                <button onClick={() => handleTableAction('toggle_cell_border')} className="px-2 py-0.5 border border-[#53727D] bg-[#FFFFFF] hover:bg-[#DCE8EC] rounded cursor-pointer">
                   Cell border
                 </button>
-                <button onClick={() => handleTableAction('toggle_table_border')} className="px-2 py-0.5 border border-[#80989B]/60 bg-[#232B45] hover:bg-[#36455E] rounded cursor-pointer">
+                <button onClick={() => handleTableAction('toggle_table_border')} className="px-2 py-0.5 border border-[#53727D] bg-[#FFFFFF] hover:bg-[#DCE8EC] rounded cursor-pointer">
                   Table border
                 </button>
                 <input
@@ -1034,7 +1034,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                   aria-label="Cell shade color"
                   className="w-5 h-5 cursor-pointer bg-transparent border-0"
                 />
-                <button onClick={() => handleTableAction('set_shade')} className="px-2 py-0.5 border border-[#80989B]/60 bg-[#232B45] hover:bg-[#36455E] rounded cursor-pointer">
+                <button onClick={() => handleTableAction('set_shade')} className="px-2 py-0.5 border border-[#53727D] bg-[#FFFFFF] hover:bg-[#DCE8EC] rounded cursor-pointer">
                   Shade
                 </button>
               </div>
@@ -1045,19 +1045,19 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setCondOpen(true)}
-                className="px-3 py-1.5 bg-[#2792C3] hover:bg-[#33A6B8] text-[#17184B] rounded-md font-bold cursor-pointer transition-colors"
+                className="px-3 py-1.5 bg-[#192F60] hover:bg-[#234182] text-[#F8FBF8] rounded-md font-bold cursor-pointer transition-colors"
               >
                 Manage Conditional Placeholders
               </button>
               <button
                 onClick={() => restoreSelectionAndInsertHtml('{Photo}')}
-                className="px-3 py-1.5 border border-[#80989B]/60 bg-[#232B45] hover:bg-[#36455E] text-[#FFFFFB] rounded-md cursor-pointer transition-colors"
+                className="px-3 py-1.5 border border-[#53727D] bg-[#FFFFFF] hover:bg-[#DCE8EC] text-[#0B0B0D] rounded-md cursor-pointer transition-colors"
               >
                 Insert {'{Photo}'}
               </button>
               <button
                 onClick={() => restoreSelectionAndInsertHtml('{QR Code}')}
-                className="px-3 py-1.5 border border-[#80989B]/60 bg-[#232B45] hover:bg-[#36455E] text-[#FFFFFB] rounded-md cursor-pointer transition-colors"
+                className="px-3 py-1.5 border border-[#53727D] bg-[#FFFFFF] hover:bg-[#DCE8EC] text-[#0B0B0D] rounded-md cursor-pointer transition-colors"
               >
                 Insert {'{QR Code}'} vCard
               </button>
@@ -1069,13 +1069,13 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
         {templateMenuOpen && (
           <>
             <div className="fixed inset-0 z-30" onClick={() => setTemplateMenuOpen(false)} />
-            <div className="absolute left-6 top-36 w-56 bg-[#2B374B] border border-[#80989B]/70 rounded-lg shadow-2xl py-1.5 z-40 text-xs text-[#FFFFFB]">
+            <div className="absolute left-6 top-36 w-56 bg-[#FFFFFF] border border-[#53727D]/70 rounded-lg shadow-xl py-1.5 z-40 text-xs text-[#0B0B0D]">
               <button
                 onClick={() => {
                   setTemplateMenuOpen(false);
                   setTemplatesOpen(true);
                 }}
-                className="w-full text-left px-3 py-2 hover:bg-[#36455E] cursor-pointer"
+                className="w-full text-left px-3 py-2 hover:bg-[#EBF3F5] cursor-pointer"
               >
                 Open template library...
               </button>
@@ -1084,11 +1084,11 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                   setTemplateMenuOpen(false);
                   setSaveTplPrompt(true);
                 }}
-                className="w-full text-left px-3 py-2 hover:bg-[#36455E] cursor-pointer"
+                className="w-full text-left px-3 py-2 hover:bg-[#EBF3F5] cursor-pointer"
               >
                 Save as custom template...
               </button>
-              <label className="block px-3 py-2 hover:bg-[#36455E] cursor-pointer">
+              <label className="block px-3 py-2 hover:bg-[#EBF3F5] cursor-pointer">
                 Load from HTML file...
                 <input
                   type="file"
@@ -1113,7 +1113,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                     'text/html;charset=utf-8'
                   );
                 }}
-                className="w-full text-left px-3 py-2 hover:bg-[#36455E] cursor-pointer"
+                className="w-full text-left px-3 py-2 hover:bg-[#EBF3F5] cursor-pointer"
               >
                 Save as HTML file
               </button>
@@ -1124,8 +1124,8 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
         {placeholderMenuOpen && (
           <>
             <div className="fixed inset-0 z-30" onClick={() => setPlaceholderMenuOpen(false)} />
-            <div className="absolute right-44 top-36 w-72 max-h-80 overflow-y-auto bg-[#2B374B] border border-[#80989B]/70 rounded-lg shadow-2xl p-2 z-40 text-xs text-[#FFFFFB]">
-              <div className="font-bold text-[#98AEB1] uppercase text-[10px] px-2 py-1">
+            <div className="absolute right-44 top-36 w-72 max-h-80 overflow-y-auto bg-[#FFFFFF] border border-[#53727D]/70 rounded-lg shadow-xl p-2 z-40 text-xs text-[#0B0B0D]">
+              <div className="font-bold text-[#53727D] uppercase text-[10px] px-2 py-1">
                 Message Sender (Directory)
               </div>
               <div className="grid grid-cols-2 gap-0.5 mb-2">
@@ -1136,13 +1136,13 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                       setPlaceholderMenuOpen(false);
                       restoreSelectionAndInsertHtml(`{${p}}`);
                     }}
-                    className="text-left px-2 py-1 hover:bg-[#36455E] text-[#E6ECEE] hover:text-[#FFFFFB] rounded cursor-pointer truncate"
+                    className="text-left px-2 py-1 hover:bg-[#EBF3F5] text-[#1E293B] hover:text-[#192F60] rounded cursor-pointer truncate"
                   >
                     {p}
                   </button>
                 ))}
               </div>
-              <div className="font-bold text-[#98AEB1] uppercase text-[10px] px-2 py-1 border-t border-[#3D4F69]">
+              <div className="font-bold text-[#53727D] uppercase text-[10px] px-2 py-1 border-t border-[#C2D5DC]">
                 Message Properties &amp; Other
               </div>
               {[
@@ -1159,7 +1159,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                     setPlaceholderMenuOpen(false);
                     restoreSelectionAndInsertHtml(`{${p}}`);
                   }}
-                  className="w-full text-left px-2 py-1 hover:bg-[#36455E] text-[#E6ECEE] hover:text-[#FFFFFB] rounded cursor-pointer"
+                  className="w-full text-left px-2 py-1 hover:bg-[#EBF3F5] text-[#1E293B] hover:text-[#192F60] rounded cursor-pointer"
                 >
                   {p}
                 </button>
@@ -1171,8 +1171,8 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
         {codeTwoMenuOpen && (
           <>
             <div className="fixed inset-0 z-30" onClick={() => setCodeTwoMenuOpen(false)} />
-            <div className="absolute right-24 top-36 w-64 bg-[#2B374B] border border-[#80989B]/70 rounded-lg shadow-2xl p-2 z-40 text-xs space-y-1 text-[#FFFFFB]">
-              <div className="font-bold text-[#5EC4D4] text-[10px] uppercase px-2 py-1">
+            <div className="absolute right-24 top-36 w-64 bg-[#FFFFFF] border border-[#53727D]/70 rounded-lg shadow-xl p-2 z-40 text-xs space-y-1 text-[#0B0B0D]">
+              <div className="font-bold text-[#192F60] text-[10px] uppercase px-2 py-1">
                 ZedTwo Custom Attributes
               </div>
               {customCodeTwoAttrs.map((ca) => (
@@ -1182,10 +1182,10 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                     setCodeTwoMenuOpen(false);
                     restoreSelectionAndInsertHtml(ca.placeholderTag);
                   }}
-                  className="w-full text-left px-2 py-1.5 hover:bg-[#36455E] rounded cursor-pointer flex justify-between"
+                  className="w-full text-left px-2 py-1.5 hover:bg-[#EBF3F5] rounded cursor-pointer flex justify-between"
                 >
                   <span>{ca.label}</span>
-                  <span className="font-mono text-[#5EC4D4]">{ca.placeholderTag}</span>
+                  <span className="font-mono text-[#155E8A]">{ca.placeholderTag}</span>
                 </button>
               ))}
             </div>
@@ -1193,21 +1193,21 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
         )}
 
         {/* Main Editable Signature Canvas Studio */}
-        <div className="flex-1 overflow-y-auto bg-[#17184B] p-6">
+        <div className="flex-1 overflow-y-auto bg-[#F8FBF8] p-6">
           <div className="max-w-4xl mx-auto space-y-3">
-            <div className="flex items-center justify-between text-[11px] text-[#98AEB1]">
+            <div className="flex items-center justify-between text-[11px] text-[#53727D]">
               <span>
                 {formatMode === 'html'
                   ? 'Email-safe HTML canvas (rendered on white client paper)'
                   : 'Plain-text fallback buffer'}
               </span>
-              <span className="font-mono text-[#98AEB1]">
+              <span className="font-mono text-[#53727D]">
                 Section: {activeSection}
               </span>
             </div>
 
             {formatMode === 'html' ? (
-              <div className="bg-white text-[#111827] rounded-xl border border-[#80989B]/70 shadow-2xl p-6 space-y-4">
+              <div className="bg-white text-[#111827] rounded-xl border border-[#53727D]/70 shadow-lg p-6 space-y-4">
                 {showSampleThread && (
                   <div className="p-3 rounded-lg border border-gray-200 bg-gray-50 text-xs text-gray-600 space-y-1">
                     <div>
@@ -1238,7 +1238,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                   }}
                   onKeyUp={captureSelection}
                   onMouseUp={captureSelection}
-                  className="editor-canvas min-h-[260px] p-4 border border-gray-200 rounded-lg focus:outline-none focus:border-[#2792C3] bg-white text-[#111827]"
+                  className="editor-canvas min-h-[260px] p-4 border border-gray-200 rounded-lg focus:outline-none focus:border-[#192F60] bg-white text-[#111827]"
                 />
 
                 {showSampleThread && (
@@ -1264,7 +1264,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                 }}
                 rows={14}
                 placeholder="Plain text signature version..."
-                className="zt-input w-full p-4 font-mono text-xs bg-[#141742] text-[#E6ECEE]"
+                className="zt-input w-full p-4 font-mono text-xs bg-[#FFFFFF] text-[#0B0B0D]"
               />
             )}
           </div>
@@ -1356,12 +1356,12 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
       )}
 
       {tableModalOpen && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
-          <div className="zt-card-elevated shadow-2xl w-80 p-5 space-y-3 text-xs text-[#FFFFFB]">
-            <h4 className="font-bold text-sm text-[#FFFFFB]">Insert table</h4>
+        <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+          <div className="zt-card-elevated shadow-2xl w-80 p-5 space-y-3 text-xs text-[#0B0B0D]">
+            <h4 className="font-bold text-sm text-[#0B0B0D]">Insert table</h4>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-semibold text-[#E6ECEE] mb-1">Rows</label>
+                <label className="block font-semibold text-[#1E293B] mb-1">Rows</label>
                 <input
                   type="number"
                   min={1}
@@ -1372,7 +1372,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block font-semibold text-[#E6ECEE] mb-1">Columns</label>
+                <label className="block font-semibold text-[#1E293B] mb-1">Columns</label>
                 <input
                   type="number"
                   min={1}
@@ -1412,14 +1412,14 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
       )}
 
       {snippetOpen && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
-          <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-3 text-xs text-[#FFFFFB]">
-            <h4 className="font-bold text-sm text-[#FFFFFB]">Insert HTML snippet</h4>
+        <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+          <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-3 text-xs text-[#0B0B0D]">
+            <h4 className="font-bold text-sm text-[#0B0B0D]">Insert HTML snippet</h4>
             <textarea
               rows={5}
               value={snippetCode}
               onChange={(e) => setSnippetCode(e.target.value)}
-              placeholder='<div style="color:#2792C3;">Custom HTML block</div>'
+              placeholder='<div style="color:#192F60;">Custom HTML block</div>'
               className="zt-input w-full p-2.5 font-mono text-xs"
             />
             <div className="flex justify-end gap-2">
@@ -1442,9 +1442,9 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
       )}
 
       {saveTplPrompt && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
-          <div className="zt-card-elevated shadow-2xl w-96 p-5 space-y-3 text-xs text-[#FFFFFB]">
-            <h4 className="font-bold text-sm text-[#FFFFFB]">Save as custom template</h4>
+        <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+          <div className="zt-card-elevated shadow-2xl w-96 p-5 space-y-3 text-xs text-[#0B0B0D]">
+            <h4 className="font-bold text-sm text-[#0B0B0D]">Save as custom template</h4>
             <input
               value={newTplName}
               onChange={(e) => setNewTplName(e.target.value)}

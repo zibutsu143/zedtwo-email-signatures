@@ -302,12 +302,24 @@ surveysRouter.get('/survey/:surveyId/rate', (req, res) => {
   };
   saveSurveyResponse(db, response);
 
+  const badgeBg =
+    response.sentiment === 'positive'
+      ? '#DCFCE7'
+      : response.sentiment === 'neutral'
+      ? '#FEF3C7'
+      : '#FEE2E2';
   const badgeColor =
     response.sentiment === 'positive'
-      ? '#6EE7B7'
+      ? '#166534'
       : response.sentiment === 'neutral'
-      ? '#FCD34D'
-      : '#FCA5A5';
+      ? '#92400E'
+      : '#991B1B';
+  const badgeBorder =
+    response.sentiment === 'positive'
+      ? 'rgba(21,128,61,0.4)'
+      : response.sentiment === 'neutral'
+      ? 'rgba(180,83,9,0.4)'
+      : 'rgba(185,28,28,0.4)';
 
   res.send(`<!doctype html>
 <html lang="en">
@@ -316,15 +328,15 @@ surveysRouter.get('/survey/:surveyId/rate', (req, res) => {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>${escapeHtml(survey.thankYou.title)}</title>
   <style>
-    body { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; background: #17184B; margin: 0; padding: 32px 16px; color: #FFFFFB; }
-    .card { max-width: 520px; margin: 24px auto; background: #2B374B; border: 1px solid #80989B; border-radius: 12px; padding: 32px; box-shadow: 0 12px 32px rgba(10,11,38,0.45); text-align: center; }
-    .pill { display: inline-block; padding: 6px 14px; border-radius: 999px; background: #232B45; border: 1px solid ${badgeColor}; color: ${badgeColor}; font-weight: 600; font-size: 13px; margin-bottom: 16px; }
-    h1 { font-size: 22px; margin: 0 0 10px; color: #FFFFFB; }
-    p { font-size: 14px; color: #E6ECEE; line-height: 1.55; margin: 0 0 20px; }
-    textarea { width: 100%; min-height: 92px; padding: 10px 12px; background: #141742; color: #FFFFFB; border: 1px solid #80989B; border-radius: 8px; font-family: inherit; font-size: 14px; box-sizing: border-box; margin-bottom: 12px; }
-    textarea:focus { outline: 2px solid #33A6B8; outline-offset: 1px; }
-    button { background: #2792C3; color: #17184B; border: 1px solid #33A6B8; border-radius: 8px; padding: 10px 18px; font-size: 14px; font-weight: 700; cursor: pointer; }
-    button:hover { background: #33A6B8; }
+    body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; background: #F8FBF8; margin: 0; padding: 32px 16px; color: #0B0B0D; }
+    .card { max-width: 520px; margin: 24px auto; background: #EBF3F5; border: 1px solid #C2D5DC; border-radius: 12px; padding: 32px; box-shadow: 0 12px 28px rgba(25,47,96,0.12); text-align: center; }
+    .pill { display: inline-block; padding: 6px 14px; border-radius: 999px; background: ${badgeBg}; border: 1px solid ${badgeBorder}; color: ${badgeColor}; font-weight: 600; font-size: 13px; margin-bottom: 16px; }
+    h1 { font-size: 22px; margin: 0 0 10px; color: #0B0B0D; }
+    p { font-size: 14px; color: #1E293B; line-height: 1.55; margin: 0 0 20px; }
+    textarea { width: 100%; min-height: 92px; padding: 10px 12px; background: #FFFFFF; color: #0B0B0D; border: 1px solid #53727D; border-radius: 8px; font-family: inherit; font-size: 14px; box-sizing: border-box; margin-bottom: 12px; }
+    textarea:focus { outline: 2px solid #192F60; outline-offset: 1px; }
+    button { background: #192F60; color: #F8FBF8; border: 1px solid #192F60; border-radius: 8px; padding: 10px 18px; font-size: 14px; font-weight: 700; cursor: pointer; }
+    button:hover { background: #234182; }
   </style>
 </head>
 <body>
@@ -342,7 +354,7 @@ surveysRouter.get('/survey/:surveyId/rate', (req, res) => {
         ? `<form method="POST" action="/survey/${encodeURIComponent(survey.id)}/comment/${encodeURIComponent(
             response.id
           )}">
-            <p style="text-align:left;font-weight:600;color:#E6ECEE;margin-bottom:8px;">${escapeHtml(
+            <p style="text-align:left;font-weight:600;color:#1E293B;margin-bottom:8px;">${escapeHtml(
               survey.thankYou.commentPrompt
             )}</p>
             <textarea name="comment" placeholder="Write your feedback here..."></textarea>
@@ -366,12 +378,12 @@ surveysRouter.post('/survey/:surveyId/comment/:responseId', (req, res) => {
   res.send(`<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8" /><title>Comment Saved</title>
-<style>body{font-family:"Plus Jakarta Sans",-apple-system,Arial,sans-serif;background:#17184B;color:#FFFFFB;padding:48px 16px;text-align:center;}.card{max-width:460px;margin:0 auto;background:#2B374B;border-radius:12px;padding:32px;border:1px solid #80989B;}</style>
+<style>body{font-family:"Inter",-apple-system,Arial,sans-serif;background:#F8FBF8;color:#0B0B0D;padding:48px 16px;text-align:center;}.card{max-width:460px;margin:0 auto;background:#EBF3F5;border-radius:12px;padding:32px;border:1px solid #C2D5DC;box-shadow:0 12px 28px rgba(25,47,96,0.12);}</style>
 </head>
 <body>
   <div class="card">
-    <h2 style="color:#6EE7B7;margin-top:0;">Feedback Received!</h2>
-    <p style="color:#E6ECEE;">Thank you for adding your comment. It is now visible in ZedTwo Insights.</p>
+    <h2 style="color:#166534;margin-top:0;">Feedback Received!</h2>
+    <p style="color:#1E293B;">Thank you for adding your comment. It is now visible in ZedTwo Insights.</p>
   </div>
 </body>
 </html>`);
