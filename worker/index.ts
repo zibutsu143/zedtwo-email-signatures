@@ -1439,21 +1439,27 @@ app.get('/outlook-addin/manifest.xml', async (c) => {
   return c.body(xml, 200, {
     'Content-Type': 'application/xml; charset=utf-8',
     'Content-Disposition': 'attachment; filename="zedtwo-mail-addin-manifest.xml"',
+    'Cache-Control': 'no-store, max-age=0, must-revalidate',
   });
 });
 
 app.get('/outlook-addin/taskpane', (c) => {
   const isPreview = c.req.query('preview') === '1';
-  return c.html(renderOutlookTaskpaneHtml(getBaseUrl(c.req.url), isPreview));
+  return c.html(renderOutlookTaskpaneHtml(getBaseUrl(c.req.url), isPreview), 200, {
+    'Cache-Control': 'no-store, max-age=0, must-revalidate',
+  });
 });
 
 app.get('/outlook-addin/commands.html', (c) => {
-  return c.html(renderOutlookCommandsHtml(getBaseUrl(c.req.url)));
+  return c.html(renderOutlookCommandsHtml(getBaseUrl(c.req.url)), 200, {
+    'Cache-Control': 'no-store, max-age=0, must-revalidate',
+  });
 });
 
 app.get('/outlook-addin/autorun.js', (c) => {
   return c.body(renderOutlookAutorunJs(getBaseUrl(c.req.url)), 200, {
     'Content-Type': 'application/javascript; charset=utf-8',
+    'Cache-Control': 'no-store, max-age=0, must-revalidate',
   });
 });
 
@@ -1476,7 +1482,9 @@ app.get('/outlook-addin/icon-80.png', () =>
 );
 
 app.get('/.well-known/microsoft-officeaddins-allowed.json', (c) =>
-  c.json(generateOutlookWellKnownJson(getBaseUrl(c.req.url)))
+  c.json(generateOutlookWellKnownJson(getBaseUrl(c.req.url)), 200, {
+    'Cache-Control': 'no-store, max-age=0, must-revalidate',
+  })
 );
 
 app.post('/api/outlook-addin/compose-signature', async (c) => {

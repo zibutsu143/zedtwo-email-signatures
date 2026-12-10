@@ -275,6 +275,7 @@ deliveryRouter.get('/outlook-addin/manifest.xml', (req, res) => {
   const xml = generateOutlookManifestXml(baseUrl, tenant);
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="zedtwo-mail-addin-manifest.xml"');
+  res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate');
   res.send(xml);
 });
 
@@ -282,18 +283,21 @@ deliveryRouter.get('/outlook-addin/taskpane', (req, res) => {
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   const isPreview = req.query.preview === '1';
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate');
   res.send(renderOutlookTaskpaneHtml(baseUrl, isPreview));
 });
 
 deliveryRouter.get('/outlook-addin/commands.html', (req, res) => {
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate');
   res.send(renderOutlookCommandsHtml(baseUrl));
 });
 
 deliveryRouter.get('/outlook-addin/autorun.js', (req, res) => {
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate');
   res.send(renderOutlookAutorunJs(baseUrl));
 });
 
@@ -307,6 +311,7 @@ deliveryRouter.get('/outlook-addin/icon-:size.png', (req, res) => {
 
 deliveryRouter.get('/.well-known/microsoft-officeaddins-allowed.json', (req, res) => {
   const baseUrl = `${req.protocol}://${req.get('host')}`;
+  res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate');
   res.json(generateOutlookWellKnownJson(baseUrl));
 });
 

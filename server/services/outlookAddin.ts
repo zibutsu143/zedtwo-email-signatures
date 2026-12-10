@@ -361,8 +361,11 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
     runSignatureHandler(event, false);
   }
 
+  var handlersRegistered = false;
   function registerHandlers() {
+    if (handlersRegistered) return;
     if (typeof Office !== 'undefined' && Office.actions && Office.actions.associate) {
+      handlersRegistered = true;
       Office.actions.associate('onNewMessageComposeHandler', onNewMessageComposeHandler);
       Office.actions.associate('onRecipientsChangedHandler', onRecipientsChangedHandler);
     }
