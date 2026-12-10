@@ -141,8 +141,11 @@ export function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f3f4f6] text-sm text-gray-700">
-        Loading ZedTwo Email Signatures Studio...
+      <div className="min-h-screen flex items-center justify-center bg-[#080b11] text-slate-200 text-sm">
+        <div className="flex items-center gap-3 rounded-xl border border-[#232d3f] bg-[#131a26] px-5 py-3.5 shadow-xl">
+          <span className="h-2.5 w-2.5 rounded-full bg-blue-500 animate-pulse" />
+          <span className="font-medium tracking-tight">Loading ZedTwo Email Signatures Studio...</span>
+        </div>
       </div>
     );
   }

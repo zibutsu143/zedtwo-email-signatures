@@ -1,13 +1,57 @@
 @import "tailwindcss";
 
+:root {
+  --zt-bg: #080b11;
+  --zt-surface-1: #0d121b;
+  --zt-surface-2: #131a26;
+  --zt-surface-3: #192233;
+  --zt-surface-hover: #1f2a3e;
+  --zt-border: #232d3f;
+  --zt-border-strong: #313f59;
+  --zt-text: #f8fafc;
+  --zt-text-secondary: #cbd5e1;
+  --zt-text-muted: #94a3b8;
+  --zt-accent: #2563eb;
+  --zt-accent-hover: #3b82f6;
+  color-scheme: dark;
+}
+
 @layer base {
+  html,
   body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #f3f4f6;
-    color: #111827;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--zt-bg);
+    color: var(--zt-text);
   }
 
-  /* Keep inline images inside email signature anchors/paragraphs horizontal (overriding Preflight block) */
+  code,
+  pre,
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
+  }
+
+  /* Custom sleek dark scrollbars */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0d121b;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #27344a;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3b4f6e;
+  }
+
+  /* Keep inline images inside email signature anchors/paragraphs horizontal */
   a > img,
   [data-zedtwo-visible] img,
   [data-codetwo-visible] img,
@@ -17,7 +61,118 @@
   }
 }
 
-/* Signature Editor visual gridlines for table layouts (visible only inside the editor canvas) */
+@layer components {
+  .zt-card {
+    background-color: var(--zt-surface-2);
+    border: 1px solid var(--zt-border);
+    border-radius: 0.75rem;
+    box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.65);
+  }
+
+  .zt-card-elevated {
+    background-color: var(--zt-surface-3);
+    border: 1px solid var(--zt-border-strong);
+    border-radius: 0.75rem;
+  }
+
+  .zt-input {
+    width: 100%;
+    background-color: #090d14;
+    border: 1px solid var(--zt-border-strong);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8125rem;
+    color: var(--zt-text);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  .zt-input::placeholder {
+    color: #64748b;
+  }
+  .zt-input:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22);
+  }
+
+  .zt-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    background-color: #2563eb;
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 0.75rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 0.5rem;
+    border: 1px solid rgba(96, 165, 250, 0.35);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+    cursor: pointer;
+  }
+  .zt-btn-primary:hover:not(:disabled) {
+    background-color: #1d4ed8;
+    border-color: rgba(147, 197, 253, 0.45);
+  }
+  .zt-btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .zt-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    background-color: var(--zt-surface-3);
+    color: #e2e8f0;
+    font-weight: 600;
+    font-size: 0.75rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--zt-border-strong);
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    cursor: pointer;
+  }
+  .zt-btn-secondary:hover:not(:disabled) {
+    background-color: var(--zt-surface-hover);
+    border-color: #475569;
+    color: #ffffff;
+  }
+  .zt-btn-secondary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .zt-table-wrap {
+    background-color: var(--zt-surface-2);
+    border: 1px solid var(--zt-border);
+    border-radius: 0.75rem;
+    overflow: hidden;
+  }
+  .zt-table-head {
+    background-color: #0d121b;
+    border-bottom: 1px solid var(--zt-border);
+    color: #94a3b8;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Signature Editor visual gridlines for table layouts (always framed on light email paper) */
 .editor-canvas table td,
 .editor-canvas table th {
   outline: 1px dashed #9ca3af;
@@ -31,15 +186,17 @@
   background-color: rgba(37, 99, 235, 0.08);
 }
 
-/* Subtle miniature signature thumbnail scaling */
+/* Miniature email signature preview sheet (white email canvas framed cleanly in dark UI) */
 .sig-thumb-box {
-  width: 170px;
-  height: 76px;
+  width: 186px;
+  height: 82px;
   overflow: hidden;
-  border: 1px solid #e5e7eb;
-  border-radius: 4px;
+  border: 1px solid #313f59;
+  border-radius: 0.5rem;
   background: #ffffff;
+  color: #111827;
   position: relative;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08);
 }
 
 .sig-thumb-inner {

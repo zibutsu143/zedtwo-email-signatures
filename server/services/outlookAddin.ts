@@ -640,24 +640,34 @@ export function renderOutlookTaskpaneHtml(baseUrl: string, isPreview = false): s
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>ZedTwo — Mail Client Add-in</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   ${officeHeadScript}
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; margin: 0; background: #f3f4f6; color: #111827; }
-    header { background: #0b0e14; color: #fff; padding: 12px 14px; border-bottom: 3px solid #2563eb; display: flex; justify-content: space-between; align-items: center; }
+    :root { color-scheme: dark; }
+    body { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; margin: 0; background: #080b11; color: #f8fafc; }
+    header { background: #0d121b; color: #f8fafc; padding: 12px 14px; border-bottom: 1px solid #232d3f; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .brand { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; color: #f8fafc; white-space: nowrap; }
+    .brand-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 999px; background: #3b82f6; box-shadow: 0 0 8px rgba(59,130,246,0.75); }
+    .badge { font-size: 10.5px; font-weight: 600; color: #93c5fd; background: rgba(37,99,235,0.16); border: 1px solid rgba(59,130,246,0.35); padding: 3px 8px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
     .wrap { padding: 14px; }
-    .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
-    label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 4px; }
-    select, input { width: 100%; padding: 7px 9px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; box-sizing: border-box; margin-bottom: 10px; }
-    .preview { border: 1px dashed #9ca3af; padding: 10px; border-radius: 6px; background: #fff; overflow-x: auto; }
-    .btn { background: #2563eb; color: #fff; border: 0; border-radius: 6px; padding: 9px 12px; font-weight: 600; cursor: pointer; width: 100%; font-size: 13px; }
+    .card { background: #131a26; border: 1px solid #232d3f; border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+    label { display: block; font-size: 11px; font-weight: 600; color: #cbd5e1; margin-bottom: 5px; }
+    select, input, button { font-family: inherit; }
+    select, input { width: 100%; padding: 8px 10px; background: #080b11; color: #f8fafc; border: 1px solid #313f59; border-radius: 7px; font-size: 13px; box-sizing: border-box; margin-bottom: 12px; }
+    select:focus, input:focus, button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
+    .preview { border: 1px solid #313f59; padding: 12px; border-radius: 8px; background: #ffffff; color: #111827; overflow-x: auto; font-size: 13px; }
+    .btn { background: #2563eb; color: #ffffff; border: 1px solid #3b82f6; border-radius: 7px; padding: 10px 12px; font-weight: 600; cursor: pointer; width: 100%; font-size: 13px; transition: background 0.15s; }
     .btn:hover { background: #1d4ed8; }
-    .status { font-size: 12px; color: #2563eb; margin-top: 8px; min-height: 16px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status { font-size: 12px; color: #60a5fa; margin-top: 8px; min-height: 16px; }
   </style>
 </head>
 <body>
   <header>
-    <strong style="font-size:13px;">ZEDTWO SIGNATURES ADD-IN</strong>
-    <span id="hostBadge" style="font-size:11px;opacity:.85;">Standalone Preview</span>
+    <span class="brand"><span class="brand-dot" aria-hidden="true"></span>ZEDTWO SIGNATURES ADD-IN</span>
+    <span id="hostBadge" class="badge">Standalone Preview</span>
   </header>
   <div class="wrap">
     <div class="card">
@@ -666,7 +676,7 @@ export function renderOutlookTaskpaneHtml(baseUrl: string, isPreview = false): s
       <label for="ruleSelect">Signature Rule</label>
       <select id="ruleSelect"></select>
       <div id="previewBox" class="preview">Loading signatures...</div>
-      <div style="margin-top:10px;">
+      <div style="margin-top:12px;">
         <button id="applyBtn" class="btn">Insert Signature into Compose</button>
       </div>
       <div id="status" class="status"></div>
@@ -704,28 +714,39 @@ export function renderOutlookTaskpaneHtml(baseUrl: string, isPreview = false): s
 
     let currentHtml = '';
     async function loadInit() {
-      const [usersRes, rulesRes] = await Promise.all([
-        fetch(BASE + '/api/directory/users').then(r => r.json()),
-        fetch(BASE + '/api/rules').then(r => r.json())
-      ]);
-      const userSel = document.getElementById('userSelect');
-      usersRes.users.forEach(u => {
-        const o = document.createElement('option');
-        o.value = u.email;
-        o.textContent = u.displayName + ' (' + u.email + ')';
-        userSel.appendChild(o);
-      });
-      syncUserDropdownToHost();
-      const ruleSel = document.getElementById('ruleSelect');
-      rulesRes.rules.filter(r => r.kind === 'outlook' || r.kind === 'cloud').forEach(r => {
-        const o = document.createElement('option');
-        o.value = r.id;
-        o.textContent = r.name + ' [' + (r.kind === 'outlook' ? 'client' : r.kind) + ']';
-        ruleSel.appendChild(o);
-      });
-      userSel.onchange = refreshPreview;
-      ruleSel.onchange = refreshPreview;
-      await refreshPreview();
+      try {
+        const [usersRes, rulesRes] = await Promise.all([
+          fetch(BASE + '/api/directory/users').then(r => r.ok ? r.json() : null),
+          fetch(BASE + '/api/rules').then(r => r.ok ? r.json() : null)
+        ]);
+        if (!usersRes || !Array.isArray(usersRes.users) || !rulesRes || !Array.isArray(rulesRes.rules)) {
+          document.getElementById('previewBox').innerHTML =
+            '<span style="color:#475569;font-size:12px;">Sign in to ZedTwo with Microsoft 365 to preview and insert tenant signatures.</span>';
+          document.getElementById('applyBtn').disabled = true;
+          return;
+        }
+        const userSel = document.getElementById('userSelect');
+        usersRes.users.forEach(u => {
+          const o = document.createElement('option');
+          o.value = u.email;
+          o.textContent = u.displayName + ' (' + u.email + ')';
+          userSel.appendChild(o);
+        });
+        syncUserDropdownToHost();
+        const ruleSel = document.getElementById('ruleSelect');
+        rulesRes.rules.filter(r => r.kind === 'outlook' || r.kind === 'cloud').forEach(r => {
+          const o = document.createElement('option');
+          o.value = r.id;
+          o.textContent = r.name + ' [' + (r.kind === 'outlook' ? 'client' : r.kind) + ']';
+          ruleSel.appendChild(o);
+        });
+        userSel.onchange = refreshPreview;
+        ruleSel.onchange = refreshPreview;
+        await refreshPreview();
+      } catch {
+        document.getElementById('previewBox').innerHTML =
+          '<span style="color:#475569;font-size:12px;">Unable to load signatures right now.</span>';
+      }
     }
 
     async function refreshPreview() {

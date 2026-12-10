@@ -29,41 +29,46 @@ export function SuperAdminLogin({ platformName, onAuthenticated }: SuperAdminLog
   }
 
   return (
-    <div className="min-h-screen bg-[#0b0e14] text-slate-100 flex flex-col items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md space-y-6">
+    <div className="min-h-screen bg-[#080b11] text-[#f8fafc] flex flex-col items-center justify-center px-4 py-12 relative overflow-hidden">
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-80 opacity-40"
+        style={{ background: 'radial-gradient(ellipse 60% 50% at 50% 0%, rgba(37, 99, 235, 0.28), transparent)' }}
+        aria-hidden="true"
+      />
+      <div className="w-full max-w-md space-y-6 relative z-10">
         <div className="text-center space-y-2">
-          <div className="mx-auto h-12 w-12 rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shadow-lg shadow-blue-950/40">
-            <ShieldCheck className="h-6 w-6" />
+          <div className="mx-auto h-12 w-12 rounded-xl bg-[#2563eb]/20 border border-[#3b82f6]/40 flex items-center justify-center text-[#60a5fa] shadow-lg">
+            <ShieldCheck className="h-6 w-6" aria-hidden="true" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-[#f8fafc]">
             {platformName || 'ZedTwo'} Super Admin
           </h1>
-          <p className="text-xs uppercase tracking-widest text-blue-400 font-semibold">
+          <p className="text-xs uppercase tracking-widest text-[#60a5fa] font-semibold">
             Isolated Platform Control Plane
           </p>
         </div>
 
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-slate-800 bg-[#121722] p-7 shadow-2xl space-y-5"
+          className="zt-card-elevated rounded-2xl p-7 shadow-2xl space-y-5"
         >
           <div>
-            <h2 className="text-base font-semibold text-white">Platform Operator Sign In</h2>
-            <p className="text-xs text-slate-400 mt-1">
+            <h2 className="text-base font-semibold text-[#f8fafc]">Platform Operator Sign In</h2>
+            <p className="text-xs text-[#94a3b8] mt-1">
               Manage multi-tenant billing, payments, access enforcement, subscription tiers, and global defaults.
             </p>
           </div>
 
           {error && (
-            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-rose-300">
-              <AlertCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+            <div className="rounded-lg border border-red-500/35 bg-red-500/15 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-red-200">
+              <AlertCircle className="h-4 w-4 text-red-400 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
 
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">Username</label>
+              <label className="block text-xs font-medium text-[#cbd5e1] mb-1.5">Username</label>
               <input
                 type="text"
                 autoComplete="username"
@@ -71,12 +76,12 @@ export function SuperAdminLogin({ platformName, onAuthenticated }: SuperAdminLog
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="admin"
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+                className="zt-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
+              <label className="block text-xs font-medium text-[#cbd5e1] mb-1.5">Password</label>
               <div className="relative">
                 <input
                   type="password"
@@ -85,9 +90,9 @@ export function SuperAdminLogin({ platformName, onAuthenticated }: SuperAdminLog
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter administrator password"
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3.5 py-2.5 pr-10 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+                  className="zt-input w-full px-3.5 py-2.5 pr-10 text-sm"
                 />
-                <Lock className="h-4 w-4 text-slate-500 absolute right-3 top-3" />
+                <Lock className="h-4 w-4 text-[#64748b] absolute right-3 top-3 pointer-events-none" aria-hidden="true" />
               </div>
             </div>
           </div>
@@ -95,20 +100,20 @@ export function SuperAdminLogin({ platformName, onAuthenticated }: SuperAdminLog
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-sm font-semibold py-2.5 px-4 flex items-center justify-center gap-2 transition cursor-pointer"
+            className="zt-btn-primary w-full py-2.5 px-4 text-sm flex items-center justify-center gap-2"
           >
             {loading ? (
               <span>Authenticating...</span>
             ) : (
               <>
                 <span>Sign in to Control Plane</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </>
             )}
           </button>
         </form>
 
-        <p className="text-center text-[11px] text-slate-500">
+        <p className="text-center text-[11px] text-[#64748b]">
           Dedicated platform domain &bull; Tenant SSO sessions are rejected on this origin
         </p>
       </div>

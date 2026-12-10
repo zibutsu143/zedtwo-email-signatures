@@ -217,32 +217,34 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
 
   if (activeNav === 'access') {
     return (
-      <div className="p-6 max-w-4xl space-y-4">
-        <h2 className="text-lg font-bold text-[#111827]">Access rights</h2>
-        <p className="text-sm text-gray-600">
-          Manage who can create, edit, publish, and reorder signature rules in the Signatures app.
-        </p>
-        <div className="border border-gray-200 rounded-md overflow-hidden">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-gray-50 border-b border-gray-200 text-xs text-gray-500">
+      <div className="p-4 sm:p-6 max-w-4xl space-y-4">
+        <div>
+          <h2 className="text-lg font-bold text-white tracking-tight">Access rights</h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Manage who can create, edit, publish, and reorder signature rules in the Signatures app.
+          </p>
+        </div>
+        <div className="zt-table-wrap">
+          <table className="w-full text-left text-xs">
+            <thead className="zt-table-head">
               <tr>
-                <th className="py-2.5 px-4">Administrator / User</th>
-                <th className="py-2.5 px-4">Email</th>
-                <th className="py-2.5 px-4">Role</th>
-                <th className="py-2.5 px-4">Scope</th>
+                <th className="py-3 px-4">Administrator / User</th>
+                <th className="py-3 px-4">Email</th>
+                <th className="py-3 px-4">Role</th>
+                <th className="py-3 px-4">Scope</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-[#232d3f]/75">
               {admins.map((a) => (
-                <tr key={a.id}>
-                  <td className="py-3 px-4 font-semibold">{a.name}</td>
-                  <td className="py-3 px-4 text-gray-600">{a.email}</td>
+                <tr key={a.id} className="hover:bg-[#192233]/65">
+                  <td className="py-3 px-4 font-semibold text-white">{a.name}</td>
+                  <td className="py-3 px-4 font-mono text-slate-300">{a.email}</td>
                   <td className="py-3 px-4">
-                    <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-medium">
+                    <span className="px-2.5 py-0.5 rounded-md bg-blue-600/15 border border-blue-500/35 text-blue-300 text-xs font-medium">
                       {a.role}
                     </span>
                   </td>
-                  <td className="py-3 px-4 text-xs text-gray-500">
+                  <td className="py-3 px-4 text-xs text-slate-400">
                     {a.isGlobalAdmin || a.allowedRuleIds.length === 0
                       ? 'All rules (Tenant-wide)'
                       : `${a.allowedRuleIds.length} scoped rule(s)`}
@@ -258,42 +260,49 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
 
   if (activeNav === 'templates') {
     return (
-      <div className="p-6 max-w-6xl space-y-4">
+      <div className="p-4 sm:p-6 max-w-6xl space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-[#111827]">Signature Template Library</h2>
-            <p className="text-xs text-gray-500">
+            <h2 className="text-lg font-bold text-white tracking-tight">Signature Template Library</h2>
+            <p className="text-xs text-slate-400 mt-0.5">
               Click any template to create a new signature rule pre-loaded with that design in the Ribbon Editor.
             </p>
           </div>
-          <span className="text-xs text-gray-500">{templates.length} templates</span>
+          <span className="px-2.5 py-1 rounded-md bg-[#131a26] border border-[#232d3f] text-xs font-medium text-slate-300 tabular-nums">
+            {templates.length} templates
+          </span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {templates.map((tpl) => (
-            <div
+            <button
+              type="button"
               key={tpl.id}
               onClick={() => onQuickUseTemplate(tpl)}
-              className="border border-gray-200 rounded-lg p-3 hover:border-[#2563eb] hover:shadow-md transition-all cursor-pointer bg-white flex flex-col justify-between"
+              className="text-left zt-card p-3.5 hover:border-blue-500/60 hover:bg-[#192233] transition-all cursor-pointer flex flex-col justify-between group"
             >
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-bold text-sm text-[#111827]">{tpl.name}</span>
-                  <span className="text-[11px] px-2 py-0.5 rounded bg-gray-100 text-gray-600">
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <span className="font-bold text-sm text-white group-hover:text-blue-300 transition-colors truncate">
+                    {tpl.name}
+                  </span>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#090d14] border border-[#313f59] text-slate-300 shrink-0">
                     {tpl.category}
                   </span>
                 </div>
-                <div className="border border-gray-100 rounded bg-white h-28 overflow-hidden relative p-1.5">
+                <div className="border border-[#313f59] rounded-lg bg-white text-gray-900 h-28 overflow-hidden relative p-1.5 shadow-inner">
                   <div
                     className="origin-top-left scale-[0.42] w-[480px] pointer-events-none"
                     dangerouslySetInnerHTML={{ __html: renderThumbHtml(tpl.html) }}
                   />
                 </div>
               </div>
-              <div className="mt-2 text-xs text-gray-500 flex items-center justify-between">
+              <div className="mt-2.5 text-xs text-slate-400 flex items-center justify-between">
                 <span className="truncate">{tpl.description}</span>
-                <span className="text-[#2563eb] font-semibold shrink-0 ml-2">Use &rarr;</span>
+                <span className="text-blue-400 font-semibold shrink-0 ml-2 group-hover:translate-x-0.5 transition-transform">
+                  Use &rarr;
+                </span>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       </div>
@@ -310,58 +319,63 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
       : 'py-3';
 
   return (
-    <div className="p-6 max-w-6xl space-y-4">
-      {/* Primary Toolbar matching CodeTwo Signatures */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+    <div className="p-4 sm:p-6 max-w-6xl space-y-5">
+      {/* Primary Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 zt-card p-3.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {/* + CREATE RULE dropdown */}
           <div className="relative">
             <button
+              type="button"
               onClick={() => setCreateMenuOpen((v) => !v)}
-              className="inline-flex items-center gap-2 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold px-4 py-2.5 rounded shadow-xs cursor-pointer"
+              aria-expanded={createMenuOpen}
+              className="zt-btn-primary py-2.5"
             >
-              <Plus className="w-4 h-4" /> CREATE RULE
+              <Plus className="w-4 h-4" aria-hidden="true" /> CREATE RULE
             </button>
             {createMenuOpen && (
               <>
                 <div className="fixed inset-0 z-20" onClick={() => setCreateMenuOpen(false)} />
-                <div className="absolute left-0 top-11 w-80 bg-white border border-gray-200 rounded-md shadow-xl py-1.5 z-30">
+                <div className="absolute left-0 top-11 w-80 bg-[#131a26]/98 backdrop-blur-xl border border-[#313f59] rounded-xl shadow-2xl py-1.5 z-30">
                   <button
+                    type="button"
                     onClick={() => handleCreateRule('cloud')}
-                    className="w-full text-left px-4 py-2.5 hover:bg-blue-50/60 cursor-pointer flex items-start gap-3"
+                    className="w-full text-left px-4 py-2.5 hover:bg-[#192233] cursor-pointer flex items-start gap-3"
                   >
-                    <Cloud className="w-4 h-4 text-[#2563eb] mt-0.5 shrink-0" />
+                    <Cloud className="w-4 h-4 text-blue-400 mt-0.5 shrink-0" aria-hidden="true" />
                     <div>
-                      <div className="text-sm font-semibold text-[#111827]">
+                      <div className="text-xs font-semibold text-white">
                         Cloud (server-side) signature
                       </div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-[11px] text-slate-400 mt-0.5">
                         Added after email is sent &ndash; works with all email apps &amp; devices
                       </div>
                     </div>
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleCreateRule('outlook')}
-                    className="w-full text-left px-4 py-2.5 hover:bg-blue-50/60 cursor-pointer flex items-start gap-3"
+                    className="w-full text-left px-4 py-2.5 hover:bg-[#192233] cursor-pointer flex items-start gap-3"
                   >
-                    <Laptop className="w-4 h-4 text-[#2563eb] mt-0.5 shrink-0" />
+                    <Laptop className="w-4 h-4 text-blue-400 mt-0.5 shrink-0" aria-hidden="true" />
                     <div>
-                      <div className="text-sm font-semibold text-[#111827]">
+                      <div className="text-xs font-semibold text-white">
                         Client (add-in) signature
                       </div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-[11px] text-slate-400 mt-0.5">
                         Added live in desktop, webmail, and mobile compose apps
                       </div>
                     </div>
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleCreateRule('autoresponder')}
-                    className="w-full text-left px-4 py-2.5 hover:bg-blue-50/60 cursor-pointer flex items-start gap-3"
+                    className="w-full text-left px-4 py-2.5 hover:bg-[#192233] cursor-pointer flex items-start gap-3"
                   >
-                    <Reply className="w-4 h-4 text-[#2563eb] mt-0.5 shrink-0" />
+                    <Reply className="w-4 h-4 text-blue-400 mt-0.5 shrink-0" aria-hidden="true" />
                     <div>
-                      <div className="text-sm font-semibold text-[#111827]">Autoresponder</div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-xs font-semibold text-white">Autoresponder</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">
                         Automatically replies to emails sent to individual users or groups
                       </div>
                     </div>
@@ -372,38 +386,43 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
           </div>
 
           <button
+            type="button"
             onClick={() => setTestModalOpen(true)}
-            className="inline-flex items-center gap-1.5 border border-[#2563eb] text-[#2563eb] hover:bg-blue-50 text-xs font-semibold px-4 py-2.5 rounded cursor-pointer"
+            className="zt-btn-secondary border-blue-500/45 text-blue-300 py-2.5"
           >
-            <PlayCircle className="w-4 h-4" /> TEST RULES
+            <PlayCircle className="w-4 h-4 text-blue-400" aria-hidden="true" /> TEST RULES
           </button>
 
           <span
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#0b0e14] text-white text-[11px] font-medium border border-[#2563eb]/60"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#090d14] text-emerald-300 text-[11px] font-medium border border-emerald-500/30 whitespace-nowrap"
             title="Published rules, templates, and placeholder changes go live immediately in connected mail clients on the next compose window — no Microsoft 365 XML re-upload required."
           >
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#3b82f6]" />
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
             Live Client Auto-Sync Active
           </span>
 
-          {/* ... Import/Export overflow */}
+          {/* Import/Export overflow */}
           <div className="relative">
             <button
+              type="button"
               onClick={() => setMoreMenuOpen((v) => !v)}
-              className="border border-gray-300 text-gray-700 hover:bg-gray-50 px-3 py-2.5 rounded cursor-pointer"
+              aria-expanded={moreMenuOpen}
+              aria-label="Import or Export rules"
+              className="zt-btn-secondary px-3 py-2.5"
               title="Import / Export rules"
             >
-              <MoreHorizontal className="w-4 h-4" />
+              <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
             </button>
             {moreMenuOpen && (
               <>
                 <div className="fixed inset-0 z-20" onClick={() => setMoreMenuOpen(false)} />
-                <div className="absolute left-0 top-11 w-48 bg-white border border-gray-200 rounded shadow-lg py-1 z-30 text-xs">
-                  <label className="flex items-center gap-2 px-3 py-2 hover:bg-gray-100 cursor-pointer">
-                    <Upload className="w-3.5 h-3.5" /> Import rule(s)
+                <div className="absolute left-0 top-11 w-52 bg-[#131a26]/98 backdrop-blur-xl border border-[#313f59] rounded-xl shadow-2xl py-1.5 z-30 text-xs">
+                  <label className="flex items-center gap-2 px-3.5 py-2 hover:bg-[#192233] text-slate-200 cursor-pointer">
+                    <Upload className="w-3.5 h-3.5 text-blue-400" aria-hidden="true" /> Import rule(s)
                     <input type="file" accept=".json" className="hidden" onChange={handleImportFile} />
                   </label>
                   <button
+                    type="button"
                     onClick={() => {
                       downloadTextFile(
                         'zedtwo-rules-export.json',
@@ -412,9 +431,9 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
                       );
                       setMoreMenuOpen(false);
                     }}
-                    className="w-full text-left flex items-center gap-2 px-3 py-2 hover:bg-gray-100 cursor-pointer"
+                    className="w-full text-left flex items-center gap-2 px-3.5 py-2 hover:bg-[#192233] text-slate-200 cursor-pointer"
                   >
-                    <Download className="w-3.5 h-3.5" /> Export all rules
+                    <Download className="w-3.5 h-3.5 text-blue-400" aria-hidden="true" /> Export all rules
                   </button>
                 </div>
               </>
@@ -422,11 +441,12 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 w-full sm:w-auto">
           <select
             value={density}
             onChange={(e) => setDensity(e.target.value as ViewDensity)}
-            className="px-3 py-2 text-xs border border-gray-300 rounded bg-white text-gray-700"
+            aria-label="Row density"
+            className="zt-input py-2 text-xs w-auto"
           >
             <option value="Large">View: Large</option>
             <option value="Standard">View: Standard</option>
@@ -434,49 +454,54 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
             <option value="Small">View: Small</option>
           </select>
 
-          <div className="relative w-60">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <div className="relative flex-1 sm:w-60">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search rules"
-              className="w-full pl-9 pr-3 py-1.5 text-sm border border-gray-300 rounded"
+              placeholder="Search rules..."
+              aria-label="Search rules"
+              className="zt-input pl-9 pr-3 py-2 text-xs"
             />
           </div>
         </div>
       </div>
 
-      {/* Contextual Dark Selection Bar matching screenshot */}
+      {/* Contextual Selection Action Bar */}
       {selectedIds.length > 0 && (
-        <div className="bg-[#0b0e14] text-white px-4 py-2 rounded flex flex-wrap items-center gap-4 text-xs shadow-sm">
-          <span className="font-semibold pr-3 border-r border-gray-600">
+        <div className="bg-blue-950/50 border border-blue-500/45 text-white px-4 py-2.5 rounded-xl flex flex-wrap items-center gap-4 text-xs shadow-lg">
+          <span className="font-bold pr-3 border-r border-blue-500/40 text-blue-200 tabular-nums">
             {selectedIds.length} selected
           </span>
           {selectedIds.length === 1 && (
             <button
+              type="button"
               onClick={() => {
                 const target = rules.find((r) => r.id === selectedIds[0]);
                 if (target) setEditingRule(target);
               }}
-              className="inline-flex items-center gap-1.5 hover:text-[#60a5fa] cursor-pointer"
+              className="inline-flex items-center gap-1.5 hover:text-blue-300 cursor-pointer font-medium"
             >
-              <Edit3 className="w-3.5 h-3.5" /> Edit
+              <Edit3 className="w-3.5 h-3.5" aria-hidden="true" /> Edit
             </button>
           )}
           <button
+            type="button"
             onClick={handleBulkDelete}
-            className="inline-flex items-center gap-1.5 hover:text-red-400 cursor-pointer"
+            className="inline-flex items-center gap-1.5 hover:text-rose-300 cursor-pointer font-medium"
           >
-            <Trash2 className="w-3.5 h-3.5" /> Delete
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Delete
           </button>
           <button
+            type="button"
             onClick={() => handleBulkPublish(!selectedRules.every((r) => r.published))}
-            className="inline-flex items-center gap-1.5 hover:text-emerald-400 cursor-pointer"
+            className="inline-flex items-center gap-1.5 hover:text-emerald-300 cursor-pointer font-medium"
           >
-            <Cloud className="w-3.5 h-3.5" />
+            <Cloud className="w-3.5 h-3.5" aria-hidden="true" />
             {selectedRules.every((r) => r.published) ? 'Unpublish' : 'Publish'}
           </button>
           <button
+            type="button"
             onClick={() => {
               downloadTextFile(
                 'zedtwo-selected-rules.json',
@@ -484,37 +509,41 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
                 'application/json'
               );
             }}
-            className="inline-flex items-center gap-1.5 hover:text-[#60a5fa] cursor-pointer"
+            className="inline-flex items-center gap-1.5 hover:text-blue-300 cursor-pointer font-medium"
           >
-            <Download className="w-3.5 h-3.5" /> Export
+            <Download className="w-3.5 h-3.5" aria-hidden="true" /> Export
           </button>
           <button
+            type="button"
             onClick={handleBulkClone}
-            className="inline-flex items-center gap-1.5 hover:text-[#60a5fa] cursor-pointer"
+            className="inline-flex items-center gap-1.5 hover:text-blue-300 cursor-pointer font-medium"
           >
-            <Copy className="w-3.5 h-3.5" /> Clone
+            <Copy className="w-3.5 h-3.5" aria-hidden="true" /> Clone
           </button>
           {selectedRules.some((r) => r.kind !== 'autoresponder') && (
             <button
+              type="button"
               onClick={handleBulkConvert}
-              className="inline-flex items-center gap-1.5 hover:text-[#60a5fa] cursor-pointer"
+              className="inline-flex items-center gap-1.5 hover:text-blue-300 cursor-pointer font-medium"
             >
-              <ArrowUpDown className="w-3.5 h-3.5" /> Convert
+              <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" /> Convert
             </button>
           )}
           {selectedIds.length === 1 && (
             <>
               <button
+                type="button"
                 onClick={() => handleMove(-1)}
-                className="inline-flex items-center gap-1 hover:text-[#60a5fa] cursor-pointer"
+                className="inline-flex items-center gap-1 hover:text-blue-300 cursor-pointer font-medium"
               >
-                <ArrowUp className="w-3.5 h-3.5" /> Move up
+                <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" /> Move up
               </button>
               <button
+                type="button"
                 onClick={() => handleMove(1)}
-                className="inline-flex items-center gap-1 hover:text-[#60a5fa] cursor-pointer"
+                className="inline-flex items-center gap-1 hover:text-blue-300 cursor-pointer font-medium"
               >
-                <ArrowDown className="w-3.5 h-3.5" /> Move down
+                <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" /> Move down
               </button>
             </>
           )}
@@ -527,19 +556,19 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
           {
             kind: 'cloud' as RuleKind,
             title: 'Cloud (server-side) signatures',
-            icon: <Cloud className="w-4 h-4 text-gray-500" />,
+            icon: <Cloud className="w-4 h-4 text-blue-400" aria-hidden="true" />,
             disabledHint: '',
           },
           {
             kind: 'outlook' as RuleKind,
             title: 'Client (add-in) signatures',
-            icon: <Laptop className="w-4 h-4 text-gray-500" />,
+            icon: <Laptop className="w-4 h-4 text-blue-400" aria-hidden="true" />,
             disabledHint: '',
           },
           {
             kind: 'autoresponder' as RuleKind,
             title: 'Autoresponders',
-            icon: <Reply className="w-4 h-4 text-gray-500" />,
+            icon: <Reply className="w-4 h-4 text-blue-400" aria-hidden="true" />,
             disabledHint:
               tenant && !tenant.autoresponderEnabled ? '(disabled by administrator)' : '',
           },
@@ -548,138 +577,160 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
         const list = grouped[group.kind];
         const isOpen = expandedGroups[group.kind];
         return (
-          <div key={group.kind} className="space-y-1">
+          <div key={group.kind} className="zt-card overflow-hidden">
             <button
+              type="button"
               onClick={() =>
                 setExpandedGroups((prev) => ({ ...prev, [group.kind]: !prev[group.kind] }))
               }
-              className="w-full flex items-center gap-2.5 py-2 border-b border-[#2563eb]/50 text-left cursor-pointer"
+              aria-expanded={isOpen}
+              className="w-full flex items-center gap-2.5 px-4 py-3 bg-[#0d121b] border-b border-[#232d3f] text-left cursor-pointer hover:bg-[#131a26] transition-colors"
             >
               {isOpen ? (
-                <ChevronDown className="w-4 h-4 text-gray-500" />
+                <ChevronDown className="w-4 h-4 text-slate-400" aria-hidden="true" />
               ) : (
-                <ChevronRight className="w-4 h-4 text-gray-500" />
+                <ChevronRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
               )}
               {group.icon}
-              <span className="font-bold text-sm text-[#111827]">
-                {group.title} ({list.length})
+              <span className="font-bold text-sm text-white">
+                {group.title}{' '}
+                <span className="text-slate-400 font-semibold tabular-nums">({list.length})</span>
               </span>
               {group.disabledHint && (
-                <span className="text-xs text-gray-400 italic">{group.disabledHint}</span>
+                <span className="text-xs text-slate-500 italic">{group.disabledHint}</span>
               )}
             </button>
 
             {isOpen && (
-              <div className="bg-white">
+              <div className="bg-[#131a26]">
                 {list.length > 0 && (
-                  <table className="w-full text-left text-sm border-collapse">
-                    <thead>
-                      <tr className="text-xs text-gray-500 border-b border-gray-200">
-                        <th className="w-12 py-2 pl-2">
-                          <input
-                            type="checkbox"
-                            checked={list.length > 0 && list.every((r) => selectedIds.includes(r.id))}
-                            onChange={(e) => {
-                              const ids = list.map((r) => r.id);
-                              setSelectedIds((prev) =>
-                                e.target.checked
-                                  ? Array.from(new Set([...prev, ...ids]))
-                                  : prev.filter((x) => !ids.includes(x))
-                              );
-                            }}
-                          />
-                        </th>
-                        {density !== 'Small' && <th className="py-2 px-3 w-48">Preview</th>}
-                        <th className="py-2 px-3">Name</th>
-                        <th className="py-2 px-3 w-52">Last edited</th>
-                        <th className="py-2 px-3 w-20 text-center">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100">
-                      {list.map((rule) => {
-                        const checked = selectedIds.includes(rule.id);
-                        return (
-                          <tr
-                            key={rule.id}
-                            draggable
-                            onDragStart={() => setDraggedRuleId(rule.id)}
-                            onDragOver={(e) => e.preventDefault()}
-                            onDrop={() => handleDropReorder(rule)}
-                            className={`group transition-colors ${
-                              checked ? 'bg-[#dbeafe]/50' : 'hover:bg-gray-50'
-                            }`}
-                          >
-                            <td className={`${rowPad} pl-2 align-middle`}>
-                              <div className="flex items-center gap-1">
-                                <GripVertical className="w-3.5 h-3.5 text-gray-300 group-hover:text-gray-500 cursor-grab" />
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() => toggleSelect(rule.id)}
-                                />
-                              </div>
-                            </td>
-                            {density !== 'Small' && (
-                              <td className={`${rowPad} px-3 align-middle`}>
-                                <div
-                                  onClick={() => setEditingRule(rule)}
-                                  className="sig-thumb-box cursor-pointer hover:border-[#2563eb]"
-                                >
-                                  <div
-                                    className="sig-thumb-inner"
-                                    dangerouslySetInnerHTML={{
-                                      __html: renderThumbHtml(composeDesignPreviewHtml(rule.design, 'primary')),
-                                    }}
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="zt-table-head">
+                          <th className="w-12 py-2.5 pl-3">
+                            <input
+                              type="checkbox"
+                              aria-label={`Select all ${group.title}`}
+                              checked={list.length > 0 && list.every((r) => selectedIds.includes(r.id))}
+                              onChange={(e) => {
+                                const ids = list.map((r) => r.id);
+                                setSelectedIds((prev) =>
+                                  e.target.checked
+                                    ? Array.from(new Set([...prev, ...ids]))
+                                    : prev.filter((x) => !ids.includes(x))
+                                );
+                              }}
+                              className="accent-blue-600"
+                            />
+                          </th>
+                          {density !== 'Small' && <th className="py-2.5 px-3 w-52">Preview</th>}
+                          <th className="py-2.5 px-3">Name</th>
+                          <th className="py-2.5 px-3 w-52">Last edited</th>
+                          <th className="py-2.5 px-3 w-24 text-center">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#232d3f]/75">
+                        {list.map((rule) => {
+                          const checked = selectedIds.includes(rule.id);
+                          return (
+                            <tr
+                              key={rule.id}
+                              draggable
+                              onDragStart={() => setDraggedRuleId(rule.id)}
+                              onDragOver={(e) => e.preventDefault()}
+                              onDrop={() => handleDropReorder(rule)}
+                              className={`group transition-colors ${
+                                checked ? 'bg-blue-950/35' : 'hover:bg-[#192233]/70'
+                              }`}
+                            >
+                              <td className={`${rowPad} pl-3 align-middle`}>
+                                <div className="flex items-center gap-1.5">
+                                  <GripVertical className="w-3.5 h-3.5 text-slate-600 group-hover:text-slate-400 cursor-grab" aria-hidden="true" />
+                                  <input
+                                    type="checkbox"
+                                    aria-label={`Select ${rule.name}`}
+                                    checked={checked}
+                                    onChange={() => toggleSelect(rule.id)}
+                                    className="accent-blue-600"
                                   />
                                 </div>
                               </td>
-                            )}
-                            <td className={`${rowPad} px-3 align-middle`}>
-                              <button
-                                onClick={() => setEditingRule(rule)}
-                                className="font-bold text-[#111827] hover:text-[#2563eb] cursor-pointer text-left block"
-                              >
-                                {rule.name}
-                              </button>
-                              {density !== 'Small' && rule.description && (
-                                <div className="text-xs text-gray-500 mt-0.5 line-clamp-1">
-                                  {rule.description}
-                                </div>
+                              {density !== 'Small' && (
+                                <td className={`${rowPad} px-3 align-middle`}>
+                                  <div
+                                    onClick={() => setEditingRule(rule)}
+                                    role="button"
+                                    tabIndex={0}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        setEditingRule(rule);
+                                      }
+                                    }}
+                                    aria-label={`Edit design for ${rule.name}`}
+                                    className="sig-thumb-box cursor-pointer hover:border-blue-500 transition-colors"
+                                  >
+                                    <div
+                                      className="sig-thumb-inner"
+                                      dangerouslySetInnerHTML={{
+                                        __html: renderThumbHtml(composeDesignPreviewHtml(rule.design, 'primary')),
+                                      }}
+                                    />
+                                  </div>
+                                </td>
                               )}
-                            </td>
-                            <td className={`${rowPad} px-3 text-xs text-gray-600 align-middle`}>
-                              <div>{new Date(rule.lastEditedAt).toLocaleString()}</div>
-                              <div className="text-gray-400">by: {rule.lastEditedBy}</div>
-                            </td>
-                            <td className={`${rowPad} px-3 text-center align-middle`}>
-                              <button
-                                onClick={async () => {
-                                  await api.updateRule(rule.id, { published: !rule.published });
-                                  await onRefresh();
-                                }}
-                                title={rule.published ? 'Published (click to unpublish)' : 'Draft (click to publish)'}
-                                className="cursor-pointer"
-                              >
-                                {rule.published ? (
-                                  <CheckCircle2 className="w-5 h-5 text-emerald-500 inline" />
-                                ) : (
-                                  <XCircle className="w-5 h-5 text-gray-400 inline" />
+                              <td className={`${rowPad} px-3 align-middle`}>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingRule(rule)}
+                                  className="font-bold text-sm text-white hover:text-blue-400 cursor-pointer text-left block transition-colors"
+                                >
+                                  {rule.name}
+                                </button>
+                                {density !== 'Small' && rule.description && (
+                                  <div className="text-xs text-slate-400 mt-0.5 line-clamp-1">
+                                    {rule.description}
+                                  </div>
                                 )}
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                              </td>
+                              <td className={`${rowPad} px-3 text-xs text-slate-300 align-middle`}>
+                                <div>{new Date(rule.lastEditedAt).toLocaleString()}</div>
+                                <div className="text-slate-500 mt-0.5">by: {rule.lastEditedBy}</div>
+                              </td>
+                              <td className={`${rowPad} px-3 text-center align-middle`}>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await api.updateRule(rule.id, { published: !rule.published });
+                                    await onRefresh();
+                                  }}
+                                  aria-label={rule.published ? `Unpublish ${rule.name}` : `Publish ${rule.name}`}
+                                  title={rule.published ? 'Published (click to unpublish)' : 'Draft (click to publish)'}
+                                  className="cursor-pointer p-1 rounded-full hover:bg-[#192233] transition-colors"
+                                >
+                                  {rule.published ? (
+                                    <CheckCircle2 className="w-5 h-5 text-emerald-400 inline" aria-hidden="true" />
+                                  ) : (
+                                    <XCircle className="w-5 h-5 text-slate-500 inline" aria-hidden="true" />
+                                  )}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
 
-                <div className="pt-2 pb-3">
+                <div className="px-4 py-3 border-t border-[#232d3f]/70 bg-[#0d121b]/40">
                   <button
+                    type="button"
                     onClick={() => handleCreateRule(group.kind)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-dashed border-gray-300 rounded text-xs text-gray-600 hover:border-[#2563eb] hover:text-[#2563eb] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-dashed border-[#313f59] rounded-lg text-xs text-slate-400 hover:border-blue-500 hover:text-blue-400 cursor-pointer transition-colors"
                   >
-                    <Plus className="w-3.5 h-3.5" /> Create rule
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Create rule
                   </button>
                 </div>
               </div>

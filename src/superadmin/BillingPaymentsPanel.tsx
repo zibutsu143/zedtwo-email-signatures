@@ -125,51 +125,53 @@ export function BillingPaymentsPanel({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="rounded-xl border border-slate-800 bg-[#121722] p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="zt-card p-4">
+          <div className="flex items-center justify-between text-xs text-[#94a3b8]">
             <span>Collected Paid Revenue (MVR)</span>
-            <Banknote className="h-4 w-4 text-emerald-400" />
+            <Banknote className="h-4 w-4 text-emerald-400" aria-hidden="true" />
           </div>
-          <div className="text-2xl font-bold text-white mt-2">
+          <div className="text-2xl font-bold text-[#f8fafc] mt-2 tabular-nums">
             {formatMvr(paidTotal)}
           </div>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-[#121722] p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="zt-card p-4">
+          <div className="flex items-center justify-between text-xs text-[#94a3b8]">
             <span>Pending Invoices</span>
-            <Receipt className="h-4 w-4 text-amber-400" />
+            <Receipt className="h-4 w-4 text-amber-400" aria-hidden="true" />
           </div>
-          <div className="text-2xl font-bold text-amber-300 mt-2">
+          <div className="text-2xl font-bold text-amber-300 mt-2 tabular-nums">
             {formatMvr(pendingTotal)}
           </div>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-[#121722] p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="zt-card p-4">
+          <div className="flex items-center justify-between text-xs text-[#94a3b8]">
             <span>Refunded Volume</span>
-            <CreditCard className="h-4 w-4 text-rose-400" />
+            <CreditCard className="h-4 w-4 text-red-400" aria-hidden="true" />
           </div>
-          <div className="text-2xl font-bold text-rose-300 mt-2">
+          <div className="text-2xl font-bold text-red-300 mt-2 tabular-nums">
             {formatMvr(refundedTotal)}
           </div>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#121722] border border-slate-800 rounded-xl p-4">
-        <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="h-4 w-4 text-slate-500 absolute left-3 top-2.5" />
+      <div className="flex flex-wrap items-center justify-between gap-3 zt-card p-4">
+        <div className="flex flex-wrap items-center gap-3 flex-1 min-w-0">
+          <div className="relative flex-1 min-w-[200px] max-w-sm">
+            <Search className="h-4 w-4 text-[#64748b] absolute left-3 top-2.5 pointer-events-none" aria-hidden="true" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter invoices by tenant, email, or plan..."
-              className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+              aria-label="Filter invoices"
+              className="zt-input w-full pl-9 pr-3 py-2 text-xs"
             />
           </div>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | SubscriptionOrder['status'])}
-            className="rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-slate-200"
+            aria-label="Filter by order status"
+            className="zt-input w-auto shrink-0 px-3 py-2 text-xs"
           >
             <option value="all">All Statuses</option>
             {ORDER_STATUSES.map((s) => (
@@ -183,56 +185,56 @@ export function BillingPaymentsPanel({
         <button
           type="button"
           onClick={() => openChargeForTenant(tenants[0])}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer"
+          className="zt-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" aria-hidden="true" />
           Record Charge / Subscription
         </button>
       </div>
 
-      <div className="rounded-xl border border-slate-800 bg-[#121722] overflow-hidden">
+      <div className="zt-table-wrap overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-800 bg-[#0d111a] text-[11px] uppercase tracking-wider text-slate-400">
-                <th className="py-3 px-4">Order ID & Date</th>
+            <thead className="zt-table-head">
+              <tr>
+                <th className="py-3 px-4">Order ID &amp; Date</th>
                 <th className="py-3 px-4">Tenant</th>
-                <th className="py-3 px-4">Plan & Cycle</th>
+                <th className="py-3 px-4">Plan &amp; Cycle</th>
                 <th className="py-3 px-4">Seats</th>
                 <th className="py-3 px-4">Amount (MVR)</th>
                 <th className="py-3 px-4">Payment Method</th>
                 <th className="py-3 px-4 text-right">Status Control</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70 text-xs">
+            <tbody className="divide-y divide-[#232d3f] text-xs">
               {filteredOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-500">
+                  <td colSpan={7} className="py-10 text-center text-[#64748b]">
                     No billing transactions found.
                   </td>
                 </tr>
               ) : (
                 filteredOrders.map((o) => (
-                  <tr key={o.id} className="hover:bg-[#161c2a] transition">
+                  <tr key={o.id} className="hover:bg-[#192233]/60 transition-colors">
                     <td className="py-3 px-4">
-                      <div className="font-mono text-slate-200">{o.id}</div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="font-mono text-[#e2e8f0]">{o.id}</div>
+                      <div className="text-[11px] text-[#64748b] tabular-nums">
                         {new Date(o.createdAt).toLocaleString()}
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      <div className="font-semibold text-white">{o.tenantName}</div>
-                      <div className="text-[11px] text-slate-400">{o.buyerEmail}</div>
+                      <div className="font-semibold text-[#f8fafc]">{o.tenantName}</div>
+                      <div className="text-[11px] text-[#94a3b8]">{o.buyerEmail}</div>
                     </td>
                     <td className="py-3 px-4">
-                      <div className="text-slate-200">{o.planName}</div>
-                      <div className="text-[11px] text-slate-400 capitalize">{o.billingCycle}</div>
+                      <div className="text-[#e2e8f0]">{o.planName}</div>
+                      <div className="text-[11px] text-[#94a3b8] capitalize">{o.billingCycle}</div>
                     </td>
-                    <td className="py-3 px-4 text-slate-200 font-medium">{o.seatsPurchased}</td>
-                    <td className="py-3 px-4 font-semibold text-emerald-400">
+                    <td className="py-3 px-4 text-[#e2e8f0] font-medium tabular-nums">{o.seatsPurchased}</td>
+                    <td className="py-3 px-4 font-semibold text-emerald-400 tabular-nums">
                       {formatMvr(getOrderAmountMvr(o))}
                     </td>
-                    <td className="py-3 px-4 text-slate-300">{o.paymentMethod}</td>
+                    <td className="py-3 px-4 text-[#cbd5e1]">{o.paymentMethod}</td>
                     <td className="py-3 px-4 text-right">
                       <select
                         disabled={updatingOrderId === o.id}
@@ -243,7 +245,8 @@ export function BillingPaymentsPanel({
                             e.target.value as SubscriptionOrder['status']
                           )
                         }
-                        className="rounded-md border border-slate-700 bg-[#0b0e14] px-2.5 py-1 text-xs font-medium text-white"
+                        aria-label={`Order status for ${o.id}`}
+                        className="zt-input px-2.5 py-1 text-xs font-medium"
                       >
                         {ORDER_STATUSES.map((st) => (
                           <option key={st} value={st}>
@@ -262,33 +265,34 @@ export function BillingPaymentsPanel({
 
       {/* Charge / Assign Plan Modal */}
       {chargeModalTenant && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleChargeSubmit}
-            className="w-full max-w-lg rounded-2xl border border-slate-800 bg-[#121722] p-6 space-y-4 shadow-2xl"
+            className="zt-card-elevated w-full max-w-lg rounded-2xl p-6 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-white">
-                Charge & Provision Subscription
+            <div className="flex items-center justify-between border-b border-[#232d3f] pb-3">
+              <h3 className="text-base font-semibold text-[#f8fafc]">
+                Charge &amp; Provision Subscription
               </h3>
               <button
                 type="button"
                 onClick={() => onSetChargeModalTenant(null)}
-                className="text-slate-400 hover:text-white"
+                className="text-[#94a3b8] hover:text-white cursor-pointer"
+                aria-label="Close modal"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="sm:col-span-2">
-                <label className="block text-slate-400 mb-1">Target Tenant</label>
+                <label className="block text-[#94a3b8] mb-1">Target Tenant</label>
                 <select
                   value={chargeModalTenant.id}
                   onChange={(e) => {
                     const next = tenants.find((item) => item.id === e.target.value) || null;
                     if (next) openChargeForTenant(next);
                   }}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-white"
+                  className="zt-input w-full px-3 py-2"
                 >
                   {tenants.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -298,11 +302,11 @@ export function BillingPaymentsPanel({
                 </select>
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Subscription Plan</label>
+                <label className="block text-[#94a3b8] mb-1">Subscription Plan</label>
                 <select
                   value={planId}
                   onChange={(e) => setPlanId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-white"
+                  className="zt-input w-full px-3 py-2"
                 >
                   {plans.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -312,33 +316,33 @@ export function BillingPaymentsPanel({
                 </select>
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Billing Cycle</label>
+                <label className="block text-[#94a3b8] mb-1">Billing Cycle</label>
                 <select
                   value={billingCycle}
                   onChange={(e) => setBillingCycle(e.target.value as 'monthly' | 'annual')}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-white"
+                  className="zt-input w-full px-3 py-2"
                 >
                   <option value="annual">Annual</option>
                   <option value="monthly">Monthly</option>
                 </select>
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Licensed Seats</label>
+                <label className="block text-[#94a3b8] mb-1">Licensed Seats</label>
                 <input
                   type="number"
                   min={1}
                   value={seats}
                   onChange={(e) => setSeats(Number(e.target.value) || 1)}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-white"
+                  className="zt-input w-full px-3 py-2 tabular-nums"
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Order Payment Status</label>
+                <label className="block text-[#94a3b8] mb-1">Order Payment Status</label>
                 <select
                   disabled={startAsTrial}
                   value={startAsTrial ? 'trial' : paymentStatus}
                   onChange={(e) => setPaymentStatus(e.target.value as SubscriptionOrder['status'])}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-white disabled:opacity-50"
+                  className="zt-input w-full px-3 py-2 disabled:opacity-50"
                 >
                   <option value="paid">Paid</option>
                   <option value="pending">Pending Invoice</option>
@@ -347,29 +351,29 @@ export function BillingPaymentsPanel({
                 </select>
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Payment Reference</label>
+                <label className="block text-[#94a3b8] mb-1">Payment Reference</label>
                 <input
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-white"
+                  className="zt-input w-full px-3 py-2"
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Billing Email</label>
+                <label className="block text-[#94a3b8] mb-1">Billing Email</label>
                 <input
                   type="email"
                   value={buyerEmail}
                   onChange={(e) => setBuyerEmail(e.target.value)}
                   placeholder="billing@tenant.com"
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-white"
+                  className="zt-input w-full px-3 py-2"
                 />
               </div>
-              <label className="sm:col-span-2 flex items-center gap-2 text-slate-300 pt-1 cursor-pointer">
+              <label className="sm:col-span-2 flex items-center gap-2 text-[#cbd5e1] pt-1 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={startAsTrial}
                   onChange={(e) => setStartAsTrial(e.target.checked)}
-                  className="accent-blue-600"
+                  className="accent-[#2563eb]"
                 />
                 Provision as Free Trial (overrides paid status)
               </label>
@@ -378,14 +382,14 @@ export function BillingPaymentsPanel({
               <button
                 type="button"
                 onClick={() => onSetChargeModalTenant(null)}
-                className="rounded-lg border border-slate-700 px-3.5 py-2 text-xs text-slate-300"
+                className="zt-btn-secondary px-3.5 py-2 text-xs"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-lg bg-blue-600 hover:bg-blue-500 px-4 py-2 text-xs font-semibold text-white"
+                className="zt-btn-primary px-4 py-2 text-xs"
               >
                 {submitting ? 'Processing...' : 'Execute Billing Action'}
               </button>

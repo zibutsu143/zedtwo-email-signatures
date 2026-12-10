@@ -119,22 +119,22 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between bg-[#121722] border border-slate-800 rounded-xl p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 zt-card p-4">
         <div>
-          <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-            <Layers className="h-4 w-4 text-blue-400" />
-            Subscription Tiers & Pricing Catalog
+          <h2 className="text-sm font-semibold text-[#f8fafc] flex items-center gap-2">
+            <Layers className="h-4 w-4 text-[#60a5fa]" aria-hidden="true" />
+            Subscription Tiers &amp; Pricing Catalog
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-[#94a3b8] mt-0.5">
             Create public self-serve checkout plans or private custom enterprise SKUs.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setDraft(emptyDraft())}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer"
+          className="zt-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" aria-hidden="true" />
           New Subscription Model
         </button>
       </div>
@@ -143,78 +143,78 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
         {plans.map((p) => (
           <div
             key={p.id}
-            className="rounded-xl border border-slate-800 bg-[#121722] p-5 flex flex-col justify-between space-y-4"
+            className="zt-card p-5 flex flex-col justify-between space-y-4"
           >
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-base font-bold text-white">{p.name}</h3>
-                  <p className="text-xs text-slate-400">{p.tagline}</p>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-[#f8fafc] truncate">{p.name}</h3>
+                  <p className="text-xs text-[#94a3b8]">{p.tagline}</p>
                 </div>
                 <span
-                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${
                     p.isPublic
                       ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                      : 'bg-slate-800 border-slate-700 text-slate-400'
+                      : 'bg-[#192233] border-[#313f59] text-[#94a3b8]'
                   }`}
                 >
                   {p.isPublic ? 'Public Checkout' : 'Private SKU'}
                 </span>
               </div>
 
-              <div className="flex items-baseline gap-2 border-y border-slate-800/80 py-3">
-                <span className="text-2xl font-bold text-white">
+              <div className="flex items-baseline gap-2 border-y border-[#232d3f] py-3">
+                <span className="text-2xl font-bold text-[#f8fafc] tabular-nums">
                   {formatMvr(p.pricePerSeatMonthly)}
                 </span>
-                <span className="text-xs text-slate-400">/ user / month</span>
+                <span className="text-xs text-[#94a3b8]">/ user / month</span>
                 {p.annualDiscountPercent > 0 && (
-                  <span className="ml-auto text-[11px] font-semibold text-blue-400">
+                  <span className="ml-auto text-[11px] font-semibold text-[#60a5fa] tabular-nums whitespace-nowrap">
                     -{p.annualDiscountPercent}% annual
                   </span>
                 )}
               </div>
 
-              <div className="text-xs text-slate-300">{p.description}</div>
+              <div className="text-xs text-[#cbd5e1] leading-relaxed">{p.description}</div>
 
-              <div className="grid grid-cols-2 gap-2 text-[11px] bg-[#0b0e14] border border-slate-800 rounded-lg p-2.5">
+              <div className="grid grid-cols-2 gap-2 text-[11px] bg-[#080b11] border border-[#232d3f] rounded-lg p-2.5 tabular-nums">
                 <div>
-                  <span className="text-slate-500">Seats Range:</span>{' '}
-                  <span className="text-slate-200 font-medium">
+                  <span className="text-[#64748b]">Seats Range:</span>{' '}
+                  <span className="text-[#e2e8f0] font-medium">
                     {p.minSeats} &ndash; {p.maxSeats}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-500">Trial:</span>{' '}
-                  <span className="text-slate-200 font-medium">{p.trialDays} days</span>
+                  <span className="text-[#64748b]">Trial:</span>{' '}
+                  <span className="text-[#e2e8f0] font-medium">{p.trialDays} days</span>
                 </div>
               </div>
 
-              <ul className="space-y-1.5 text-xs text-slate-300">
+              <ul className="space-y-1.5 text-xs text-[#cbd5e1]">
                 {p.features.map((feat, idx) => (
                   <li key={`${p.id}-f-${idx}`} className="flex items-start gap-1.5">
-                    <Check className="h-3.5 w-3.5 text-blue-400 shrink-0 mt-0.5" />
+                    <Check className="h-3.5 w-3.5 text-[#60a5fa] shrink-0 mt-0.5" aria-hidden="true" />
                     <span>{feat}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#232d3f]">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => openEdit(p)}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 text-[11px] font-medium text-white cursor-pointer"
+                  className="zt-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px]"
                 >
-                  <Edit3 className="h-3.5 w-3.5" />
+                  <Edit3 className="h-3.5 w-3.5 text-[#60a5fa]" aria-hidden="true" />
                   Edit
                 </button>
                 <button
                   type="button"
                   onClick={() => void togglePublic(p)}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-[#0b0e14] hover:bg-slate-800 px-2.5 py-1.5 text-[11px] text-slate-300 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#313f59] bg-[#080b11] hover:bg-[#192233] px-2.5 py-1.5 text-[11px] text-[#cbd5e1] cursor-pointer transition-colors"
                 >
-                  {p.isPublic ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  {p.isPublic ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
                   {p.isPublic ? 'Hide' : 'Publish'}
                 </button>
               </div>
@@ -223,14 +223,14 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
                   <button
                     type="button"
                     onClick={() => void handleDelete(p.id)}
-                    className="rounded-md bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white"
+                    className="rounded-md bg-red-600 hover:bg-red-500 px-2 py-1 text-[11px] font-semibold text-white cursor-pointer"
                   >
                     Confirm
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteId(null)}
-                    className="rounded-md border border-slate-700 px-2 py-1 text-[11px] text-slate-400"
+                    className="zt-btn-secondary px-2 py-1 text-[11px]"
                   >
                     No
                   </button>
@@ -239,9 +239,10 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteId(p.id)}
-                  className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-2 py-1.5 text-[11px] text-rose-300 cursor-pointer"
+                  aria-label={`Delete ${p.name}`}
+                  className="inline-flex items-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 px-2 py-1.5 text-[11px] text-red-300 cursor-pointer transition-colors"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -251,54 +252,55 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
 
       {/* Create / Edit Plan Modal */}
       {draft && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleSave}
-            className="w-full max-w-lg rounded-2xl border border-slate-800 bg-[#121722] p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto"
+            className="zt-card-elevated w-full max-w-lg rounded-2xl p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-white">
+            <div className="flex items-center justify-between border-b border-[#232d3f] pb-3">
+              <h3 className="text-base font-semibold text-[#f8fafc]">
                 {draft.id ? 'Edit Subscription Plan' : 'Create Subscription Plan'}
               </h3>
               <button
                 type="button"
                 onClick={() => setDraft(null)}
-                className="text-slate-400 hover:text-white"
+                className="text-[#94a3b8] hover:text-white cursor-pointer"
+                aria-label="Close modal"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
-                <label className="block text-slate-400 mb-1">Plan Name</label>
+                <label className="block text-[#94a3b8] mb-1">Plan Name</label>
                 <input
                   required
                   value={draft.name}
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                   placeholder="Enterprise Platinum"
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-white"
+                  className="zt-input w-full px-3 py-2"
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Tagline</label>
+                <label className="block text-[#94a3b8] mb-1">Tagline</label>
                 <input
                   value={draft.tagline}
                   onChange={(e) => setDraft({ ...draft, tagline: e.target.value })}
                   placeholder="For multi-region orgs"
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-white"
+                  className="zt-input w-full px-3 py-2"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-slate-400 mb-1">Description</label>
+                <label className="block text-[#94a3b8] mb-1">Description</label>
                 <input
                   value={draft.description}
                   onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-white"
+                  className="zt-input w-full px-3 py-2"
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Monthly Price / Seat (MVR)</label>
+                <label className="block text-[#94a3b8] mb-1">Monthly Price / Seat (MVR)</label>
                 <input
                   type="number"
                   step="0.01"
@@ -307,11 +309,11 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
                   onChange={(e) =>
                     setDraft({ ...draft, pricePerSeatMonthly: Number(e.target.value) || 0 })
                   }
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-white"
+                  className="zt-input w-full px-3 py-2 tabular-nums"
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Annual Discount (%)</label>
+                <label className="block text-[#94a3b8] mb-1">Annual Discount (%)</label>
                 <input
                   type="number"
                   min={0}
@@ -320,57 +322,57 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
                   onChange={(e) =>
                     setDraft({ ...draft, annualDiscountPercent: Number(e.target.value) || 0 })
                   }
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-white"
+                  className="zt-input w-full px-3 py-2 tabular-nums"
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Minimum Seats</label>
+                <label className="block text-[#94a3b8] mb-1">Minimum Seats</label>
                 <input
                   type="number"
                   min={1}
                   value={draft.minSeats}
                   onChange={(e) => setDraft({ ...draft, minSeats: Number(e.target.value) || 1 })}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-white"
+                  className="zt-input w-full px-3 py-2 tabular-nums"
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Maximum Seats</label>
+                <label className="block text-[#94a3b8] mb-1">Maximum Seats</label>
                 <input
                   type="number"
                   min={1}
                   value={draft.maxSeats}
                   onChange={(e) => setDraft({ ...draft, maxSeats: Number(e.target.value) || 1 })}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-white"
+                  className="zt-input w-full px-3 py-2 tabular-nums"
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Default Trial Days</label>
+                <label className="block text-[#94a3b8] mb-1">Default Trial Days</label>
                 <input
                   type="number"
                   min={0}
                   value={draft.trialDays}
                   onChange={(e) => setDraft({ ...draft, trialDays: Number(e.target.value) || 0 })}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-white"
+                  className="zt-input w-full px-3 py-2 tabular-nums"
                 />
               </div>
               <div className="flex items-end pb-1">
-                <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
+                <label className="flex items-center gap-2 text-[#cbd5e1] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={draft.isPublic}
                     onChange={(e) => setDraft({ ...draft, isPublic: e.target.checked })}
-                    className="accent-blue-600"
+                    className="accent-[#2563eb]"
                   />
                   Visible in self-serve checkout
                 </label>
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-slate-400 mb-1">Features (one per line)</label>
+                <label className="block text-[#94a3b8] mb-1">Features (one per line)</label>
                 <textarea
                   rows={4}
                   value={draft.featuresText}
                   onChange={(e) => setDraft({ ...draft, featuresText: e.target.value })}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-white"
+                  className="zt-input w-full px-3 py-2"
                 />
               </div>
             </div>
@@ -379,14 +381,14 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
               <button
                 type="button"
                 onClick={() => setDraft(null)}
-                className="rounded-lg border border-slate-700 px-3.5 py-2 text-xs text-slate-300"
+                className="zt-btn-secondary px-3.5 py-2 text-xs"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-lg bg-blue-600 hover:bg-blue-500 px-4 py-2 text-xs font-semibold text-white"
+                className="zt-btn-primary px-4 py-2 text-xs"
               >
                 {saving ? 'Saving...' : draft.id ? 'Update Plan' : 'Create Plan'}
               </button>

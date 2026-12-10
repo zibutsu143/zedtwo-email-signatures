@@ -80,12 +80,12 @@ export const SsoRoot: React.FC = () => {
 
   if (checking || !sessionState) {
     return (
-      <div className="min-h-screen bg-[#0b0e14] text-gray-200 flex items-center justify-center text-sm">
-        <div className="flex items-center gap-3">
-          <div className="w-7 h-7 rounded bg-[#2563eb] flex items-center justify-center font-black text-white text-xs animate-pulse">
+      <div className="min-h-screen bg-[#080b11] text-slate-200 flex items-center justify-center text-sm">
+        <div className="flex items-center gap-3 rounded-xl border border-[#232d3f] bg-[#131a26] px-5 py-3.5 shadow-2xl">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center font-extrabold text-white text-xs animate-pulse shadow">
             Z2
           </div>
-          <span>Verifying Microsoft 365 SSO session...</span>
+          <span className="font-medium tracking-tight">Verifying Microsoft 365 SSO session...</span>
         </div>
       </div>
     );
@@ -163,70 +163,71 @@ export const SsoRoot: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-[#080b11]">
       {/* Global Microsoft 365 SSO Session Strip */}
-      <div className="bg-[#0b0e14] border-b border-gray-800 text-gray-200 px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs z-40">
-        <div className="flex items-center gap-3 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            M365 SSO: <strong className="text-white">{sessionState.user.email}</strong>
+      <div className="bg-[#080b11] border-b border-[#232d3f] text-slate-200 px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs z-40">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium whitespace-nowrap">
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            M365 SSO: <strong className="text-white font-semibold">{sessionState.user.email}</strong>
           </span>
-          <span className="px-2 py-0.5 rounded bg-[#181c24] border border-gray-700 text-[10px] font-semibold text-blue-300">
+          <span className="px-2 py-0.5 rounded-md bg-[#131a26] border border-[#313f59] text-[10px] font-semibold text-blue-300 whitespace-nowrap">
             {sessionState.user.role}
           </span>
           {lic && (
             <span
-              className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
+              className={`px-2.5 py-0.5 rounded-md text-[10px] font-semibold border tabular-nums whitespace-nowrap ${
                 lic.overLimit
-                  ? 'bg-red-950/70 border-red-700 text-red-200'
+                  ? 'bg-rose-950/60 border-rose-500/40 text-rose-200'
                   : lic.atLimit
-                  ? 'bg-amber-950/70 border-amber-700 text-amber-200'
-                  : 'bg-[#181c24] border-gray-700 text-gray-300'
+                  ? 'bg-amber-950/60 border-amber-500/40 text-amber-200'
+                  : 'bg-[#131a26] border-[#232d3f] text-slate-300'
               }`}
             >
               {lic.planName}: {lic.licensesUsed}/{lic.licensesTotal} seats ({lic.subscriptionStatus})
             </span>
           )}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           {activeHostApp === 'admin' ? (
             <button
               type="button"
               onClick={() => openCrossAppWindow('signatures')}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold text-[11px] cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold text-[11px] cursor-pointer transition-colors whitespace-nowrap"
             >
-              Open Signatures Window <ExternalLink className="w-3 h-3" />
+              Open Signatures Window <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
             </button>
           ) : (
             <button
               type="button"
               onClick={() => openCrossAppWindow('admin')}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-[#181c24] hover:border-[#2563eb] border border-gray-700 text-gray-200 font-semibold text-[11px] cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#131a26] hover:bg-[#192233] hover:border-blue-500/50 border border-[#313f59] text-slate-200 font-semibold text-[11px] cursor-pointer transition-colors whitespace-nowrap"
             >
-              Open Admin Window <ExternalLink className="w-3 h-3" />
+              Open Admin Window <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
             </button>
           )}
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1 text-gray-400 hover:text-white cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-slate-400 hover:text-white hover:bg-[#131a26] cursor-pointer transition-colors whitespace-nowrap"
           >
-            <LogOut className="w-3.5 h-3.5" /> Sign out
+            <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> Sign out
           </button>
         </div>
       </div>
 
-      {/* License Limit / Expiration Banner (A3 Soft Warning + Upgrade CTA) */}
+      {/* License Limit / Expiration Banner */}
       {lic?.warningMessage && (
         <div
+          role="status"
           className={`px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-3 border-b ${
             lic.overLimit || lic.subscriptionStatus === 'Expired'
-              ? 'bg-red-50 border-red-200 text-red-900'
-              : 'bg-amber-50 border-amber-200 text-amber-900'
+              ? 'bg-rose-950/50 border-rose-500/40 text-rose-200'
+              : 'bg-amber-950/45 border-amber-500/35 text-amber-200'
           }`}
         >
-          <div className="flex items-center gap-2 font-medium">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
+          <div className="flex items-center gap-2 font-medium min-w-0">
+            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{lic.warningMessage}</span>
           </div>
           <button
@@ -238,7 +239,7 @@ export const SsoRoot: React.FC = () => {
                 openCrossAppWindow('admin', 'billing');
               }
             }}
-            className="px-3 py-1 rounded bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold text-[11px] cursor-pointer shrink-0"
+            className="zt-btn-primary py-1 text-[11px] shrink-0"
           >
             Upgrade Subscription
           </button>

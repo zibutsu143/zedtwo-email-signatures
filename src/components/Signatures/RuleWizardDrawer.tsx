@@ -268,13 +268,13 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/35 z-40 flex justify-end">
-      <div className="bg-white w-full max-w-4xl h-full shadow-2xl flex flex-col">
+    <div className="fixed inset-0 bg-black/70 backdrop-blur-xs z-40 flex justify-end">
+      <div className="bg-[#131a26] border-l border-[#232d3f] w-full max-w-4xl h-full shadow-2xl flex flex-col text-slate-100">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+        <div className="px-6 py-4 bg-[#0d121b] border-b border-[#232d3f] flex items-center justify-between">
           <div>
-            <h3 className="text-base font-bold text-[#111827]">{draft.name || 'Signature rule'}</h3>
-            <div className="text-[11px] text-gray-500 uppercase tracking-wide">
+            <h3 className="text-base font-bold text-white">{draft.name || 'Signature rule'}</h3>
+            <div className="text-[11px] text-blue-400 uppercase tracking-wider font-semibold mt-0.5">
               {draft.kind === 'cloud'
                 ? 'Cloud (server-side) signature'
                 : draft.kind === 'outlook'
@@ -282,24 +282,30 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                 : 'Autoresponder rule'}
             </div>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-700 cursor-pointer">
-            <X className="w-5 h-5" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close rule drawer"
+            className="text-slate-400 hover:text-white cursor-pointer p-1 rounded"
+          >
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Left vertical step tabs + body */}
         <div className="flex flex-1 min-h-0">
-          <div className="w-52 bg-[#f8f9fb] border-r border-gray-200 py-2 shrink-0">
+          <div className="w-52 bg-[#0d121b] border-r border-[#232d3f] p-2.5 shrink-0 space-y-1">
             {steps.map((s) => {
               const active = activeStep === s.key;
               return (
                 <button
+                  type="button"
                   key={s.key}
                   onClick={() => setActiveStep(s.key)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors cursor-pointer ${
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs transition-colors cursor-pointer border ${
                     active
-                      ? 'bg-[#dbeafe] text-[#1d4ed8] font-semibold'
-                      : 'text-gray-700 hover:bg-gray-200/50'
+                      ? 'bg-blue-600/20 border-blue-500/40 text-blue-300 font-semibold'
+                      : 'border-transparent text-slate-300 hover:bg-[#192233] hover:text-white'
                   }`}
                 >
                   {s.icon}
@@ -309,29 +315,29 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
             })}
           </div>
 
-          <div className="flex-1 p-6 overflow-y-auto text-sm">
+          <div className="flex-1 p-6 overflow-y-auto text-xs bg-[#080b11]/45">
             {activeStep === 'name' && (
               <div className="space-y-4 max-w-xl">
-                <p className="text-gray-600">
+                <p className="text-slate-400 leading-relaxed">
                   This rule will apply {draft.kind === 'autoresponder' ? 'an automated reply' : 'an email signature'} based on the conditions you configure.
                 </p>
                 <div>
-                  <label className="block font-semibold text-gray-800 mb-1">Rule name:</label>
+                  <label className="block font-semibold text-slate-200 mb-1.5">Rule name:</label>
                   <input
                     value={draft.name}
                     onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2563eb]"
+                    className="zt-input text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-gray-800 mb-1">
+                  <label className="block font-semibold text-slate-200 mb-1.5">
                     Rule description (optional):
                   </label>
                   <textarea
                     rows={4}
                     value={draft.description}
                     onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-[#2563eb]"
+                    className="zt-input text-sm"
                   />
                 </div>
               </div>
@@ -354,28 +360,31 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                         : 'Add the signature to emails sent to these recipients:'
                       : 'Exceptions — exclude these recipients:';
                   return (
-                    <div key={bucket} className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div className="font-semibold text-gray-800">{heading}</div>
+                    <div key={bucket} className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="font-semibold text-slate-200">{heading}</div>
                         <button
+                          type="button"
                           onClick={() => openConditionModal(activeStep, bucket)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#2563eb] text-[#2563eb] hover:bg-blue-50 rounded text-xs font-semibold cursor-pointer"
+                          className="zt-btn-secondary border-blue-500/40 text-blue-300 py-1.5"
                         >
-                          <Plus className="w-3.5 h-3.5" /> Add
+                          <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Add
                         </button>
                       </div>
-                      <div className="border border-gray-200 rounded divide-y divide-gray-100 bg-white">
+                      <div className="border border-[#232d3f] rounded-xl divide-y divide-[#232d3f] bg-[#131a26] overflow-hidden">
                         {list.length === 0 ? (
-                          <div className="p-3 text-xs text-gray-400">No conditions added.</div>
+                          <div className="p-3.5 text-xs text-slate-500">No conditions added.</div>
                         ) : (
                           list.map((c) => (
-                            <div key={c.id} className="flex items-center justify-between px-3 py-2 text-xs">
-                              <span className="font-medium text-gray-800">{c.label}</span>
+                            <div key={c.id} className="flex items-center justify-between px-3.5 py-2.5 text-xs hover:bg-[#192233]/60">
+                              <span className="font-medium text-slate-100">{c.label}</span>
                               <button
+                                type="button"
                                 onClick={() => removeCondition(activeStep, bucket, c.id)}
-                                className="text-gray-400 hover:text-red-600 cursor-pointer"
+                                aria-label={`Remove ${c.label}`}
+                                className="text-slate-400 hover:text-rose-400 cursor-pointer p-1 rounded"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
                             </div>
                           ))
@@ -401,69 +410,74 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                     },
                   ] as const
                 ).map((sec) => (
-                  <div key={sec.bucket} className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="font-semibold text-gray-800 text-[13px]">{sec.title}</div>
+                  <div key={sec.bucket} className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-semibold text-slate-200">{sec.title}</div>
                       <button
+                        type="button"
                         onClick={() => setKwBucket(sec.bucket)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#2563eb] text-[#2563eb] hover:bg-blue-50 rounded text-xs font-semibold cursor-pointer"
+                        className="zt-btn-secondary border-blue-500/40 text-blue-300 py-1.5"
                       >
-                        <Plus className="w-3.5 h-3.5" /> Add
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Add
                       </button>
                     </div>
-                    <table className="w-full text-left text-xs border border-gray-200 rounded overflow-hidden">
-                      <thead className="bg-gray-50 text-gray-500 border-b border-gray-200">
-                        <tr>
-                          <th className="py-2 px-3">Phrase</th>
-                          <th className="py-2 px-3">Search in</th>
-                          <th className="py-2 px-3">Remove phrase</th>
-                          <th className="py-2 px-3 w-10" />
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {draft.keywords[sec.bucket].length === 0 ? (
+                    <div className="zt-table-wrap">
+                      <table className="w-full text-left text-xs">
+                        <thead className="zt-table-head">
                           <tr>
-                            <td colSpan={4} className="py-3 px-3 text-gray-400">
-                              No keyword rules defined.
-                            </td>
+                            <th className="py-2.5 px-3">Phrase</th>
+                            <th className="py-2.5 px-3">Search in</th>
+                            <th className="py-2.5 px-3">Remove phrase</th>
+                            <th className="py-2.5 px-3 w-10" />
                           </tr>
-                        ) : (
-                          draft.keywords[sec.bucket].map((kw) => (
-                            <tr key={kw.id}>
-                              <td className="py-2 px-3 font-mono font-semibold">{kw.phrase}</td>
-                              <td className="py-2 px-3">{kw.searchIn.replaceAll('_', ' ')}</td>
-                              <td className="py-2 px-3">{kw.removePhrase ? 'Yes' : 'No'}</td>
-                              <td className="py-2 px-3">
-                                <button
-                                  onClick={() =>
-                                    setDraft((prev) => ({
-                                      ...prev,
-                                      keywords: {
-                                        ...prev.keywords,
-                                        [sec.bucket]: prev.keywords[sec.bucket].filter(
-                                          (x) => x.id !== kw.id
-                                        ),
-                                      },
-                                    }))
-                                  }
-                                  className="text-gray-400 hover:text-red-600 cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
+                        </thead>
+                        <tbody className="divide-y divide-[#232d3f]/75">
+                          {draft.keywords[sec.bucket].length === 0 ? (
+                            <tr>
+                              <td colSpan={4} className="py-3.5 px-3 text-slate-500">
+                                No keyword rules defined.
                               </td>
                             </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
+                          ) : (
+                            draft.keywords[sec.bucket].map((kw) => (
+                              <tr key={kw.id} className="hover:bg-[#192233]/60">
+                                <td className="py-2.5 px-3 font-mono font-semibold text-blue-300">{kw.phrase}</td>
+                                <td className="py-2.5 px-3 text-slate-300">{kw.searchIn.replaceAll('_', ' ')}</td>
+                                <td className="py-2.5 px-3 text-slate-300">{kw.removePhrase ? 'Yes' : 'No'}</td>
+                                <td className="py-2.5 px-3">
+                                  <button
+                                    type="button"
+                                    aria-label={`Remove keyword ${kw.phrase}`}
+                                    onClick={() =>
+                                      setDraft((prev) => ({
+                                        ...prev,
+                                        keywords: {
+                                          ...prev.keywords,
+                                          [sec.bucket]: prev.keywords[sec.bucket].filter(
+                                            (x) => x.id !== kw.id
+                                          ),
+                                        },
+                                      }))
+                                    }
+                                    className="text-slate-400 hover:text-rose-400 cursor-pointer p-1 rounded"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  </button>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 ))}
               </div>
             )}
 
             {activeStep === 'scheduler' && (
-              <div className="space-y-4 max-w-lg">
-                <label className="flex items-center gap-2.5 font-semibold text-gray-800 cursor-pointer">
+              <div className="space-y-4 max-w-lg zt-card p-5">
+                <label className="flex items-center gap-2.5 font-semibold text-white cursor-pointer">
                   <input
                     type="checkbox"
                     checked={draft.scheduler.enabled}
@@ -473,14 +487,15 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                         scheduler: { ...draft.scheduler, enabled: e.target.checked },
                       })
                     }
+                    className="accent-blue-600"
                   />
                   Scheduler is {draft.scheduler.enabled ? 'on' : 'off'}
                 </label>
 
-                <div className={`space-y-3 ${draft.scheduler.enabled ? '' : 'opacity-50 pointer-events-none'}`}>
+                <div className={`space-y-3 ${draft.scheduler.enabled ? '' : 'opacity-45 pointer-events-none'}`}>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-gray-600 mb-1">Start Date</label>
+                      <label className="block font-semibold text-slate-300 mb-1">Start Date</label>
                       <input
                         type="date"
                         value={draft.scheduler.startDate}
@@ -490,11 +505,11 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                             scheduler: { ...draft.scheduler, startDate: e.target.value },
                           })
                         }
-                        className="w-full px-3 py-1.5 border border-gray-300 rounded"
+                        className="zt-input py-1.5"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-gray-600 mb-1">End Date</label>
+                      <label className="block font-semibold text-slate-300 mb-1">End Date</label>
                       <input
                         type="date"
                         value={draft.scheduler.endDate}
@@ -504,11 +519,11 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                             scheduler: { ...draft.scheduler, endDate: e.target.value },
                           })
                         }
-                        className="w-full px-3 py-1.5 border border-gray-300 rounded"
+                        className="zt-input py-1.5"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-gray-600 mb-1">Active From</label>
+                      <label className="block font-semibold text-slate-300 mb-1">Active From</label>
                       <input
                         type="time"
                         value={draft.scheduler.timeFrom}
@@ -518,11 +533,11 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                             scheduler: { ...draft.scheduler, timeFrom: e.target.value },
                           })
                         }
-                        className="w-full px-3 py-1.5 border border-gray-300 rounded"
+                        className="zt-input py-1.5"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-gray-600 mb-1">Active To</label>
+                      <label className="block font-semibold text-slate-300 mb-1">Active To</label>
                       <input
                         type="time"
                         value={draft.scheduler.timeTo}
@@ -532,12 +547,12 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                             scheduler: { ...draft.scheduler, timeTo: e.target.value },
                           })
                         }
-                        className="w-full px-3 py-1.5 border border-gray-300 rounded"
+                        className="zt-input py-1.5"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-600 mb-1.5">Active Days</label>
+                    <label className="block font-semibold text-slate-300 mb-1.5">Active Days</label>
                     <div className="flex flex-wrap gap-2">
                       {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, idx) => {
                         const checked = draft.scheduler.daysOfWeek.includes(idx);
@@ -554,10 +569,10 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                                 scheduler: { ...draft.scheduler, daysOfWeek: next },
                               });
                             }}
-                            className={`px-2.5 py-1 rounded text-xs font-semibold border cursor-pointer ${
+                            className={`px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
                               checked
-                                ? 'bg-[#2563eb] text-white border-[#2563eb]'
-                                : 'bg-white text-gray-600 border-gray-300'
+                                ? 'bg-blue-600 text-white border-blue-500'
+                                : 'bg-[#090d14] text-slate-300 border-[#313f59] hover:border-slate-500'
                             }`}
                           >
                             {day}
@@ -571,21 +586,22 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
             )}
 
             {activeStep === 'limiter' && (
-              <div className="space-y-4 max-w-lg">
-                <p className="text-gray-600">
+              <div className="space-y-4 max-w-lg zt-card p-5">
+                <p className="text-slate-400">
                   Prevent autoresponder mail loops by limiting how often an automatic reply is sent to the same sender.
                 </p>
-                <label className="flex items-center gap-2 font-semibold cursor-pointer">
+                <label className="flex items-center gap-2 font-semibold text-white cursor-pointer">
                   <input
                     type="checkbox"
                     checked={draft.limiter.enabled}
                     onChange={(e) =>
                       setDraft({ ...draft, limiter: { ...draft.limiter, enabled: e.target.checked } })
                     }
+                    className="accent-blue-600"
                   />
                   Enable rate limiter (recommended)
                 </label>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 text-slate-200">
                   <span>Send at most</span>
                   <input
                     type="number"
@@ -597,7 +613,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                         limiter: { ...draft.limiter, maxCount: Number(e.target.value) || 1 },
                       })
                     }
-                    className="w-20 px-2.5 py-1 border border-gray-300 rounded"
+                    className="zt-input py-1 w-20 tabular-nums"
                   />
                   <span>message(s) per</span>
                   <select
@@ -608,7 +624,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                         limiter: { ...draft.limiter, perUnit: e.target.value as 'day' | 'hour' },
                       })
                     }
-                    className="px-3 py-1 border border-gray-300 rounded"
+                    className="zt-input py-1 w-auto"
                   >
                     <option value="day">day</option>
                     <option value="hour">hour</option>
@@ -618,23 +634,24 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
             )}
 
             {activeStep === 'logic' && (
-              <div className="space-y-4 max-w-lg">
+              <div className="space-y-4 max-w-lg zt-card p-5">
                 {draft.kind === 'outlook' ? (
                   <div className="space-y-3">
-                    <p className="text-gray-600">
+                    <p className="text-slate-400">
                       Configure default mail client compose behavior for this client-side signature:
                     </p>
-                    <label className="flex items-center gap-2.5 cursor-pointer">
+                    <label className="flex items-center gap-2.5 cursor-pointer text-slate-200">
                       <input
                         type="checkbox"
                         checked={draft.logic.defaultForNew}
                         onChange={(e) =>
                           setDraft({ ...draft, logic: { ...draft.logic, defaultForNew: e.target.checked } })
                         }
+                        className="accent-blue-600"
                       />
                       Set this signature as default for new messages
                     </label>
-                    <label className="flex items-center gap-2.5 cursor-pointer">
+                    <label className="flex items-center gap-2.5 cursor-pointer text-slate-200">
                       <input
                         type="checkbox"
                         checked={draft.logic.defaultForReplies}
@@ -644,6 +661,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                             logic: { ...draft.logic, defaultForReplies: e.target.checked },
                           })
                         }
+                        className="accent-blue-600"
                       />
                       Set this signature as default for replies and forwards
                     </label>
@@ -651,8 +669,8 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                 ) : (
                   <div className="space-y-4">
                     <div>
-                      <div className="font-semibold text-gray-800 mb-1.5">If this rule is applied:</div>
-                      <div className="space-y-1.5">
+                      <div className="font-semibold text-white mb-2">If this rule is applied:</div>
+                      <div className="space-y-2 text-slate-200">
                         <label className="flex items-center gap-2 cursor-pointer">
                           <input
                             type="radio"
@@ -660,6 +678,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                             onChange={() =>
                               setDraft({ ...draft, logic: { ...draft.logic, ifApplied: 'stop' } })
                             }
+                            className="accent-blue-600"
                           />
                           Do not process any more rules
                         </label>
@@ -670,6 +689,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                             onChange={() =>
                               setDraft({ ...draft, logic: { ...draft.logic, ifApplied: 'next' } })
                             }
+                            className="accent-blue-600"
                           />
                           Process the next rule on the list
                         </label>
@@ -677,8 +697,8 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                     </div>
 
                     <div>
-                      <div className="font-semibold text-gray-800 mb-1.5">If this rule is not applied:</div>
-                      <div className="space-y-1.5">
+                      <div className="font-semibold text-white mb-2">If this rule is not applied:</div>
+                      <div className="space-y-2 text-slate-200">
                         <label className="flex items-center gap-2 cursor-pointer">
                           <input
                             type="radio"
@@ -686,6 +706,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                             onChange={() =>
                               setDraft({ ...draft, logic: { ...draft.logic, ifNotApplied: 'next' } })
                             }
+                            className="accent-blue-600"
                           />
                           Process the next rule on the list
                         </label>
@@ -696,6 +717,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                             onChange={() =>
                               setDraft({ ...draft, logic: { ...draft.logic, ifNotApplied: 'stop' } })
                             }
+                            className="accent-blue-600"
                           />
                           Do not process any more rules
                         </label>
@@ -708,14 +730,14 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
 
             {activeStep === 'design' && (
               <div className="space-y-4">
-                <p className="text-gray-600">
+                <p className="text-slate-400">
                   Design the {draft.kind === 'autoresponder' ? 'auto-reply message' : 'signature'} for this rule. Use built-in templates and live placeholders inside the Ribbon Editor.
                 </p>
 
                 {draft.kind === 'cloud' && (
-                  <div className="space-y-3">
+                  <div className="space-y-3 zt-card p-4">
                     <div>
-                      <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      <label className="block font-semibold text-slate-200 mb-1.5">
                         Choose how you want the signature to appear in email conversations:
                       </label>
                       <select
@@ -729,7 +751,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                             },
                           })
                         }
-                        className="w-full max-w-lg px-3 py-2 border border-gray-300 rounded text-sm bg-white"
+                        className="zt-input max-w-lg"
                       >
                         <option value="same_every">
                           The same signature in every email (most common scenario)
@@ -741,7 +763,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                         <option value="custom">Custom setup</option>
                       </select>
                     </div>
-                    <label className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer">
+                    <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={draft.design.convertPlainTextToHtml}
@@ -751,6 +773,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                             design: { ...draft.design, convertPlainTextToHtml: e.target.checked },
                           })
                         }
+                        className="accent-blue-600"
                       />
                       Convert plain text emails to HTML (recommended)
                     </label>
@@ -758,9 +781,9 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                 )}
 
                 {draft.kind === 'autoresponder' && draft.design.autoReply && (
-                  <div className="grid grid-cols-2 gap-3 bg-gray-50 p-3 rounded border border-gray-200 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 zt-card p-4 text-xs">
                     <div>
-                      <label className="block font-semibold text-gray-600 mb-1">Auto-reply Subject</label>
+                      <label className="block font-semibold text-slate-300 mb-1">Auto-reply Subject</label>
                       <input
                         value={draft.design.autoReply.subject}
                         onChange={(e) =>
@@ -772,11 +795,11 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                             },
                           })
                         }
-                        className="w-full px-2.5 py-1.5 border border-gray-300 rounded bg-white"
+                        className="zt-input py-1.5"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-gray-600 mb-1">Original Email Behavior</label>
+                      <label className="block font-semibold text-slate-300 mb-1">Original Email Behavior</label>
                       <select
                         value={draft.design.autoReply.originalEmailBehavior}
                         onChange={(e) =>
@@ -791,7 +814,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                             },
                           })
                         }
-                        className="w-full px-2.5 py-1.5 border border-gray-300 rounded bg-white"
+                        className="zt-input py-1.5"
                       >
                         <option value="keep_below">Keep original email below auto-reply</option>
                         <option value="remove">Remove original email from thread</option>
@@ -801,12 +824,13 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <button
+                    type="button"
                     onClick={() => onOpenEditor(draft, 'primary')}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold rounded cursor-pointer"
+                    className="zt-btn-primary py-2"
                   >
-                    <LayoutTemplate className="w-4 h-4" />
+                    <LayoutTemplate className="w-4 h-4" aria-hidden="true" />
                     {draft.kind === 'autoresponder'
                       ? 'Edit auto-reply message'
                       : draft.design.conversationMode === 'different_first_subsequent'
@@ -817,8 +841,9 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                   {draft.kind === 'cloud' &&
                     draft.design.conversationMode === 'different_first_subsequent' && (
                       <button
+                        type="button"
                         onClick={() => onOpenEditor(draft, 'subsequent')}
-                        className="inline-flex items-center gap-2 px-4 py-2 border border-[#2563eb] text-[#2563eb] hover:bg-blue-50 text-xs font-semibold rounded cursor-pointer"
+                        className="zt-btn-secondary border-blue-500/45 text-blue-300 py-2"
                       >
                         Edit reply / subsequent signature
                       </button>
@@ -826,29 +851,30 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
 
                   {composedPrimaryHtml && (
                     <button
+                      type="button"
                       onClick={async () => {
                         await copyRichSignature(displayedPreviewHtml || renderedPreview, renderedPlain);
                         setCopiedSig(true);
                         setTimeout(() => setCopiedSig(false), 2000);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 border border-gray-300 text-gray-700 hover:bg-gray-50 text-xs font-semibold rounded cursor-pointer ml-auto"
+                      className="zt-btn-secondary py-2 ml-auto"
                     >
-                      {copiedSig ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedSig ? <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
                       {copiedSig ? 'Copied!' : 'Copy Rendered HTML'}
                     </button>
                   )}
                 </div>
 
-                {/* Live Rendered Preview Box */}
-                <div className="border border-gray-200 rounded-md overflow-hidden">
-                  <div className="bg-gray-50 px-3 py-2 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                {/* Live Rendered Preview Box (bright white email viewport framed in dark chrome) */}
+                <div className="border border-[#313f59] rounded-xl overflow-hidden bg-[#131a26]">
+                  <div className="bg-[#0d121b] px-3.5 py-2.5 border-b border-[#232d3f] flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-gray-700">Live Personalized Preview</span>
+                      <span className="font-semibold text-white">Live Personalized Preview</span>
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                           draft.published
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-amber-100 text-amber-800'
+                            ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                            : 'bg-amber-500/15 border-amber-500/35 text-amber-300'
                         }`}
                       >
                         {draft.published ? 'Published' : 'Draft'}
@@ -857,14 +883,14 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                     <div className="flex items-center gap-2">
                       {draft.kind === 'cloud' &&
                         draft.design.conversationMode === 'different_first_subsequent' && (
-                          <div className="inline-flex rounded border border-gray-300 overflow-hidden bg-white">
+                          <div className="inline-flex rounded-lg border border-[#313f59] overflow-hidden bg-[#090d14]">
                             <button
                               type="button"
                               onClick={() => setPreviewVariant('primary')}
-                              className={`px-2 py-0.5 text-[11px] cursor-pointer ${
+                              className={`px-2.5 py-1 text-[11px] cursor-pointer ${
                                 previewVariant === 'primary'
-                                  ? 'bg-[#2563eb] text-white font-semibold'
-                                  : 'text-gray-600 hover:bg-gray-100'
+                                  ? 'bg-blue-600 text-white font-semibold'
+                                  : 'text-slate-400 hover:text-white'
                               }`}
                             >
                               First email
@@ -872,10 +898,10 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                             <button
                               type="button"
                               onClick={() => setPreviewVariant('subsequent')}
-                              className={`px-2 py-0.5 text-[11px] cursor-pointer ${
+                              className={`px-2.5 py-1 text-[11px] cursor-pointer ${
                                 previewVariant === 'subsequent'
-                                  ? 'bg-[#2563eb] text-white font-semibold'
-                                  : 'text-gray-600 hover:bg-gray-100'
+                                  ? 'bg-blue-600 text-white font-semibold'
+                                  : 'text-slate-400 hover:text-white'
                               }`}
                             >
                               Reply / subsequent
@@ -885,7 +911,8 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                       <select
                         value={previewUserEmail}
                         onChange={(e) => setPreviewUserEmail(e.target.value)}
-                        className="px-2 py-1 border border-gray-300 rounded bg-white text-xs"
+                        aria-label="Preview signature as user"
+                        className="zt-input py-1 px-2 text-xs w-auto"
                       >
                         {users.map((u) => (
                           <option key={u.id} value={u.email}>
@@ -895,7 +922,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                       </select>
                     </div>
                   </div>
-                  <div className="p-4 bg-white overflow-x-auto min-h-[120px]">
+                  <div className="p-4 bg-white text-gray-900 overflow-x-auto min-h-[120px]">
                     {displayedPreviewHtml ? (
                       <div dangerouslySetInnerHTML={{ __html: displayedPreviewHtml }} />
                     ) : (
@@ -911,37 +938,41 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-gray-200 flex items-center justify-between bg-white">
+        <div className="px-6 py-3.5 border-t border-[#232d3f] flex items-center justify-between bg-[#0d121b]">
           <div className="flex gap-2">
             <button
+              type="button"
               disabled={stepIndex <= 0}
               onClick={() => stepIndex > 0 && setActiveStep(steps[stepIndex - 1].key)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 border border-gray-300 rounded text-xs font-semibold text-gray-700 disabled:opacity-40 cursor-pointer"
+              className="zt-btn-secondary py-1.5"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> Back
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" /> Back
             </button>
             <button
+              type="button"
               disabled={stepIndex >= steps.length - 1}
               onClick={() => stepIndex < steps.length - 1 && setActiveStep(steps[stepIndex + 1].key)}
-              className="inline-flex items-center gap-1 px-4 py-1.5 bg-[#2563eb] text-white rounded text-xs font-semibold disabled:opacity-40 cursor-pointer"
+              className="zt-btn-primary py-1.5"
             >
-              Next <ArrowRight className="w-3.5 h-3.5" />
+              Next <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
           <div className="flex gap-2">
             <button
+              type="button"
               disabled={saving}
               onClick={() => handleSave(false)}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 border border-[#2563eb] text-[#2563eb] hover:bg-blue-50 rounded text-xs font-semibold cursor-pointer"
+              className="zt-btn-secondary border-blue-500/45 text-blue-300 py-1.5"
             >
-              <Save className="w-3.5 h-3.5" /> Save
+              <Save className="w-3.5 h-3.5" aria-hidden="true" /> Save
             </button>
             <button
+              type="button"
               disabled={saving}
               onClick={() => handleSave(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold cursor-pointer transition-colors"
             >
-              <Check className="w-3.5 h-3.5" /> Save &amp; Publish
+              <Check className="w-3.5 h-3.5" aria-hidden="true" /> Save &amp; Publish
             </button>
           </div>
         </div>
@@ -949,20 +980,20 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
 
       {/* Add Condition Modal */}
       {condTarget && (
-        <div className="fixed inset-0 bg-black/45 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-md shadow-xl w-full max-w-md p-5 space-y-3 text-sm">
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-3.5 text-xs text-slate-100">
             <div className="flex items-center justify-between">
-              <h4 className="font-bold">Add {condTarget.scope === 'senders' ? 'Sender' : 'Recipient'} Condition</h4>
-              <button onClick={() => setCondTarget(null)} className="text-gray-400 cursor-pointer">
-                <X className="w-4 h-4" />
+              <h4 className="font-bold text-sm text-white">Add {condTarget.scope === 'senders' ? 'Sender' : 'Recipient'} Condition</h4>
+              <button type="button" onClick={() => setCondTarget(null)} aria-label="Close" className="text-slate-400 hover:text-white cursor-pointer p-1">
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Condition type</label>
+              <label className="block font-semibold text-slate-300 mb-1">Condition type</label>
               <select
                 value={condType}
                 onChange={(e) => setCondType(e.target.value as ConditionItem['type'])}
-                className="w-full px-3 py-1.5 border border-gray-300 rounded"
+                className="zt-input py-1.5"
               >
                 {condTarget.scope === 'senders' ? (
                   <>
@@ -986,13 +1017,13 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
 
             {condType === 'selected_senders' && (
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Pick user or enter comma-separated emails</label>
+                <label className="block font-semibold text-slate-300 mb-1">Pick user or enter comma-separated emails</label>
                 <select
                   value=""
                   onChange={(e) =>
                     setCondValues((v) => (v ? `${v}, ${e.target.value}` : e.target.value))
                   }
-                  className="w-full px-3 py-1.5 border border-gray-300 rounded mb-2"
+                  className="zt-input py-1.5 mb-2"
                 >
                   <option value="">Add user...</option>
                   {users.map((u) => (
@@ -1004,21 +1035,21 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                 <input
                   value={condValues}
                   onChange={(e) => setCondValues(e.target.value)}
-                  placeholder="user1@northwind.io, user2@northwind.io"
-                  className="w-full px-3 py-1.5 border border-gray-300 rounded"
+                  placeholder="user1@company.com, user2@company.com"
+                  className="zt-input py-1.5"
                 />
               </div>
             )}
 
             {condType === 'group_members' && (
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Group name</label>
+                <label className="block font-semibold text-slate-300 mb-1">Group name</label>
                 <select
                   value=""
                   onChange={(e) =>
                     setCondValues((v) => (v ? `${v}, ${e.target.value}` : e.target.value))
                   }
-                  className="w-full px-3 py-1.5 border border-gray-300 rounded mb-2"
+                  className="zt-input py-1.5 mb-2"
                 >
                   <option value="">Pick group...</option>
                   {groups.map((g) => (
@@ -1031,19 +1062,19 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                   value={condValues}
                   onChange={(e) => setCondValues(e.target.value)}
                   placeholder="Sales, Customer Support"
-                  className="w-full px-3 py-1.5 border border-gray-300 rounded"
+                  className="zt-input py-1.5"
                 />
               </div>
             )}
 
             {condType === 'email_addresses' && (
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Email patterns</label>
+                <label className="block font-semibold text-slate-300 mb-1">Email patterns</label>
                 <input
                   value={condValues}
                   onChange={(e) => setCondValues(e.target.value)}
                   placeholder="*@vipclient.com, ceo@partner.org"
-                  className="w-full px-3 py-1.5 border border-gray-300 rounded"
+                  className="zt-input py-1.5"
                 />
               </div>
             )}
@@ -1053,7 +1084,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                 <select
                   value={condFilterField}
                   onChange={(e) => setCondFilterField(e.target.value)}
-                  className="px-2 py-1.5 border border-gray-300 rounded text-xs"
+                  className="zt-input py-1.5 px-2 text-xs"
                 >
                   <option value="department">Department</option>
                   <option value="country">Country</option>
@@ -1065,7 +1096,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                 <select
                   value={condFilterOp}
                   onChange={(e) => setCondFilterOp(e.target.value as ConditionItem['filterOperator'])}
-                  className="px-2 py-1.5 border border-gray-300 rounded text-xs"
+                  className="zt-input py-1.5 px-2 text-xs"
                 >
                   <option value="equals">equals</option>
                   <option value="not_equals">not equals</option>
@@ -1076,19 +1107,16 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                   value={condFilterVal}
                   onChange={(e) => setCondFilterVal(e.target.value)}
                   placeholder="Value..."
-                  className="px-2 py-1.5 border border-gray-300 rounded text-xs"
+                  className="zt-input py-1.5 px-2 text-xs"
                 />
               </div>
             )}
 
             <div className="flex justify-end gap-2 pt-2">
-              <button onClick={() => setCondTarget(null)} className="px-3 py-1.5 text-xs text-gray-600 cursor-pointer">
+              <button type="button" onClick={() => setCondTarget(null)} className="zt-btn-secondary py-1.5">
                 CANCEL
               </button>
-              <button
-                onClick={addCondition}
-                className="px-4 py-1.5 text-xs font-semibold bg-[#2563eb] text-white rounded cursor-pointer"
-              >
+              <button type="button" onClick={addCondition} className="zt-btn-primary py-1.5">
                 ADD CONDITION
               </button>
             </div>
@@ -1098,53 +1126,51 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
 
       {/* Add Keyword Modal */}
       {kwBucket && (
-        <div className="fixed inset-0 bg-black/45 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-md shadow-xl w-full max-w-md p-5 space-y-3 text-sm">
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-3.5 text-xs text-slate-100">
             <div className="flex items-center justify-between">
-              <h4 className="font-bold">Add Keyword Phrase</h4>
-              <button onClick={() => setKwBucket(null)} className="text-gray-400 cursor-pointer">
-                <X className="w-4 h-4" />
+              <h4 className="font-bold text-sm text-white">Add Keyword Phrase</h4>
+              <button type="button" onClick={() => setKwBucket(null)} aria-label="Close" className="text-slate-400 hover:text-white cursor-pointer p-1">
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">
+              <label className="block font-semibold text-slate-300 mb-1">
                 Phrase (supports * wildcards, case-insensitive)
               </label>
               <input
                 value={kwPhrase}
                 onChange={(e) => setKwPhrase(e.target.value)}
                 placeholder="e.g. #nosig or *invoice*"
-                className="w-full px-3 py-1.5 border border-gray-300 rounded"
+                className="zt-input py-1.5"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Search in:</label>
+              <label className="block font-semibold text-slate-300 mb-1">Search in:</label>
               <select
                 value={kwSearchIn}
                 onChange={(e) => setKwSearchIn(e.target.value as KeywordCondition['searchIn'])}
-                className="w-full px-3 py-1.5 border border-gray-300 rounded"
+                className="zt-input py-1.5"
               >
                 <option value="subject_and_body">Email subject and body</option>
                 <option value="subject">Email subject only</option>
                 <option value="body">Email body only</option>
               </select>
             </div>
-            <label className="flex items-center gap-2 text-xs cursor-pointer">
+            <label className="flex items-center gap-2 cursor-pointer text-slate-300">
               <input
                 type="checkbox"
                 checked={kwRemove}
                 onChange={(e) => setKwRemove(e.target.checked)}
+                className="accent-blue-600"
               />
               Remove this phrase from email subject and body
             </label>
             <div className="flex justify-end gap-2 pt-2">
-              <button onClick={() => setKwBucket(null)} className="px-3 py-1.5 text-xs text-gray-600 cursor-pointer">
+              <button type="button" onClick={() => setKwBucket(null)} className="zt-btn-secondary py-1.5">
                 CANCEL
               </button>
-              <button
-                onClick={addKeyword}
-                className="px-4 py-1.5 text-xs font-semibold bg-[#2563eb] text-white rounded cursor-pointer"
-              >
+              <button type="button" onClick={addKeyword} className="zt-btn-primary py-1.5">
                 ADD PHRASE
               </button>
             </div>
