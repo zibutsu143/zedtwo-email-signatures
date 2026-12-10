@@ -44,9 +44,17 @@ export function generateOutlookWellKnownJson(baseUrl: string): { allowed: string
   };
 }
 
-export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): string {
+export function generateOutlookManifestXml(
+  baseUrl: string,
+  tenant: Tenant,
+  opts?: { sideloadTest?: boolean }
+): string {
   const cleanBase = baseUrl.replace(/\/$/, '');
   const providerName = escapeXml(`${tenant.name} - Signatures Studio`);
+  const appId = opts?.sideloadTest
+    ? '9f3a7b2c-6e33-4a8d-b3d2-882b9f458802'
+    : '8e2f6e1a-5d22-4f9c-b2c1-991a8f347701';
+  const displayName = opts?.sideloadTest ? 'ZedTwo Signatures (Mobile Test)' : 'ZedTwo Signatures Add-in';
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <OfficeApp
   xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
@@ -54,11 +62,11 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
   xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
   xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0"
   xsi:type="MailApp">
-  <Id>8e2f6e1a-5d22-4f9c-b2c1-991a8f347701</Id>
+  <Id>${appId}</Id>
   <Version>${OUTLOOK_ADDIN_MANIFEST_VERSION}</Version>
   <ProviderName>${providerName}</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
-  <DisplayName DefaultValue="ZedTwo Signatures Add-in" />
+  <DisplayName DefaultValue="${displayName}" />
   <Description DefaultValue="Automatically inserts company-managed ZedTwo email signatures when composing new emails and replies." />
   <IconUrl DefaultValue="${cleanBase}/outlook-addin/icon-80.png" />
   <HighResolutionIconUrl DefaultValue="${cleanBase}/outlook-addin/icon-80.png" />

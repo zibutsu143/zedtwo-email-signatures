@@ -277,7 +277,8 @@ deliveryRouter.get('/outlook-addin/manifest.xml', (req, res) => {
   const db = getDb();
   const tenant = getPrimaryTenant(db);
   const baseUrl = `${req.protocol}://${req.get('host')}`;
-  const xml = generateOutlookManifestXml(baseUrl, tenant);
+  const sideloadTest = req.query.sideload === '1';
+  const xml = generateOutlookManifestXml(baseUrl, tenant, { sideloadTest });
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="zedtwo-mail-addin-manifest.xml"');
   res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate');

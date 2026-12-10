@@ -1613,7 +1613,8 @@ app.post('/api/mail/eml', async (c) => {
 
 app.get('/outlook-addin/manifest.xml', async (c) => {
   const tenant = await d1GetPrimaryTenant(c.env.DB);
-  const xml = generateOutlookManifestXml(getBaseUrl(c.req.url), tenant);
+  const sideloadTest = c.req.query('sideload') === '1';
+  const xml = generateOutlookManifestXml(getBaseUrl(c.req.url), tenant, { sideloadTest });
   return c.body(xml, 200, {
     'Content-Type': 'application/xml; charset=utf-8',
     'Content-Disposition': 'attachment; filename="zedtwo-mail-addin-manifest.xml"',
