@@ -5,12 +5,14 @@ import {
   getOAuthConnection,
   getPrimaryTenant,
   getTrackedLink,
+  listAddinTelemetry,
   listConditionalPlaceholders,
   listMailMessages,
   listRules,
   listTenants,
   listTrackedLinks,
   listUsers,
+  recordAddinTelemetry,
   saveMailMessage,
   saveOAuthConnection,
   saveTenant,
@@ -291,6 +293,15 @@ deliveryRouter.get('/outlook-addin/taskpane', (req, res) => {
 });
 
 deliveryRouter.get('/outlook-addin/commands.html', (req, res) => {
+  const db = getDb();
+  const ua = req.get('user-agent') || '';
+  const platform = /iphone|ipad|ios/i.test(ua) ? 'iOS-UA' : /macintosh|darwin/i.test(ua) ? 'Mac-UA' : '';
+  recordAddinTelemetry(db, {
+    stage: 'commands_html_get',
+    platform,
+    userAgent: ua,
+    detail: 'HTTP GET /outlook-addin/commands.html',
+  });
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate');
@@ -298,6 +309,15 @@ deliveryRouter.get('/outlook-addin/commands.html', (req, res) => {
 });
 
 deliveryRouter.get('/outlook-addin/autorun.js', (req, res) => {
+  const db = getDb();
+  const ua = req.get('user-agent') || '';
+  const platform = /iphone|ipad|ios/i.test(ua) ? 'iOS-UA' : /macintosh|darwin/i.test(ua) ? 'Mac-UA' : '';
+  recordAddinTelemetry(db, {
+    stage: 'autorun_js_get',
+    platform,
+    userAgent: ua,
+    detail: 'HTTP GET /outlook-addin/autorun.js',
+  });
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate');
@@ -366,5 +386,29 @@ deliveryRouter.post('/api/outlook-addin/compose-signature', async (req, res) => 
       saveTenant: (t) => saveTenant(db, t),
     });
   }
+  const ua = req.get('user-agent') || '';
+  recordAddinTelemetry(db, {
+    stage: 'compose_signature',
+    platform: body.clientPlatform || (/iphone|ipad|ios/i.test(ua) ? 'iOS-UA' : ''),
+    userAgent: ua,
+    detail: `insert=${result.insert} rule=${result.ruleName || 'none'} matchedBy=${result.matchedBy} ver=${body.manifestVersion || ''}`,
+  });
   res.json(result);
+});
+
+deliveryRouter.post('/api/outlook-addin/telemetry', (req, res) => {
+  const db = getDb();
+  const body = (req.body ?? {}) as { stage?: string; platform?: string; detail?: string };
+  recordAddinTelemetry(db, {
+    stage: body.stage || 'client_event',
+    platform: body.platform || '',
+    userAgent: req.get('user-agent') || '',
+    detail: body.detail || '',
+  });
+  res.json({ ok: true });
+});
+
+deliveryRouter.get('/api/outlook-addin/telemetry', (_req, res) => {
+  const db = getDb();
+  res.json({ events: listAddinTelemetry(db) });
 });

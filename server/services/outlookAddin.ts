@@ -8,7 +8,7 @@ import { htmlToPlainText } from '../engine/htmlToPlainText.ts';
 import { resolvePlaceholders } from '../engine/placeholderEngine.ts';
 import { evaluateRules } from '../engine/ruleEngine.ts';
 
-export const OUTLOOK_ADDIN_MANIFEST_VERSION = '1.0.3.0';
+export const OUTLOOK_ADDIN_MANIFEST_VERSION = '1.0.4.0';
 
 const ADDIN_ICON_PNG_BASE64: Record<'16' | '32' | '80', string> = {
   '16': 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAIklEQVR4nGPg5hP5TwlmABGqya/JwqMGjBowagC1DaAEAwAdPSW3i5RAjgAAAABJRU5ErkJggg==',
@@ -69,7 +69,7 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
   </Hosts>
   <Requirements>
     <Sets>
-      <Set Name="Mailbox" MinVersion="1.5" />
+      <Set Name="Mailbox" MinVersion="1.1" />
     </Sets>
   </Requirements>
   <FormSettings>
@@ -131,12 +131,9 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
             </ExtensionPoint>
           </DesktopFormFactor>
           <MobileFormFactor>
-            <FunctionFile resid="WebViewRuntime.Url" />
             <ExtensionPoint xsi:type="LaunchEvent">
               <LaunchEvents>
                 <LaunchEvent Type="OnNewMessageCompose" FunctionName="onNewMessageComposeHandler" />
-                <LaunchEvent Type="OnMessageRecipientsChanged" FunctionName="onRecipientsChangedHandler" />
-                <LaunchEvent Type="OnMessageFromChanged" FunctionName="onFromChangedHandler" />
               </LaunchEvents>
               <SourceLocation resid="WebViewRuntime.Url" />
             </ExtensionPoint>
@@ -173,7 +170,18 @@ export function renderOutlookCommandsHtml(baseUrl: string): string {
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=Edge" />
   <title>ZedTwo Signatures — Event Runtime</title>
+  <script type="text/javascript">
+    (function () {
+      try {
+        var x = new XMLHttpRequest();
+        x.open('POST', ${JSON.stringify(cleanBase + '/api/outlook-addin/telemetry')}, true);
+        x.setRequestHeader('Content-Type', 'application/json');
+        x.send(JSON.stringify({ stage: 'commands_html_boot', platform: (typeof navigator !== 'undefined' && navigator.platform) || '', detail: 'commands.html script booted' }));
+      } catch (e) {}
+    })();
+  </script>
   <script type="text/javascript" src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
   <script type="text/javascript" src="${cleanBase}/outlook-addin/autorun.js"></script>
 </head>
@@ -361,6 +369,22 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
     }
   }
 
+  function reportDiag(stage, detail) {
+    try {
+      var diag = (typeof Office !== 'undefined' && Office.context && Office.context.diagnostics) || {};
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', BASE + '/api/outlook-addin/telemetry', true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.send(
+        JSON.stringify({
+          stage: stage,
+          platform: diag.platform || '',
+          detail: detail || '',
+        })
+      );
+    } catch (e) {}
+  }
+
   function getClientDiagnostics() {
     var diag = (typeof Office !== 'undefined' && Office.context && Office.context.diagnostics) || {};
     return {
@@ -440,6 +464,7 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
       }
 
       var diag = getClientDiagnostics();
+      reportDiag('handler_invoked', 'allowFallback=' + String(allowBodyFallback) + ',v=' + (diag.clientVersion || ''));
       collectComposeContext(item, function (ctx) {
         postJson(
           BASE + '/api/outlook-addin/compose-signature',
@@ -453,11 +478,13 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
           },
           function (err, data) {
             if (err || !data) {
+              reportDiag('compose_fetch_error', err ? String(err.message || err) : 'empty');
               completeOnce();
               return;
             }
             disableNativeIfNeeded(item, data.disableNative, function () {
               if (!data.insert || !data.html) {
+                reportDiag('compose_skip', data.reason || 'insert=false');
                 completeOnce();
                 return;
               }
@@ -471,13 +498,16 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
                       sigRes &&
                       sigRes.status === Office.AsyncResultStatus.Failed
                     ) {
+                      reportDiag('setSignature_failed_fallback', (sigRes.error && sigRes.error.message) || 'failed');
                       appendBodyFallback(item, data.html, completeOnce);
                     } else {
+                      reportDiag('signature_applied', (sigRes && sigRes.status) || 'done');
                       completeOnce();
                     }
                   }
                 );
               } else if (allowBodyFallback) {
+                reportDiag('no_setSignatureAsync_fallback', 'calling setAsync');
                 appendBodyFallback(item, data.html, completeOnce);
               } else {
                 completeOnce();
@@ -487,6 +517,7 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
         );
       });
     } catch (e) {
+      reportDiag('handler_exception', e ? String(e.message || e) : 'unknown');
       completeOnce();
     }
   }
@@ -529,6 +560,7 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
   }
 
   registerHandlers();
+  reportDiag('autorun_loaded', 'manifest=' + MANIFEST_VERSION);
   if (typeof Office !== 'undefined') {
     if (!Office.initialize) {
       Office.initialize = function () {
@@ -538,10 +570,26 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
     if (Office.onReady) {
       Office.onReady(function () {
         registerHandlers();
+        reportDiag('office_onReady', 'manifest=' + MANIFEST_VERSION);
       });
     }
   }
 })();
+function onNewMessageComposeHandler(event) {
+  if (typeof globalThis !== 'undefined' && globalThis.onNewMessageComposeHandler) {
+    return globalThis.onNewMessageComposeHandler(event);
+  }
+}
+function onRecipientsChangedHandler(event) {
+  if (typeof globalThis !== 'undefined' && globalThis.onRecipientsChangedHandler) {
+    return globalThis.onRecipientsChangedHandler(event);
+  }
+}
+function onFromChangedHandler(event) {
+  if (typeof globalThis !== 'undefined' && globalThis.onFromChangedHandler) {
+    return globalThis.onFromChangedHandler(event);
+  }
+}
 `;
 }
 

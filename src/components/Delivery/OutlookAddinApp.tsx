@@ -1,6 +1,7 @@
-import React from 'react';
-import { AlertCircle, Download, ExternalLink, Laptop, MonitorSmartphone, ShieldCheck } from 'lucide-react';
-import type { Tenant } from '../../types/models.ts';
+import React, { useEffect, useState } from 'react';
+import { Activity, AlertCircle, Download, ExternalLink, Laptop, MonitorSmartphone, RefreshCw, ShieldCheck } from 'lucide-react';
+import { api } from '../../api/client.ts';
+import type { AddinTelemetryEvent, Tenant } from '../../types/models.ts';
 
 interface OutlookAddinAppProps {
   tenant: Tenant | null;
@@ -11,9 +12,27 @@ export const OutlookAddinApp: React.FC<OutlookAddinAppProps> = ({
   tenant,
   onGoToAdminSettings,
 }) => {
-  const latestVersion = '1.0.3.0';
+  const latestVersion = '1.0.4.0';
   const deployedVersion = tenant?.m365Provisioning?.deployedVersion;
   const needsManifestUpdate = Boolean(deployedVersion && deployedVersion !== latestVersion);
+  const [telemetry, setTelemetry] = useState<AddinTelemetryEvent[]>([]);
+  const [loadingTrace, setLoadingTrace] = useState(false);
+
+  const loadTelemetry = async () => {
+    setLoadingTrace(true);
+    try {
+      const res = await api.listAddinTelemetry();
+      setTelemetry(res.events);
+    } catch {
+      // Ignore transient errors
+    } finally {
+      setLoadingTrace(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadTelemetry();
+  }, []);
 
   return (
     <div className="p-6 max-w-5xl space-y-6">
@@ -111,6 +130,53 @@ export const OutlookAddinApp: React.FC<OutlookAddinAppProps> = ({
           src="/outlook-addin/taskpane?preview=1"
           className="w-full h-[460px] border-0"
         />
+      </div>
+
+      {/* Live Add-in Activation Diagnostics (helps verify Web / Mac / iOS calls) */}
+      <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
+        <div className="px-4 py-2.5 bg-gray-100 border-b border-gray-200 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-xs font-bold text-gray-800">
+            <Activity className="w-4 h-4 text-[#2563eb]" />
+            Live Client Runtime &amp; LaunchEvent Trace Log
+          </div>
+          <button
+            onClick={loadTelemetry}
+            disabled={loadingTrace}
+            className="inline-flex items-center gap-1 px-2.5 py-1 border border-gray-300 bg-white hover:bg-gray-50 rounded text-[11px] font-semibold cursor-pointer"
+          >
+            <RefreshCw className={`w-3 h-3 ${loadingTrace ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
+        {telemetry.length === 0 ? (
+          <div className="p-4 text-xs text-gray-500">
+            No runtime trace events captured yet. Open a new compose email in Outlook Web, macOS, or iOS to observe live runtime calls.
+          </div>
+        ) : (
+          <div className="max-h-64 overflow-y-auto divide-y divide-gray-100 text-xs">
+            {telemetry.slice(0, 20).map((ev) => (
+              <div key={ev.id} className="px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-semibold text-[#1d4ed8]">{ev.stage}</span>
+                    {ev.platform && (
+                      <span className="px-1.5 py-0.5 rounded bg-blue-50 text-[#1d4ed8] text-[10px] font-semibold">
+                        {ev.platform}
+                      </span>
+                    )}
+                    <span className="text-gray-700">{ev.detail}</span>
+                  </div>
+                  {ev.userAgent && (
+                    <div className="text-[10px] text-gray-400 truncate max-w-2xl">{ev.userAgent}</div>
+                  )}
+                </div>
+                <span className="text-[11px] text-gray-400">
+                  {new Date(ev.createdAt).toLocaleTimeString()}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

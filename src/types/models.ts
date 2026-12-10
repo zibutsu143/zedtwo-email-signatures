@@ -31,6 +31,15 @@ export interface SmtpConfig {
   fromEmail: string;
 }
 
+export interface AddinTelemetryEvent {
+  id: string;
+  stage: string;
+  platform: string;
+  userAgent: string;
+  detail: string;
+  createdAt: string;
+}
+
 export interface M365ProvisioningState {
   msTenantId?: string;
   oauthConnected: boolean;

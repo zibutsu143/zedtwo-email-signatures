@@ -6,6 +6,7 @@ import type {
   MailMessage,
   OAuthConnectionRecord,
   OAuthStateRecord,
+  AddinTelemetryEvent,
   SignatureRule,
   SignatureTemplate,
   Survey,
@@ -375,4 +376,62 @@ export async function d1SaveOAuthConnection(
 
 export async function d1DeleteOAuthConnection(db: D1DatabaseLike, tenantId: string): Promise<void> {
   await db.prepare('DELETE FROM oauth_connections WHERE tenant_id = ?').bind(tenantId).run();
+}
+
+async function ensureD1TelemetryTable(db: D1DatabaseLike): Promise<void> {
+  await db
+    .prepare(
+      'CREATE TABLE IF NOT EXISTS addin_telemetry (id TEXT PRIMARY KEY, stage TEXT NOT NULL, platform TEXT NOT NULL, user_agent TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL)'
+    )
+    .run();
+}
+
+export async function d1RecordAddinTelemetry(
+  db: D1DatabaseLike,
+  evt: Omit<AddinTelemetryEvent, 'id' | 'createdAt'>
+): Promise<void> {
+  await ensureD1TelemetryTable(db);
+  const id = `tr-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const createdAt = new Date().toISOString();
+  await db.batch([
+    db
+      .prepare(
+        'INSERT INTO addin_telemetry (id, stage, platform, user_agent, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+      )
+      .bind(
+        id,
+        evt.stage.slice(0, 64),
+        evt.platform.slice(0, 48),
+        evt.userAgent.slice(0, 260),
+        evt.detail.slice(0, 500),
+        createdAt
+      ),
+    db.prepare(
+      'DELETE FROM addin_telemetry WHERE id NOT IN (SELECT id FROM addin_telemetry ORDER BY created_at DESC LIMIT 50)'
+    ),
+  ]);
+}
+
+export async function d1ListAddinTelemetry(db: D1DatabaseLike): Promise<AddinTelemetryEvent[]> {
+  await ensureD1TelemetryTable(db);
+  const { results } = await db
+    .prepare(
+      'SELECT id, stage, platform, user_agent, detail, created_at FROM addin_telemetry ORDER BY created_at DESC LIMIT 50'
+    )
+    .all<{
+      id: string;
+      stage: string;
+      platform: string;
+      user_agent: string;
+      detail: string;
+      created_at: string;
+    }>();
+  return results.map((r) => ({
+    id: r.id,
+    stage: r.stage,
+    platform: r.platform,
+    userAgent: r.user_agent,
+    detail: r.detail,
+    createdAt: r.created_at,
+  }));
 }

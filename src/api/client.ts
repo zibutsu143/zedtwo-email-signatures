@@ -1,4 +1,5 @@
 import type {
+  AddinTelemetryEvent,
   AdminMember,
   AttributeConfig,
   ConditionalPlaceholder,
@@ -278,4 +279,6 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(params),
     }),
+  listAddinTelemetry: () =>
+    request<{ events: AddinTelemetryEvent[] }>('/api/outlook-addin/telemetry'),
 };

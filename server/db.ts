@@ -9,6 +9,7 @@ import type {
   MailMessage,
   OAuthConnectionRecord,
   OAuthStateRecord,
+  AddinTelemetryEvent,
   SignatureRule,
   SignatureTemplate,
   Survey,
@@ -63,6 +64,7 @@ function initSchema(db: DatabaseSync): void {
     CREATE TABLE IF NOT EXISTS autoresponder_log (id TEXT PRIMARY KEY, rule_id TEXT NOT NULL, sender_email TEXT NOT NULL, sent_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS oauth_connections (tenant_id TEXT PRIMARY KEY, provider TEXT NOT NULL DEFAULT 'microsoft', data TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS addin_telemetry (id TEXT PRIMARY KEY, stage TEXT NOT NULL, platform TEXT NOT NULL, user_agent TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL);
   `);
 }
 
@@ -353,4 +355,48 @@ export function saveOAuthConnection(db: DatabaseSync, conn: OAuthConnectionRecor
 
 export function deleteOAuthConnection(db: DatabaseSync, tenantId: string): void {
   db.prepare('DELETE FROM oauth_connections WHERE tenant_id = ?').run(tenantId);
+}
+
+export function recordAddinTelemetry(
+  db: DatabaseSync,
+  evt: Omit<AddinTelemetryEvent, 'id' | 'createdAt'>
+): void {
+  const id = `tr-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const createdAt = new Date().toISOString();
+  db.prepare(
+    'INSERT INTO addin_telemetry (id, stage, platform, user_agent, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(
+    id,
+    evt.stage.slice(0, 64),
+    evt.platform.slice(0, 48),
+    evt.userAgent.slice(0, 260),
+    evt.detail.slice(0, 500),
+    createdAt
+  );
+  db.prepare(
+    'DELETE FROM addin_telemetry WHERE id NOT IN (SELECT id FROM addin_telemetry ORDER BY created_at DESC LIMIT 50)'
+  ).run();
+}
+
+export function listAddinTelemetry(db: DatabaseSync): AddinTelemetryEvent[] {
+  const rows = db
+    .prepare(
+      'SELECT id, stage, platform, user_agent, detail, created_at FROM addin_telemetry ORDER BY created_at DESC LIMIT 50'
+    )
+    .all() as {
+    id: string;
+    stage: string;
+    platform: string;
+    user_agent: string;
+    detail: string;
+    created_at: string;
+  }[];
+  return rows.map((r) => ({
+    id: r.id,
+    stage: r.stage,
+    platform: r.platform,
+    userAgent: r.user_agent,
+    detail: r.detail,
+    createdAt: r.created_at,
+  }));
 }

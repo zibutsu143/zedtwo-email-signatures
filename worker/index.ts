@@ -57,6 +57,7 @@ import {
   d1GetSurvey,
   d1GetTrackedLink,
   d1InsertAutoresponderLog,
+  d1ListAddinTelemetry,
   d1ListAdmins,
   d1ListAttributes,
   d1ListAutoresponderLogs,
@@ -82,6 +83,7 @@ import {
   d1SaveTenant,
   d1SaveTrackedLink,
   d1SaveUser,
+  d1RecordAddinTelemetry,
   ensureD1Seeded,
   type D1DatabaseLike,
 } from './dbD1.ts';
@@ -1627,12 +1629,34 @@ app.get('/outlook-addin/taskpane', (c) => {
 });
 
 app.get('/outlook-addin/commands.html', (c) => {
+  const ua = c.req.header('user-agent') || '';
+  const platform = /iphone|ipad|ios/i.test(ua) ? 'iOS-UA' : /macintosh|darwin/i.test(ua) ? 'Mac-UA' : '';
+  const writeTrace = d1RecordAddinTelemetry(c.env.DB, {
+    stage: 'commands_html_get',
+    platform,
+    userAgent: ua,
+    detail: 'HTTP GET /outlook-addin/commands.html',
+  }).catch(() => {});
+  try {
+    c.executionCtx.waitUntil(writeTrace);
+  } catch {}
   return c.html(renderOutlookCommandsHtml(getBaseUrl(c.req.url)), 200, {
     'Cache-Control': 'no-store, max-age=0, must-revalidate',
   });
 });
 
 app.get('/outlook-addin/autorun.js', (c) => {
+  const ua = c.req.header('user-agent') || '';
+  const platform = /iphone|ipad|ios/i.test(ua) ? 'iOS-UA' : /macintosh|darwin/i.test(ua) ? 'Mac-UA' : '';
+  const writeTrace = d1RecordAddinTelemetry(c.env.DB, {
+    stage: 'autorun_js_get',
+    platform,
+    userAgent: ua,
+    detail: 'HTTP GET /outlook-addin/autorun.js',
+  }).catch(() => {});
+  try {
+    c.executionCtx.waitUntil(writeTrace);
+  } catch {}
   return c.body(renderOutlookAutorunJs(getBaseUrl(c.req.url)), 200, {
     'Content-Type': 'application/javascript; charset=utf-8',
     'Cache-Control': 'no-store, max-age=0, must-revalidate',
@@ -1710,7 +1734,37 @@ app.post('/api/outlook-addin/compose-signature', async (c) => {
       saveTenant: (t) => d1SaveTenant(c.env.DB, t),
     });
   }
+  const ua = c.req.header('user-agent') || '';
+  const writeTrace = d1RecordAddinTelemetry(c.env.DB, {
+    stage: 'compose_signature',
+    platform: body.clientPlatform || (/iphone|ipad|ios/i.test(ua) ? 'iOS-UA' : ''),
+    userAgent: ua,
+    detail: `insert=${result.insert} rule=${result.ruleName || 'none'} matchedBy=${result.matchedBy} ver=${body.manifestVersion || ''}`,
+  }).catch(() => {});
+  try {
+    c.executionCtx.waitUntil(writeTrace);
+  } catch {}
   return c.json(result);
+});
+
+app.post('/api/outlook-addin/telemetry', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as {
+    stage?: string;
+    platform?: string;
+    detail?: string;
+  };
+  await d1RecordAddinTelemetry(c.env.DB, {
+    stage: body.stage || 'client_event',
+    platform: body.platform || '',
+    userAgent: c.req.header('user-agent') || '',
+    detail: body.detail || '',
+  }).catch(() => {});
+  return c.json({ ok: true });
+});
+
+app.get('/api/outlook-addin/telemetry', async (c) => {
+  const events = await d1ListAddinTelemetry(c.env.DB);
+  return c.json({ events });
 });
 
 // Serve static SPA assets
