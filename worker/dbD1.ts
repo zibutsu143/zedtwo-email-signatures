@@ -8,6 +8,9 @@ import type {
   OAuthStateRecord,
   AddinTelemetryEvent,
   AuthSessionRecord,
+  PlatformAdminRecord,
+  PlatformSessionRecord,
+  PlatformSettings,
   SignatureRule,
   SignatureTemplate,
   SignupIntentRecord,
@@ -21,6 +24,10 @@ import type {
 } from '../src/types/models.ts';
 import { buildInitialSeed } from '../server/seedData.ts';
 import { buildDefaultSubscriptionPlans } from '../server/services/billingService.ts';
+import {
+  buildDefaultPlatformSettings,
+  buildDefaultSuperAdminRecord,
+} from '../server/services/superadminService.ts';
 
 export interface D1Prepared {
   bind(...values: unknown[]): D1Prepared;
@@ -462,6 +469,15 @@ async function ensureD1AuthBillingTables(db: D1DatabaseLike): Promise<void> {
     db.prepare(
       'CREATE TABLE IF NOT EXISTS subscription_orders (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, created_at TEXT NOT NULL, data TEXT NOT NULL)'
     ),
+    db.prepare(
+      'CREATE TABLE IF NOT EXISTS platform_admins (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, data TEXT NOT NULL)'
+    ),
+    db.prepare(
+      'CREATE TABLE IF NOT EXISTS platform_sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at TEXT NOT NULL)'
+    ),
+    db.prepare(
+      'CREATE TABLE IF NOT EXISTS platform_settings (id TEXT PRIMARY KEY, data TEXT NOT NULL)'
+    ),
   ]);
   authBillingInitMemo = true;
 }
@@ -642,4 +658,144 @@ export async function d1SaveSubscriptionOrder(
     .bind(order.id, order.tenantId, order.createdAt, JSON.stringify(order))
     .run();
   return order;
+}
+
+export async function d1EnsureDefaultPlatformAdmin(db: D1DatabaseLike): Promise<void> {
+  await ensureD1AuthBillingTables(db);
+  const row = await db.prepare('SELECT COUNT(*) as cnt FROM platform_admins').first<{ cnt: number }>();
+  if (row && Number(row.cnt) > 0) return;
+  const root = await buildDefaultSuperAdminRecord();
+  await db
+    .prepare('INSERT OR IGNORE INTO platform_admins (id, username, data) VALUES (?, ?, ?)')
+    .bind(root.id, root.username.toLowerCase(), JSON.stringify(root))
+    .run();
+}
+
+export async function d1ListPlatformAdmins(db: D1DatabaseLike): Promise<PlatformAdminRecord[]> {
+  await d1EnsureDefaultPlatformAdmin(db);
+  const { results } = await db
+    .prepare('SELECT data FROM platform_admins')
+    .all<{ data: string }>();
+  return results.map((r) => JSON.parse(r.data) as PlatformAdminRecord);
+}
+
+export async function d1GetPlatformAdminByUsername(
+  db: D1DatabaseLike,
+  username: string
+): Promise<PlatformAdminRecord | null> {
+  await d1EnsureDefaultPlatformAdmin(db);
+  const row = await db
+    .prepare('SELECT data FROM platform_admins WHERE username = ?')
+    .bind(username.trim().toLowerCase())
+    .first<{ data: string }>();
+  return row ? (JSON.parse(row.data) as PlatformAdminRecord) : null;
+}
+
+export async function d1SavePlatformAdmin(
+  db: D1DatabaseLike,
+  admin: PlatformAdminRecord
+): Promise<PlatformAdminRecord> {
+  await ensureD1AuthBillingTables(db);
+  await db
+    .prepare(
+      'INSERT INTO platform_admins (id, username, data) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET username = excluded.username, data = excluded.data'
+    )
+    .bind(admin.id, admin.username.trim().toLowerCase(), JSON.stringify(admin))
+    .run();
+  return admin;
+}
+
+export async function d1DeletePlatformAdmin(db: D1DatabaseLike, id: string): Promise<void> {
+  await ensureD1AuthBillingTables(db);
+  await db.prepare('DELETE FROM platform_admins WHERE id = ?').bind(id).run();
+}
+
+export async function d1SavePlatformSession(
+  db: D1DatabaseLike,
+  session: PlatformSessionRecord
+): Promise<PlatformSessionRecord> {
+  await ensureD1AuthBillingTables(db);
+  const nowIso = new Date().toISOString();
+  await db.batch([
+    db.prepare('DELETE FROM platform_sessions WHERE expires_at < ?').bind(nowIso),
+    db
+      .prepare(
+        'INSERT INTO platform_sessions (id, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at'
+      )
+      .bind(session.id, JSON.stringify(session), session.expiresAt),
+  ]);
+  return session;
+}
+
+export async function d1GetPlatformSession(
+  db: D1DatabaseLike,
+  id: string
+): Promise<PlatformSessionRecord | null> {
+  if (!id) return null;
+  await ensureD1AuthBillingTables(db);
+  const row = await db
+    .prepare('SELECT data, expires_at FROM platform_sessions WHERE id = ?')
+    .bind(id)
+    .first<{ data: string; expires_at: string }>();
+  if (!row) return null;
+  if (new Date(row.expires_at).getTime() <= Date.now()) {
+    await db.prepare('DELETE FROM platform_sessions WHERE id = ?').bind(id).run();
+    return null;
+  }
+  return JSON.parse(row.data) as PlatformSessionRecord;
+}
+
+export async function d1DeletePlatformSession(db: D1DatabaseLike, id: string): Promise<void> {
+  if (!id) return;
+  await ensureD1AuthBillingTables(db);
+  await db.prepare('DELETE FROM platform_sessions WHERE id = ?').bind(id).run();
+}
+
+export async function d1GetPlatformSettings(db: D1DatabaseLike): Promise<PlatformSettings> {
+  await ensureD1AuthBillingTables(db);
+  const row = await db
+    .prepare('SELECT data FROM platform_settings WHERE id = ?')
+    .bind('global')
+    .first<{ data: string }>();
+  if (row) return JSON.parse(row.data) as PlatformSettings;
+  const defaults = buildDefaultPlatformSettings();
+  await db
+    .prepare('INSERT OR IGNORE INTO platform_settings (id, data) VALUES (?, ?)')
+    .bind('global', JSON.stringify(defaults))
+    .run();
+  return defaults;
+}
+
+export async function d1SavePlatformSettings(
+  db: D1DatabaseLike,
+  settings: PlatformSettings
+): Promise<PlatformSettings> {
+  await ensureD1AuthBillingTables(db);
+  const next: PlatformSettings = {
+    ...settings,
+    id: 'global',
+    updatedAt: new Date().toISOString(),
+  };
+  await db
+    .prepare(
+      'INSERT INTO platform_settings (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data'
+    )
+    .bind('global', JSON.stringify(next))
+    .run();
+  return next;
+}
+
+export async function d1ListAllAuthSessions(db: D1DatabaseLike): Promise<AuthSessionRecord[]> {
+  await ensureD1AuthBillingTables(db);
+  const nowIso = new Date().toISOString();
+  await db.prepare('DELETE FROM auth_sessions WHERE expires_at < ?').bind(nowIso).run();
+  const { results } = await db.prepare('SELECT data FROM auth_sessions').all<{ data: string }>();
+  return results.map((r) => JSON.parse(r.data) as AuthSessionRecord);
+}
+
+export async function d1ListAllOAuthConnections(
+  db: D1DatabaseLike
+): Promise<OAuthConnectionRecord[]> {
+  const { results } = await db.prepare('SELECT data FROM oauth_connections').all<{ data: string }>();
+  return results.map((r) => JSON.parse(r.data) as OAuthConnectionRecord);
 }

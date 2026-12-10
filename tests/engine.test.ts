@@ -1208,3 +1208,235 @@ test('Rejects unregistered external M365 SSO logins without overwriting tenant, 
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+function extractSuperadminCookieHeader(res: Response): string {
+  const raw = res.headers.get('set-cookie') || '';
+  const match = raw.match(/zedtwo_superadmin_session=([^;]+)/);
+  assert.ok(match, `Expected zedtwo_superadmin_session cookie in Set-Cookie header, got "${raw}"`);
+  return `zedtwo_superadmin_session=${match[1]}`;
+}
+
+test('Super Admin panel: default admin/password login, isolation, plans, billing, platform settings & tenant blocking enforcement', async () => {
+  const db = setupMemoryDb();
+  const app = createApp();
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const base = `http://127.0.0.1:${address.port}`;
+  const prevEnv = {
+    MS_TENANT_ID: process.env.MS_TENANT_ID,
+    MS_CLIENT_ID: process.env.MS_CLIENT_ID,
+    MS_CLIENT_SECRET: process.env.MS_CLIENT_SECRET,
+  };
+  process.env.MS_TENANT_ID = 'organizations';
+  process.env.MS_CLIENT_ID = 'client-id';
+  process.env.MS_CLIENT_SECRET = 'client-secret';
+  const originalFetch = globalThis.fetch;
+
+  try {
+    // 1. Unauthenticated access to Super Admin endpoints must return 401
+    const unauthOverview = await fetch(`${base}/api/superadmin/overview`);
+    assert.equal(unauthOverview.status, 401);
+
+    // 2. Tenant SSO cookie must be rejected on /api/superadmin/* (strict privilege isolation)
+    const tenantCookie = mintTestAuthCookie(db);
+    const tenantTrySa = await fetch(`${base}/api/superadmin/overview`, {
+      headers: { Cookie: tenantCookie },
+    });
+    assert.equal(tenantTrySa.status, 401);
+
+    // 3. Invalid password rejected; default admin / "password" succeeds with PBKDF2 verification
+    const badLogin = await fetch(`${base}/api/superadmin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: 'wrong-password' }),
+    });
+    assert.equal(badLogin.status, 401);
+
+    const loginRes = await fetch(`${base}/api/superadmin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: 'password' }),
+    });
+    assert.equal(loginRes.status, 200);
+    const loginJson = (await loginRes.json()) as {
+      authenticated: boolean;
+      admin: { username: string; role: string };
+    };
+    assert.equal(loginJson.authenticated, true);
+    assert.equal(loginJson.admin.username, 'admin');
+    const saCookie = extractSuperadminCookieHeader(loginRes);
+
+    // 4. Create custom subscription model via Super Admin and verify public billing catalog reflects it
+    const createPlanRes = await fetch(`${base}/api/superadmin/plans`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: saCookie },
+      body: JSON.stringify({
+        name: 'Enterprise Sovereign',
+        tagline: 'Dedicated control tier',
+        pricePerSeatMonthly: 4.5,
+        annualDiscountPercent: 25,
+        minSeats: 10,
+        maxSeats: 2500,
+        trialDays: 30,
+        isPublic: true,
+        features: ['Dedicated SLA', 'Multi-Region Routing'],
+      }),
+    });
+    assert.equal(createPlanRes.status, 201);
+    const createdPlan = ((await createPlanRes.json()) as { plan: { id: string; name: string } }).plan;
+    assert.equal(createdPlan.name, 'Enterprise Sovereign');
+
+    // 5. Charge primary tenant billing order & update order status
+    const primary = getPrimaryTenant(db);
+    const chargeRes = await fetch(`${base}/api/superadmin/tenants/${primary.id}/billing/charge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: saCookie },
+      body: JSON.stringify({
+        planId: createdPlan.id,
+        billingCycle: 'monthly',
+        seats: 20,
+        paymentMethod: 'Wire Transfer #INV-900',
+        paymentStatus: 'paid',
+      }),
+    });
+    assert.equal(chargeRes.status, 201);
+    const chargeJson = (await chargeRes.json()) as {
+      tenant: { licensesTotal: number; plan: string };
+      order: { id: string; status: string; totalAmountUsd: number };
+    };
+    assert.equal(chargeJson.tenant.licensesTotal, 20);
+    assert.equal(chargeJson.tenant.plan, 'Enterprise Sovereign');
+    assert.equal(chargeJson.order.status, 'paid');
+    assert.equal(chargeJson.order.totalAmountUsd, 90);
+
+    const patchOrderRes = await fetch(`${base}/api/superadmin/orders/${chargeJson.order.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: saCookie },
+      body: JSON.stringify({ status: 'refunded' }),
+    });
+    assert.equal(patchOrderRes.status, 200);
+    assert.equal(((await patchOrderRes.json()) as { order: { status: string } }).order.status, 'refunded');
+
+    // 6. Global platform configuration enforces self-serve signup pause
+    const pauseSignupRes = await fetch(`${base}/api/superadmin/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: saCookie },
+      body: JSON.stringify({ allowSelfServeSignup: false }),
+    });
+    assert.equal(pauseSignupRes.status, 200);
+
+    const signupBlockedRes = await fetch(`${base}/api/billing/signup-intent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ planId: createdPlan.id, seats: 10 }),
+    });
+    assert.equal(signupBlockedRes.status, 403);
+
+    await fetch(`${base}/api/superadmin/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: saCookie },
+      body: JSON.stringify({ allowSelfServeSignup: true }),
+    });
+
+    // 7. Block tenant -> blocks tenant API, mail send, M365 SSO callback, & Outlook Add-in insertion
+    const blockRes = await fetch(`${base}/api/superadmin/tenants/${primary.id}/block`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: saCookie },
+      body: JSON.stringify({ reason: 'Overdue invoice hold' }),
+    });
+    assert.equal(blockRes.status, 200);
+
+    const blockedRulesRes = await fetch(`${base}/api/rules`, {
+      headers: { Cookie: tenantCookie },
+    });
+    assert.equal(blockedRulesRes.status, 403);
+    assert.equal(((await blockedRulesRes.json()) as { code: string }).code, 'TENANT_BLOCKED');
+
+    const blockedSessionRes = await fetch(`${base}/api/auth/session`, {
+      headers: { Cookie: tenantCookie },
+    });
+    assert.equal(blockedSessionRes.status, 200);
+    const blockedSessionJson = (await blockedSessionRes.json()) as {
+      tenantBlocked: boolean;
+      blockedReason: string;
+    };
+    assert.equal(blockedSessionJson.tenantBlocked, true);
+    assert.match(blockedSessionJson.blockedReason, /Overdue invoice hold/);
+
+    const blockedAddinRes = await fetch(`${base}/api/outlook-addin/compose-signature`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fromEmail: 'elena.rostova@northwind.io', toEmails: ['a@b.com'] }),
+    });
+    const blockedAddinJson = (await blockedAddinRes.json()) as { insert: boolean; reason?: string };
+    assert.equal(blockedAddinJson.insert, false);
+    assert.match(blockedAddinJson.reason || '', /Overdue invoice hold|suspended/i);
+
+    // M365 SSO login against blocked tenant rejects callback
+    const ssoLogin = await originalFetch(
+      `${base}/api/auth/microsoft/login?sso=1&authority=organizations&mode=json`
+    ).then((r) => r.json());
+    const claims = Buffer.from(
+      JSON.stringify({ oid: 'elena-oid', tid: 'blocked-tid', preferred_username: 'elena.rostova@northwind.io', name: 'Elena' })
+    ).toString('base64url');
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const u = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (u.startsWith(base)) return originalFetch(input, init);
+      if (u.includes('/oauth2/v2.0/token')) {
+        return new Response(
+          JSON.stringify({ access_token: 'tok', refresh_token: 'ref', expires_in: 3600, scope: 'openid profile email', id_token: `h.${claims}.s` }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (u.startsWith('https://graph.microsoft.com/v1.0/me')) {
+        return new Response(
+          JSON.stringify({ id: 'g-1', displayName: 'Elena', mail: 'elena.rostova@northwind.io', userPrincipalName: 'elena.rostova@northwind.io' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (u.startsWith('https://graph.microsoft.com/v1.0/organization')) {
+        return new Response(
+          JSON.stringify({ value: [{ id: 'blocked-tid', displayName: 'Northwind', verifiedDomains: [{ name: 'northwind.io', isDefault: true }] }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return originalFetch(input, init);
+    }) as typeof fetch;
+
+    const blockedCb = await originalFetch(
+      `${base}/api/auth/microsoft/callback?code=c1&state=${encodeURIComponent(ssoLogin.state)}`,
+      { redirect: 'manual' }
+    );
+    assert.equal(blockedCb.status, 302);
+    assert.match(blockedCb.headers.get('location') || '', /m365=error.*suspended/i);
+
+    // 8. Re-enable tenant -> tenant API, session & add-in recover cleanly
+    const enableRes = await originalFetch(`${base}/api/superadmin/tenants/${primary.id}/enable`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: saCookie },
+      body: JSON.stringify({}),
+    });
+    assert.equal(enableRes.status, 200);
+
+    const restoredRulesRes = await originalFetch(`${base}/api/rules`, {
+      headers: { Cookie: tenantCookie },
+    });
+    assert.equal(restoredRulesRes.status, 200);
+
+    const restoredAddinRes = await originalFetch(`${base}/api/outlook-addin/compose-signature`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fromEmail: 'elena.rostova@northwind.io', toEmails: ['a@b.com'] }),
+    });
+    const restoredAddinJson = (await restoredAddinRes.json()) as { insert: boolean };
+    assert.equal(restoredAddinJson.insert, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+    process.env.MS_TENANT_ID = prevEnv.MS_TENANT_ID;
+    process.env.MS_CLIENT_ID = prevEnv.MS_CLIENT_ID;
+    process.env.MS_CLIENT_SECRET = prevEnv.MS_CLIENT_SECRET;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

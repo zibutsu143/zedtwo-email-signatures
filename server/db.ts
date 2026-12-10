@@ -11,6 +11,9 @@ import type {
   OAuthStateRecord,
   AddinTelemetryEvent,
   AuthSessionRecord,
+  PlatformAdminRecord,
+  PlatformSessionRecord,
+  PlatformSettings,
   SignatureRule,
   SignatureTemplate,
   SignupIntentRecord,
@@ -24,6 +27,10 @@ import type {
 } from '../src/types/models.ts';
 import { buildInitialSeed } from './seedData.ts';
 import { buildDefaultSubscriptionPlans } from './services/billingService.ts';
+import {
+  buildDefaultPlatformSettings,
+  buildDefaultSuperAdminRecord,
+} from './services/superadminService.ts';
 
 let dbInstance: DatabaseSync | null = null;
 
@@ -76,6 +83,9 @@ function initSchema(db: DatabaseSync): void {
     CREATE TABLE IF NOT EXISTS signup_intents (id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS subscription_plans (id TEXT PRIMARY KEY, data TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS subscription_orders (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, created_at TEXT NOT NULL, data TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS platform_admins (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, data TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS platform_sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS platform_settings (id TEXT PRIMARY KEY, data TEXT NOT NULL);
   `);
 }
 
@@ -523,4 +533,118 @@ export function saveSubscriptionOrder(
     'INSERT INTO subscription_orders (id, tenant_id, created_at, data) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data'
   ).run(order.id, order.tenantId, order.createdAt, JSON.stringify(order));
   return order;
+}
+
+export async function ensureDefaultPlatformAdmin(db: DatabaseSync): Promise<void> {
+  const row = db.prepare('SELECT COUNT(*) as cnt FROM platform_admins').get() as { cnt: number };
+  if (row.cnt > 0) return;
+  const rootAdmin = await buildDefaultSuperAdminRecord();
+  db.prepare('INSERT OR IGNORE INTO platform_admins (id, username, data) VALUES (?, ?, ?)').run(
+    rootAdmin.id,
+    rootAdmin.username.toLowerCase(),
+    JSON.stringify(rootAdmin)
+  );
+}
+
+export async function listPlatformAdmins(db: DatabaseSync): Promise<PlatformAdminRecord[]> {
+  await ensureDefaultPlatformAdmin(db);
+  const rows = db.prepare('SELECT data FROM platform_admins ORDER BY created_at ASC').all() as {
+    data: string;
+  }[];
+  return rows.map((r) => JSON.parse(r.data) as PlatformAdminRecord);
+}
+
+export async function getPlatformAdminByUsername(
+  db: DatabaseSync,
+  username: string
+): Promise<PlatformAdminRecord | null> {
+  await ensureDefaultPlatformAdmin(db);
+  const row = db
+    .prepare('SELECT data FROM platform_admins WHERE username = ?')
+    .get(username.trim().toLowerCase()) as { data: string } | undefined;
+  return row ? (JSON.parse(row.data) as PlatformAdminRecord) : null;
+}
+
+export function savePlatformAdmin(
+  db: DatabaseSync,
+  admin: PlatformAdminRecord
+): PlatformAdminRecord {
+  db.prepare(
+    'INSERT INTO platform_admins (id, username, data) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET username = excluded.username, data = excluded.data'
+  ).run(admin.id, admin.username.trim().toLowerCase(), JSON.stringify(admin));
+  return admin;
+}
+
+export function deletePlatformAdmin(db: DatabaseSync, id: string): void {
+  db.prepare('DELETE FROM platform_admins WHERE id = ?').run(id);
+}
+
+export function savePlatformSession(
+  db: DatabaseSync,
+  session: PlatformSessionRecord
+): PlatformSessionRecord {
+  const nowIso = new Date().toISOString();
+  db.prepare('DELETE FROM platform_sessions WHERE expires_at < ?').run(nowIso);
+  db.prepare(
+    'INSERT INTO platform_sessions (id, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at'
+  ).run(session.id, JSON.stringify(session), session.expiresAt);
+  return session;
+}
+
+export function getPlatformSession(db: DatabaseSync, id: string): PlatformSessionRecord | null {
+  if (!id) return null;
+  const row = db
+    .prepare('SELECT data, expires_at FROM platform_sessions WHERE id = ?')
+    .get(id) as { data: string; expires_at: string } | undefined;
+  if (!row) return null;
+  if (new Date(row.expires_at).getTime() <= Date.now()) {
+    db.prepare('DELETE FROM platform_sessions WHERE id = ?').run(id);
+    return null;
+  }
+  return JSON.parse(row.data) as PlatformSessionRecord;
+}
+
+export function deletePlatformSession(db: DatabaseSync, id: string): void {
+  if (!id) return;
+  db.prepare('DELETE FROM platform_sessions WHERE id = ?').run(id);
+}
+
+export function getPlatformSettings(db: DatabaseSync): PlatformSettings {
+  const row = db
+    .prepare('SELECT data FROM platform_settings WHERE id = ?')
+    .get('global') as { data: string } | undefined;
+  if (row) return JSON.parse(row.data) as PlatformSettings;
+  const defaults = buildDefaultPlatformSettings();
+  db.prepare('INSERT OR IGNORE INTO platform_settings (id, data) VALUES (?, ?)').run(
+    'global',
+    JSON.stringify(defaults)
+  );
+  return defaults;
+}
+
+export function savePlatformSettings(
+  db: DatabaseSync,
+  settings: PlatformSettings
+): PlatformSettings {
+  const next: PlatformSettings = {
+    ...settings,
+    id: 'global',
+    updatedAt: new Date().toISOString(),
+  };
+  db.prepare(
+    'INSERT INTO platform_settings (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data'
+  ).run('global', JSON.stringify(next));
+  return next;
+}
+
+export function listAllAuthSessions(db: DatabaseSync): AuthSessionRecord[] {
+  const nowIso = new Date().toISOString();
+  db.prepare('DELETE FROM auth_sessions WHERE expires_at < ?').run(nowIso);
+  const rows = db.prepare('SELECT data FROM auth_sessions').all() as { data: string }[];
+  return rows.map((r) => JSON.parse(r.data) as AuthSessionRecord);
+}
+
+export function listAllOAuthConnections(db: DatabaseSync): OAuthConnectionRecord[] {
+  const rows = db.prepare('SELECT data FROM oauth_connections').all() as { data: string }[];
+  return rows.map((r) => JSON.parse(r.data) as OAuthConnectionRecord);
 }

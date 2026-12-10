@@ -3,6 +3,7 @@ import { Router } from 'express';
 import {
   deleteSubscriptionPlan,
   getDb,
+  getPlatformSettings,
   getPrimaryTenant,
   listSubscriptionOrders,
   listSubscriptionPlans,
@@ -125,6 +126,13 @@ billingRouter.get('/billing/overview', (req, res) => {
 
 billingRouter.post('/billing/signup-intent', (req, res) => {
   const db = getDb();
+  const settings = getPlatformSettings(db);
+  if (!settings.allowSelfServeSignup) {
+    res.status(403).json({
+      error: 'Self-serve organization sign-up is currently paused by the platform administrator.',
+    });
+    return;
+  }
   const body = (req.body ?? {}) as {
     organizationName?: string;
     billingEmail?: string;
@@ -142,6 +150,12 @@ billingRouter.post('/billing/signup-intent', (req, res) => {
     return;
   }
   const seats = Number(body.seats) || plan.minSeats;
+  if (seats > settings.maxSeatsPerOrg) {
+    res.status(400).json({
+      error: `Requested seat count (${seats}) exceeds platform self-serve cap (${settings.maxSeatsPerOrg}). Contact support for enterprise volume licensing.`,
+    });
+    return;
+  }
   const validation = validateSeatsForPlan(plan, seats);
   if (!validation.valid) {
     res.status(400).json({ error: validation.error });

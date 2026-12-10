@@ -21,6 +21,7 @@ import {
   type MicrosoftOAuthConfig,
 } from '../server/services/microsoftGraph.ts';
 import {
+  checkTenantBlocked,
   entityBelongsToTenant,
   filterRulesForTenant,
   resolveTenantContext,
@@ -93,6 +94,7 @@ import {
   d1FindUserByEmail,
   d1GetAuthSession,
   d1GetOAuthConnection,
+  d1GetPlatformSettings,
   d1GetPrimaryTenant,
   d1GetRule,
   d1GetSurvey,
@@ -231,6 +233,17 @@ app.use('/api/*', async (c, next) => {
         code: 'UNAUTHENTICATED',
       },
       401
+    );
+  }
+  const { tenant } = resolveTenantContext(await d1ListTenants(c.env.DB), session.tenantId);
+  const blockStatus = checkTenantBlocked(tenant, await d1GetPlatformSettings(c.env.DB));
+  if (blockStatus.blocked && url.pathname !== '/api/auth/session' && url.pathname !== '/api/auth/logout') {
+    return c.json(
+      {
+        error: blockStatus.reason || 'Organization suspended by platform administrator.',
+        code: 'TENANT_BLOCKED',
+      },
+      403
     );
   }
   c.set('session', session);
@@ -480,6 +493,7 @@ app.get('/api/auth/session', async (c) => {
   }
   const tenants = await d1ListTenants(c.env.DB);
   const { tenant, primaryTenantId } = resolveTenantContext(tenants, session.tenantId);
+  const blockStatus = checkTenantBlocked(tenant, await d1GetPlatformSettings(c.env.DB));
   const users = (await d1ListUsers(c.env.DB)).filter((u) =>
     userBelongsToTenant(u, tenant, primaryTenantId)
   );
@@ -488,6 +502,8 @@ app.get('/api/auth/session', async (c) => {
     authenticated: true,
     ssoRequired: true,
     msConfigured,
+    tenantBlocked: blockStatus.blocked,
+    blockedReason: blockStatus.reason ?? null,
     user: toPublicSessionUser(session),
     tenant,
     licenseSummary,
@@ -661,6 +677,15 @@ app.get('/api/billing/overview', async (c) => {
 });
 
 app.post('/api/billing/signup-intent', async (c) => {
+  const settings = await d1GetPlatformSettings(c.env.DB);
+  if (!settings.allowSelfServeSignup) {
+    return c.json(
+      {
+        error: 'Self-serve organization sign-up is currently paused by the platform administrator.',
+      },
+      403
+    );
+  }
   const body = (await c.req.json().catch(() => ({}))) as {
     organizationName?: string;
     billingEmail?: string;
@@ -675,6 +700,14 @@ app.post('/api/billing/signup-intent', async (c) => {
   const plan = plans.find((p) => p.id === body.planId) ?? plans[0];
   if (!plan) return c.json({ error: 'No subscription plan available.' }, 400);
   const seats = Number(body.seats) || plan.minSeats;
+  if (seats > settings.maxSeatsPerOrg) {
+    return c.json(
+      {
+        error: `Requested seat count (${seats}) exceeds platform self-serve cap (${settings.maxSeatsPerOrg}). Contact support for enterprise volume licensing.`,
+      },
+      400
+    );
+  }
   const validation = validateSeatsForPlan(plan, seats);
   if (!validation.valid) return c.json({ error: validation.error }, 400);
   const billingCycle = body.billingCycle === 'monthly' ? 'monthly' : 'annual';
@@ -2257,6 +2290,10 @@ app.post('/api/mail/send', async (c) => {
   }
 
   const { tenant, primaryTenantId } = await getWorkerTenantContext(c);
+  const blockStatus = checkTenantBlocked(tenant, await d1GetPlatformSettings(c.env.DB));
+  if (blockStatus.blocked) {
+    return c.json({ error: blockStatus.reason, code: 'TENANT_BLOCKED' }, 403);
+  }
   const evaluation = await evaluateRules(
     {
       fromEmail: fromEmail.trim(),
@@ -2483,6 +2520,10 @@ app.post('/api/outlook-addin/compose-signature', async (c) => {
       reason: `No subscribed ZedTwo tenant found for domain ${domain || fromEmail}.`,
     });
   }
+  const blockCheck = checkTenantBlocked(tenant, await d1GetPlatformSettings(c.env.DB));
+  const effectiveTenant = blockCheck.blocked
+    ? { ...tenant, isBlocked: true, blockedReason: blockCheck.reason }
+    : tenant;
   const result = await resolveClientComposeSignature(
     {
       fromEmail: body.fromEmail || '',
@@ -2496,11 +2537,11 @@ app.post('/api/outlook-addin/compose-signature', async (c) => {
       baseUrl: getBaseUrl(c.req.url),
     },
     {
-      tenant,
-      rules: filterRulesForTenant(await d1ListRules(c.env.DB), tenant, primaryTenantId),
-      users: allUsers.filter((u) => userBelongsToTenant(u, tenant, primaryTenantId)),
+      tenant: effectiveTenant,
+      rules: filterRulesForTenant(await d1ListRules(c.env.DB), effectiveTenant, primaryTenantId),
+      users: allUsers.filter((u) => userBelongsToTenant(u, effectiveTenant, primaryTenantId)),
       conditionals: (await d1ListConditionals(c.env.DB)).filter((cond) =>
-        entityBelongsToTenant(cond, tenant.id, primaryTenantId)
+        entityBelongsToTenant(cond, effectiveTenant.id, primaryTenantId)
       ),
     }
   );

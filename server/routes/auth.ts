@@ -9,6 +9,7 @@ import {
   getAuthSession,
   getDb,
   getOAuthConnection,
+  getPlatformSettings,
   getPrimaryTenant,
   listAdmins,
   listRules,
@@ -44,6 +45,7 @@ import {
   type MicrosoftOAuthConfig,
 } from '../services/microsoftGraph.ts';
 import {
+  checkTenantBlocked,
   entityBelongsToTenant,
   resolveTenantContext,
   userBelongsToTenant,
@@ -134,12 +136,15 @@ authRouter.get('/auth/session', (req, res) => {
   }
 
   const { tenant, primaryTenantId } = resolveTenantContext(tenants, session.tenantId);
+  const blockStatus = checkTenantBlocked(tenant, getPlatformSettings(db));
   const users = listUsers(db).filter((u) => userBelongsToTenant(u, tenant, primaryTenantId));
   const licenseSummary = computeTenantLicenseSummary(tenant, users.length);
   res.json({
     authenticated: true,
     ssoRequired: true,
     msConfigured,
+    tenantBlocked: blockStatus.blocked,
+    blockedReason: blockStatus.reason ?? null,
     user: toPublicSessionUser(session),
     tenant,
     licenseSummary,

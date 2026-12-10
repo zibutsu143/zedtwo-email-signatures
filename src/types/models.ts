@@ -69,6 +69,9 @@ export interface Tenant {
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
   licenseWarning?: string | null;
+  isBlocked?: boolean;
+  blockedReason?: string | null;
+  blockedAt?: string | null;
   licensesTotal: number;
   licensesUsed: number;
   signatureMode: SignatureMode;
@@ -505,11 +508,63 @@ export interface AuthSessionState {
   authenticated: boolean;
   ssoRequired: boolean;
   msConfigured: boolean;
+  tenantBlocked?: boolean;
+  blockedReason?: string | null;
   user: AuthSessionUser | null;
   tenant: Tenant | null;
   licenseSummary: LicenseStatusSummary | null;
   appUrls: AppOriginMap;
   currentApp: AppId;
+}
+
+export interface PlatformAdminRecord {
+  id: string;
+  username: string;
+  displayName: string;
+  email: string;
+  role: 'Super Admin' | 'Billing Operator' | 'Platform Support';
+  passwordHash: string;
+  active: boolean;
+  lastLoginAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlatformAdminPublic {
+  id: string;
+  username: string;
+  displayName: string;
+  email: string;
+  role: PlatformAdminRecord['role'];
+  active: boolean;
+  lastLoginAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlatformSessionRecord {
+  id: string;
+  adminId: string;
+  username: string;
+  displayName: string;
+  role: PlatformAdminRecord['role'];
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface PlatformSettings {
+  id: 'global';
+  platformName: string;
+  supportEmail: string;
+  defaultTrialDays: number;
+  defaultTrialSeats: number;
+  maxSeatsPerOrg: number;
+  billingCurrency: 'USD';
+  allowSelfServeSignup: boolean;
+  enforceBlockOnExpired: boolean;
+  maintenanceBanner: string;
+  stripeEnabled: boolean;
+  updatedAt: string;
 }
 
 export interface OAuthConnectionRecord {

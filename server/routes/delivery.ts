@@ -33,11 +33,13 @@ import {
 } from '../services/outlookAddin.ts';
 import { getNodeMicrosoftConfig } from './auth.ts';
 import {
+  checkTenantBlocked,
   entityBelongsToTenant,
   filterRulesForTenant,
   resolveTenantContext,
   userBelongsToTenant,
 } from '../services/tenantIsolation.ts';
+import { getDb as getDbRef, getPlatformSettings } from '../db.ts';
 import type { MailMessage, TrackedLink } from '../../src/types/models.ts';
 
 export const deliveryRouter = Router();
@@ -66,6 +68,11 @@ deliveryRouter.get('/api/links', (_req, res) => {
   const db = getDb();
   const session = res.locals.session as { tenantId?: string } | undefined;
   const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  const blockStatus = checkTenantBlocked(tenant, getPlatformSettings(db));
+  if (blockStatus.blocked) {
+    res.status(403).json({ error: blockStatus.reason, code: 'TENANT_BLOCKED' });
+    return;
+  }
   res.json({
     links: listTrackedLinks(db).filter((l) => entityBelongsToTenant(l, tenant.id, primaryTenantId)),
   });
@@ -118,6 +125,11 @@ deliveryRouter.get('/api/mail/messages', (_req, res) => {
   const db = getDb();
   const session = res.locals.session as { tenantId?: string } | undefined;
   const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  const blockStatus = checkTenantBlocked(tenant, getPlatformSettings(db));
+  if (blockStatus.blocked) {
+    res.status(403).json({ error: blockStatus.reason, code: 'TENANT_BLOCKED' });
+    return;
+  }
   res.json({
     messages: listMailMessages(db).filter((m) => entityBelongsToTenant(m, tenant.id, primaryTenantId)),
   });
@@ -127,6 +139,11 @@ deliveryRouter.post('/api/mail/send', async (req, res) => {
   const db = getDb();
   const session = res.locals.session as { tenantId?: string } | undefined;
   const { tenant, primaryTenantId } = resolveTenantContext(listTenants(db), session?.tenantId);
+  const blockStatus = checkTenantBlocked(tenant, getPlatformSettings(db));
+  if (blockStatus.blocked) {
+    res.status(403).json({ error: blockStatus.reason, code: 'TENANT_BLOCKED' });
+    return;
+  }
   const {
     fromEmail,
     toEmails,
@@ -399,6 +416,10 @@ deliveryRouter.post('/api/outlook-addin/compose-signature', async (req, res) => 
     });
     return;
   }
+  const blockCheck = checkTenantBlocked(tenant, getDbRef() ? getPlatformSettings(db) : null);
+  const effectiveTenant = blockCheck.blocked
+    ? { ...tenant, isBlocked: true, blockedReason: blockCheck.reason }
+    : tenant;
   const result = await resolveClientComposeSignature(
     {
       fromEmail: body.fromEmail || '',
@@ -412,11 +433,11 @@ deliveryRouter.post('/api/outlook-addin/compose-signature', async (req, res) => 
       baseUrl,
     },
     {
-      tenant,
-      rules: filterRulesForTenant(listRules(db), tenant, primaryTenantId),
-      users: allUsers.filter((u) => userBelongsToTenant(u, tenant, primaryTenantId)),
+      tenant: effectiveTenant,
+      rules: filterRulesForTenant(listRules(db), effectiveTenant, primaryTenantId),
+      users: allUsers.filter((u) => userBelongsToTenant(u, effectiveTenant, primaryTenantId)),
       conditionals: listConditionalPlaceholders(db).filter((c) =>
-        entityBelongsToTenant(c, tenant.id, primaryTenantId)
+        entityBelongsToTenant(c, effectiveTenant.id, primaryTenantId)
       ),
     }
   );

@@ -106,6 +106,45 @@ export const SsoRoot: React.FC = () => {
     );
   }
 
+  if (sessionState.tenantBlocked) {
+    return (
+      <div className="min-h-screen bg-[#0b0e14] text-slate-100 flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-xl border border-rose-500/40 bg-[#121722] p-6 shadow-2xl space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-lg bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 font-bold text-lg">
+              !
+            </div>
+            <div>
+              <h1 className="text-lg font-semibold text-white">Organization Suspended</h1>
+              <p className="text-xs text-slate-400">
+                {sessionState.tenant?.name || 'Your ZedTwo organization'}
+              </p>
+            </div>
+          </div>
+          <p className="text-sm text-slate-300 leading-relaxed">
+            {sessionState.blockedReason ||
+              'Access to this organization has been suspended by a platform administrator.'}
+          </p>
+          <div className="rounded-lg bg-[#0b0e14] border border-slate-800 px-3.5 py-2.5 text-xs text-slate-400">
+            Signed in as <span className="text-slate-200 font-medium">{sessionState.user.email}</span>.
+            Contact your ZedTwo platform administrator to resolve billing or re-enable access.
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              void api.logout().finally(() => {
+                window.location.reload();
+              });
+            }}
+            className="w-full rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium py-2.5 transition"
+          >
+            Sign out of {sessionState.user.email}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const lic = sessionState.licenseSummary;
   const activeHostApp = resolveAppFromHost(
     window.location.hostname,

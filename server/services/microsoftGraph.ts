@@ -1308,6 +1308,12 @@ export async function completeMicrosoftOAuthCallback(params: {
           stored.returnOrigin
         );
       }
+      if (targetTenant.isBlocked) {
+        throw new M365OAuthError(
+          `Organization suspended: ${targetTenant.blockedReason || 'Contact platform administrator.'}`,
+          stored.returnOrigin
+        );
+      }
     } else if (!targetTenant && isOnboardingOrSignup) {
       const firstSeeded = existingTenants[0];
       const newTenantId = `tenant-${resolvedMsTenantId.slice(0, 8)}`;

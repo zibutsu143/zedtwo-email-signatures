@@ -867,6 +867,18 @@ export async function resolveClientComposeSignature(
   }
 ): Promise<ComposeSignatureResult> {
   const disableNative = Boolean(deps.tenant.outlookAddin?.disableNativeSignatures);
+  if (deps.tenant.isBlocked) {
+    return {
+      insert: false,
+      disableNative: false,
+      ruleId: null,
+      ruleName: null,
+      html: '',
+      plainText: '',
+      matchedBy: 'none',
+      reason: deps.tenant.blockedReason || 'Organization access has been suspended by platform administrator.',
+    };
+  }
   const platform = (req.clientPlatform || '').trim().toLowerCase();
   if ((platform === 'ios' || platform === 'android') && deps.tenant.outlookAddin?.mobileEnabled === false) {
     return {

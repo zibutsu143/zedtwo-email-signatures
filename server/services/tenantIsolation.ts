@@ -1,5 +1,6 @@
 import type {
   DirectoryUser,
+  PlatformSettings,
   SignatureRule,
   Tenant,
 } from '../../src/types/models.ts';
@@ -68,4 +69,27 @@ export function filterRulesForTenant(
       c.values.some((v) => v.toLowerCase().includes(`@${domain}`))
     );
   });
+}
+
+export function checkTenantBlocked(
+  tenant: Tenant | null | undefined,
+  platformSettings?: PlatformSettings | null
+): { blocked: boolean; reason?: string } {
+  if (!tenant) return { blocked: false };
+  if (tenant.isBlocked) {
+    return {
+      blocked: true,
+      reason: tenant.blockedReason || 'Organization access has been suspended by a platform administrator.',
+    };
+  }
+  if (
+    platformSettings?.enforceBlockOnExpired &&
+    (tenant.subscriptionStatus === 'Expired' || tenant.subscriptionStatus === 'Canceled')
+  ) {
+    return {
+      blocked: true,
+      reason: `Organization subscription is ${tenant.subscriptionStatus}. Renew or contact platform support to restore service.`,
+    };
+  }
+  return { blocked: false };
 }
