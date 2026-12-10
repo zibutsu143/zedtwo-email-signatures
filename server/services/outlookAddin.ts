@@ -51,7 +51,7 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
   xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0"
   xsi:type="MailApp">
   <Id>8e2f6e1a-5d22-4f9c-b2c1-991a8f347701</Id>
-  <Version>1.0.1.0</Version>
+  <Version>1.0.2.0</Version>
   <ProviderName>${providerName}</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="ZedTwo Signatures Add-in" />
@@ -67,7 +67,7 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
   </Hosts>
   <Requirements>
     <Sets>
-      <Set Name="Mailbox" MinVersion="1.11" />
+      <Set Name="Mailbox" MinVersion="1.5" />
     </Sets>
   </Requirements>
   <FormSettings>
@@ -84,7 +84,7 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
   <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides" xsi:type="VersionOverridesV1_0">
     <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides/1.1" xsi:type="VersionOverridesV1_1">
       <Requirements>
-        <bt:Sets DefaultMinVersion="1.11">
+        <bt:Sets DefaultMinVersion="1.5">
           <bt:Set Name="Mailbox" />
         </bt:Sets>
       </Requirements>
@@ -127,6 +127,16 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
               <SourceLocation resid="WebViewRuntime.Url" />
             </ExtensionPoint>
           </DesktopFormFactor>
+          <MobileFormFactor>
+            <FunctionFile resid="WebViewRuntime.Url" />
+            <ExtensionPoint xsi:type="LaunchEvent">
+              <LaunchEvents>
+                <LaunchEvent Type="OnNewMessageCompose" FunctionName="onNewMessageComposeHandler" />
+                <LaunchEvent Type="OnMessageRecipientsChanged" FunctionName="onRecipientsChangedHandler" />
+              </LaunchEvents>
+              <SourceLocation resid="WebViewRuntime.Url" />
+            </ExtensionPoint>
+          </MobileFormFactor>
         </Host>
       </Hosts>
       <Resources>
@@ -364,6 +374,18 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
   var handlersRegistered = false;
   function registerHandlers() {
     if (handlersRegistered) return;
+    if (typeof self !== 'undefined') {
+      self.onNewMessageComposeHandler = onNewMessageComposeHandler;
+      self.onRecipientsChangedHandler = onRecipientsChangedHandler;
+    }
+    if (typeof window !== 'undefined') {
+      window.onNewMessageComposeHandler = onNewMessageComposeHandler;
+      window.onRecipientsChangedHandler = onRecipientsChangedHandler;
+    }
+    if (typeof globalThis !== 'undefined') {
+      globalThis.onNewMessageComposeHandler = onNewMessageComposeHandler;
+      globalThis.onRecipientsChangedHandler = onRecipientsChangedHandler;
+    }
     if (typeof Office !== 'undefined' && Office.actions && Office.actions.associate) {
       handlersRegistered = true;
       Office.actions.associate('onNewMessageComposeHandler', onNewMessageComposeHandler);
@@ -823,7 +845,7 @@ export async function recordAddinComposeHeartbeat(params: {
       lastAddinHeartbeatAt: new Date().toISOString(),
       lastAddinSenderEmail: email,
       lastProvisionedAt: prev?.lastProvisionedAt ?? null,
-      deployedVersion: prev?.deployedVersion || '1.0.1.0',
+      deployedVersion: prev?.deployedVersion || '1.0.2.0',
     },
   });
 }

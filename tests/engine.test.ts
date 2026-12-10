@@ -174,9 +174,10 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
     assert.equal(manifestRes.status, 200);
     const xml = await manifestRes.text();
     assert.ok(xml.includes('<OfficeApp') && xml.includes('/outlook-addin/taskpane'));
+    assert.ok(xml.includes('<Version>1.0.2.0</Version>') && xml.includes('MinVersion="1.5"'));
     assert.ok(xml.includes('xsi:type="LaunchEvent"') && xml.includes('OnNewMessageCompose'));
     assert.ok(xml.includes('OnMessageRecipientsChanged') && xml.includes('<Runtimes>'));
-    assert.ok(xml.includes('/outlook-addin/commands.html') && xml.includes('/outlook-addin/autorun.js'));
+    assert.ok(xml.includes('<MobileFormFactor>') && xml.includes('/outlook-addin/autorun.js'));
 
     const cmdHtmlRes = await fetch(`${base}/outlook-addin/commands.html`);
     assert.equal(cmdHtmlRes.status, 200);

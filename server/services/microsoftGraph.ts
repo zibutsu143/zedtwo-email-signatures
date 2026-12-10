@@ -666,7 +666,7 @@ export async function performMicrosoftDirectorySync(params: {
     lastAddinHeartbeatAt: prevProv?.lastAddinHeartbeatAt ?? null,
     lastAddinSenderEmail: prevProv?.lastAddinSenderEmail ?? null,
     lastProvisionedAt: prevProv?.lastProvisionedAt ?? null,
-    deployedVersion: prevProv?.deployedVersion || '1.0.1.0',
+    deployedVersion: prevProv?.deployedVersion || '1.0.2.0',
   };
 
   const updatedTenant: Tenant = {
@@ -999,7 +999,7 @@ export async function provisionMicrosoft365Tenant(params: {
       lastAddinHeartbeatAt: syncedTenant.m365Provisioning?.lastAddinHeartbeatAt ?? null,
       lastAddinSenderEmail: syncedTenant.m365Provisioning?.lastAddinSenderEmail ?? null,
       lastProvisionedAt: nowIso,
-      deployedVersion: '1.0.1.0',
+      deployedVersion: '1.0.2.0',
     },
   };
   await params.adapters.saveTenant(updatedTenant);
@@ -1231,7 +1231,7 @@ export async function completeMicrosoftOAuthCallback(params: {
         lastAddinHeartbeatAt: null,
         lastAddinSenderEmail: null,
         lastProvisionedAt: null,
-        deployedVersion: '1.0.1.0',
+        deployedVersion: '1.0.2.0',
       },
     };
     await params.adapters.saveTenant(targetTenant);
