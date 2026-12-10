@@ -12,7 +12,7 @@ export const OutlookAddinApp: React.FC<OutlookAddinAppProps> = ({
   tenant,
   onGoToAdminSettings,
 }) => {
-  const latestVersion = '1.0.4.0';
+  const latestVersion = '1.0.5.0';
   const deployedVersion = tenant?.m365Provisioning?.deployedVersion;
   const needsManifestUpdate = Boolean(deployedVersion && deployedVersion !== latestVersion);
   const [telemetry, setTelemetry] = useState<AddinTelemetryEvent[]>([]);

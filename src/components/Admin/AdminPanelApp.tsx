@@ -343,9 +343,9 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                       </span>
                     )}
                     {tenants[0]?.m365Provisioning?.deployedVersion &&
-                      tenants[0].m365Provisioning.deployedVersion !== '1.0.4.0' && (
+                      tenants[0].m365Provisioning.deployedVersion !== '1.0.5.0' && (
                         <span className="inline-flex items-center gap-1 text-amber-700 font-semibold">
-                          <AlertCircle className="w-3.5 h-3.5" /> M365 Integrated Apps on v{tenants[0].m365Provisioning.deployedVersion} &mdash; update to v1.0.4.0 for Outlook on iOS
+                          <AlertCircle className="w-3.5 h-3.5" /> M365 Integrated Apps on v{tenants[0].m365Provisioning.deployedVersion} &mdash; update to v1.0.5.0 for Outlook on iOS
                         </span>
                       )}
                   </div>

@@ -174,8 +174,9 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
     assert.equal(manifestRes.status, 200);
     const xml = await manifestRes.text();
     assert.ok(xml.includes('<OfficeApp') && xml.includes('/outlook-addin/taskpane'));
-    assert.ok(xml.includes('<Version>1.0.4.0</Version>') && xml.includes('MinVersion="1.5"'));
+    assert.ok(xml.includes('<Version>1.0.5.0</Version>') && xml.includes('MinVersion="1.5"'));
     assert.ok(xml.includes('<Set Name="Mailbox" MinVersion="1.1" />'));
+    assert.ok(xml.includes('FormType="Read"') && xml.includes('MobileMessageReadCommandSurface'));
     assert.ok(xml.includes('xsi:type="LaunchEvent"') && xml.includes('OnNewMessageCompose'));
     assert.ok(xml.includes('OnMessageRecipientsChanged') && xml.includes('OnMessageFromChanged') && xml.includes('<Runtimes>'));
     assert.ok(xml.includes('<MobileFormFactor>') && xml.includes('/outlook-addin/autorun.js'));
@@ -200,6 +201,10 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
     const iconRes = await fetch(`${base}/outlook-addin/icon-80.png`);
     assert.equal(iconRes.status, 200);
     assert.equal(iconRes.headers.get('content-type'), 'image/png');
+    const icon25Res = await fetch(`${base}/outlook-addin/icon-25.png`);
+    assert.equal(icon25Res.status, 200);
+    const icon48Res = await fetch(`${base}/outlook-addin/icon-48.png`);
+    assert.equal(icon48Res.status, 200);
 
     const wellKnownRes = await fetch(`${base}/.well-known/microsoft-officeaddins-allowed.json`);
     assert.equal(wellKnownRes.status, 200);
@@ -215,7 +220,7 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
         isReply: false,
         clientPlatform: 'iOS',
         clientVersion: '4.2401.0',
-        manifestVersion: '1.0.4.0',
+        manifestVersion: '1.0.5.0',
       }),
     });
     assert.equal(composeSigRes.status, 200);
@@ -225,7 +230,7 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
     assert.ok(composeSig.html.includes('zedtwo-signature') && composeSig.html.includes('David Johnson'));
     const tenantsAfterIos = await fetch(`${base}/api/tenants`).then((r) => r.json());
     assert.equal(tenantsAfterIos.tenants[0].m365Provisioning.lastAddinPlatform, 'iOS');
-    assert.equal(tenantsAfterIos.tenants[0].m365Provisioning.deployedVersion, '1.0.4.0');
+    assert.equal(tenantsAfterIos.tenants[0].m365Provisioning.deployedVersion, '1.0.5.0');
 
     const telemetryRes = await fetch(`${base}/api/outlook-addin/telemetry`).then((r) => r.json());
     assert.ok(telemetryRes.events.some((e: { stage: string }) => e.stage === 'commands_html_get'));

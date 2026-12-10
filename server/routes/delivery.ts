@@ -326,7 +326,10 @@ deliveryRouter.get('/outlook-addin/autorun.js', (req, res) => {
 
 deliveryRouter.get('/outlook-addin/icon-:size.png', (req, res) => {
   const rawSize = req.params.size;
-  const size = rawSize === '16' || rawSize === '32' || rawSize === '80' ? rawSize : '80';
+  const size =
+    rawSize === '16' || rawSize === '25' || rawSize === '32' || rawSize === '48' || rawSize === '80'
+      ? rawSize
+      : '80';
   res.setHeader('Content-Type', 'image/png');
   res.setHeader('Cache-Control', 'public, max-age=86400');
   res.send(Buffer.from(getAddinIconPngBytes(size)));

@@ -1669,8 +1669,20 @@ app.get('/outlook-addin/icon-16.png', () =>
   })
 );
 
+app.get('/outlook-addin/icon-25.png', () =>
+  new Response(getAddinIconPngBytes('25'), {
+    headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' },
+  })
+);
+
 app.get('/outlook-addin/icon-32.png', () =>
   new Response(getAddinIconPngBytes('32'), {
+    headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' },
+  })
+);
+
+app.get('/outlook-addin/icon-48.png', () =>
+  new Response(getAddinIconPngBytes('48'), {
     headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' },
   })
 );

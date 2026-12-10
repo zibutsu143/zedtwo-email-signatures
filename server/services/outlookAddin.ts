@@ -8,11 +8,13 @@ import { htmlToPlainText } from '../engine/htmlToPlainText.ts';
 import { resolvePlaceholders } from '../engine/placeholderEngine.ts';
 import { evaluateRules } from '../engine/ruleEngine.ts';
 
-export const OUTLOOK_ADDIN_MANIFEST_VERSION = '1.0.4.0';
+export const OUTLOOK_ADDIN_MANIFEST_VERSION = '1.0.5.0';
 
-const ADDIN_ICON_PNG_BASE64: Record<'16' | '32' | '80', string> = {
+const ADDIN_ICON_PNG_BASE64: Record<'16' | '25' | '32' | '48' | '80', string> = {
   '16': 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAIklEQVR4nGPg5hP5TwlmABGqya/JwqMGjBowagC1DaAEAwAdPSW3i5RAjgAAAABJRU5ErkJggg==',
+  '25': 'iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAL0lEQVR4nGPg5hP5T2vMQFdLVJNfUx2PWjJqyaglo5aMWjJqyaglI8QSurRWaIkBYtQOTou3os0AAAAASUVORK5CYII=',
   '32': 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAOklEQVR4nO3OoQ0AIBAEwfckKFqgMsqnCAhVHGLErp5qfZxk9TbXjgQAAAAAAAAAAAAAAAAA8A8g2QWmZyqg3k9AUAAAAABJRU5ErkJggg==',
+  '48': 'iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAXUlEQVR4nO3PsQmAUBTAwN8LVq7gZI7vELqEcDxJcX2ytv14Jls64LOB87pHaUBrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BrQGtA+9/AVOMHXsw0Lo0H1EQwAAAAAElFTkSuQmCC',
   '80': 'iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAAo0lEQVR4nO3QMQ2AUBTAwL+TMGEBZchHBAQLb6LJDa2AW9t+PJq3vp3XrUEAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxAgwHQAAQJMBxDgTwA17wUjdZMO+wwLsQAAAABJRU5ErkJggg==',
 };
 
@@ -25,7 +27,7 @@ function escapeXml(value: string): string {
     .replaceAll("'", '&apos;');
 }
 
-export function getAddinIconPngBytes(size: '16' | '32' | '80'): Uint8Array {
+export function getAddinIconPngBytes(size: '16' | '25' | '32' | '48' | '80'): Uint8Array {
   const b64 = ADDIN_ICON_PNG_BASE64[size] ?? ADDIN_ICON_PNG_BASE64['80'];
   const binary = atob(b64);
   const bytes = new Uint8Array(binary.length);
@@ -73,15 +75,16 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
     </Sets>
   </Requirements>
   <FormSettings>
-    <Form xsi:type="ItemEdit">
+    <Form xsi:type="ItemRead">
       <DesktopSettings>
         <SourceLocation DefaultValue="${cleanBase}/outlook-addin/taskpane" />
+        <RequestedHeight>250</RequestedHeight>
       </DesktopSettings>
     </Form>
   </FormSettings>
   <Permissions>ReadWriteItem</Permissions>
   <Rule xsi:type="RuleCollection" Mode="Or">
-    <Rule xsi:type="ItemIs" ItemType="Message" FormType="Edit" />
+    <Rule xsi:type="ItemIs" ItemType="Message" FormType="Read" />
   </Rule>
   <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides" xsi:type="VersionOverridesV1_0">
     <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides/1.1" xsi:type="VersionOverridesV1_1">
@@ -131,6 +134,28 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
             </ExtensionPoint>
           </DesktopFormFactor>
           <MobileFormFactor>
+            <ExtensionPoint xsi:type="MobileMessageReadCommandSurface">
+              <Group id="mobileMsgRead">
+                <Label resid="GroupLabel" />
+                <Control xsi:type="MobileButton" id="MobileTaskPaneBtn">
+                  <Label resid="TaskpaneButton.Label" />
+                  <Icon xsi:type="bt:MobileIconList">
+                    <bt:Image size="25" scale="1" resid="Icon.25x25" />
+                    <bt:Image size="25" scale="2" resid="Icon.25x25" />
+                    <bt:Image size="25" scale="3" resid="Icon.25x25" />
+                    <bt:Image size="32" scale="1" resid="Icon.32x32" />
+                    <bt:Image size="32" scale="2" resid="Icon.32x32" />
+                    <bt:Image size="32" scale="3" resid="Icon.32x32" />
+                    <bt:Image size="48" scale="1" resid="Icon.48x48" />
+                    <bt:Image size="48" scale="2" resid="Icon.48x48" />
+                    <bt:Image size="48" scale="3" resid="Icon.48x48" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <SourceLocation resid="Taskpane.Url" />
+                  </Action>
+                </Control>
+              </Group>
+            </ExtensionPoint>
             <ExtensionPoint xsi:type="LaunchEvent">
               <LaunchEvents>
                 <LaunchEvent Type="OnNewMessageCompose" FunctionName="onNewMessageComposeHandler" />
@@ -143,7 +168,9 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
       <Resources>
         <bt:Images>
           <bt:Image id="Icon.16x16" DefaultValue="${cleanBase}/outlook-addin/icon-16.png" />
+          <bt:Image id="Icon.25x25" DefaultValue="${cleanBase}/outlook-addin/icon-25.png" />
           <bt:Image id="Icon.32x32" DefaultValue="${cleanBase}/outlook-addin/icon-32.png" />
+          <bt:Image id="Icon.48x48" DefaultValue="${cleanBase}/outlook-addin/icon-48.png" />
           <bt:Image id="Icon.80x80" DefaultValue="${cleanBase}/outlook-addin/icon-80.png" />
         </bt:Images>
         <bt:Urls>
