@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -31,6 +31,7 @@ import type {
   Tenant,
 } from '../../types/models.ts';
 import { downloadTextFile } from '../../utils/clipboard.ts';
+import { composeDesignPreviewHtml } from '../../utils/signatureDesign.ts';
 import { RuleWizardDrawer } from './RuleWizardDrawer.tsx';
 import { TestRulesModal } from './TestRulesModal.tsx';
 
@@ -68,6 +69,24 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
   const [testModalOpen, setTestModalOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editingRule, setEditingRule] = useState<SignatureRule | null>(null);
+
+  useEffect(() => {
+    setEditingRule((prev) => {
+      if (!prev) return null;
+      const fresh = rules.find((r) => r.id === prev.id);
+      if (!fresh) return prev;
+      if (
+        fresh.lastEditedAt !== prev.lastEditedAt ||
+        fresh.published !== prev.published ||
+        fresh.name !== prev.name ||
+        fresh.description !== prev.description ||
+        JSON.stringify(fresh.design) !== JSON.stringify(prev.design)
+      ) {
+        return fresh;
+      }
+      return prev;
+    });
+  }, [rules]);
   const [draggedRuleId, setDraggedRuleId] = useState<string | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<Record<RuleKind, boolean>>({
     cloud: true,
@@ -609,7 +628,7 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
                                   <div
                                     className="sig-thumb-inner"
                                     dangerouslySetInnerHTML={{
-                                      __html: renderThumbHtml(rule.design.primaryHtml),
+                                      __html: renderThumbHtml(composeDesignPreviewHtml(rule.design, 'primary')),
                                     }}
                                   />
                                 </div>

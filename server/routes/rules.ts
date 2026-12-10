@@ -122,9 +122,11 @@ rulesRouter.put('/rules/:id', (req, res) => {
     res.status(404).json({ error: 'Rule not found' });
     return;
   }
+  const incoming = req.body as Partial<SignatureRule>;
   const updated: SignatureRule = {
     ...existing,
-    ...(req.body as Partial<SignatureRule>),
+    ...incoming,
+    design: incoming.design ? { ...existing.design, ...incoming.design } : existing.design,
     id: existing.id,
     lastEditedAt: new Date().toISOString(),
   };

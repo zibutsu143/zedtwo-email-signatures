@@ -522,3 +522,143 @@ test('Multi-tenant client onboarding auto-provisions tenant, rules, heartbeat ve
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test('PUT /api/rules/:id immediately reflects updated signature HTML across rules, render, simulate, and compose-signature', async () => {
+  const { createApp } = await import('../server/index.ts');
+  const app = createApp();
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address() as { port: number };
+  const base = `http://127.0.0.1:${addr.port}`;
+  let createdId = '';
+
+  try {
+    // 1. Create an outlook rule with highest priority so compose-signature picks it up cleanly
+    const createRes = await fetch(`${base}/api/rules`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'outlook',
+        name: 'Edit Persistence Verification Rule',
+        published: true,
+        priority: -1,
+        senders: { include: [{ id: 's-all', type: 'all_senders', label: 'All senders', values: [] }], exceptions: [] },
+        recipients: { include: [{ id: 'r-all', type: 'all_recipients', label: 'All recipients', values: [] }], exceptions: [] },
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const { rule: created } = await createRes.json();
+    createdId = created.id;
+
+    // 2. Save signature edits via PUT /api/rules/:id
+    const updatedPrimary = '<p>Updated Signature Banner — {First name} &lt;{E-mail}&gt;</p>';
+    const updatedSubsequent = '<p>Short Reply — {First name}</p>';
+    const putRes = await fetch(`${base}/api/rules/${created.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...created,
+        design: {
+          ...created.design,
+          conversationMode: 'different_first_subsequent',
+          primaryHtml: updatedPrimary,
+          subsequentHtml: updatedSubsequent,
+          headerHtml: '<div>Quarterly Header</div>',
+        },
+      }),
+    });
+    assert.equal(putRes.status, 200);
+    assert.equal(putRes.headers.get('cache-control'), 'no-store, max-age=0, must-revalidate');
+    const { rule: saved } = await putRes.json();
+    assert.equal(saved.design.primaryHtml, updatedPrimary);
+    assert.equal(saved.design.subsequentHtml, updatedSubsequent);
+
+    // 3. Partial design PUT preserves sibling design fields instead of wiping them
+    const partialPutRes = await fetch(`${base}/api/rules/${created.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        design: {
+          primaryHtml: '<p>Updated V2 — {First name}</p>',
+        },
+      }),
+    });
+    assert.equal(partialPutRes.status, 200);
+    const { rule: afterPartial } = await partialPutRes.json();
+    assert.equal(afterPartial.design.primaryHtml, '<p>Updated V2 — {First name}</p>');
+    assert.equal(afterPartial.design.subsequentHtml, updatedSubsequent);
+    assert.equal(afterPartial.design.headerHtml, '<div>Quarterly Header</div>');
+
+    // 4. GET /api/rules returns non-cached list with the updated design
+    const listRes = await fetch(`${base}/api/rules`);
+    assert.equal(listRes.status, 200);
+    assert.equal(listRes.headers.get('cache-control'), 'no-store, max-age=0, must-revalidate');
+    const { rules } = await listRes.json();
+    const fetchedRule = rules.find((r: { id: string }) => r.id === created.id);
+    assert.ok(fetchedRule);
+    assert.equal(fetchedRule.design.primaryHtml, '<p>Updated V2 — {First name}</p>');
+    assert.equal(fetchedRule.design.headerHtml, '<div>Quarterly Header</div>');
+
+    // 5. Render, Simulate & Outlook compose-signature reflect edits immediately
+    const { users } = await fetch(`${base}/api/directory/users`).then((r) => r.json());
+    const testUser = users[0] as { email: string; firstName: string };
+    assert.ok(testUser?.email);
+
+    const renderRes = await fetch(`${base}/api/rules/${created.id}/render`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userEmail: testUser.email }),
+    });
+    assert.equal(renderRes.status, 200);
+    const rendered = await renderRes.json();
+    assert.ok(rendered.html.includes(`Updated V2 — ${testUser.firstName}`));
+
+    const simRes = await fetch(`${base}/api/rules/simulate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fromEmail: testUser.email,
+        toEmails: ['ext@partner.org'],
+        subject: 'Update',
+        bodyHtml: '<p>Hello</p>',
+        modeFilter: 'outlook',
+      }),
+    });
+    assert.equal(simRes.status, 200);
+    const simulated = await simRes.json();
+    assert.ok(
+      simulated.finalHtml.includes(`Updated V2 — ${testUser.firstName}`),
+      `Expected simulated finalHtml for ${testUser.email} to include Updated V2; got ${JSON.stringify({
+        appliedRuleIds: simulated.appliedRuleIds,
+        matchedRules: simulated.matchedRules,
+        finalHtml: simulated.finalHtml,
+      })}`
+    );
+
+    const composeRes = await fetch(`${base}/api/outlook-addin/compose-signature`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fromEmail: testUser.email, toEmails: ['ext@partner.org'], isReply: false }),
+    });
+    assert.equal(composeRes.status, 200);
+    const composed = await composeRes.json();
+    assert.equal(composed.insert, true);
+    assert.ok(composed.html.includes(`Updated V2 — ${testUser.firstName}`));
+    assert.ok(composed.html.includes('Quarterly Header'));
+
+    const composeReplyRes = await fetch(`${base}/api/outlook-addin/compose-signature`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fromEmail: testUser.email, toEmails: ['ext@partner.org'], isReply: true }),
+    });
+    assert.equal(composeReplyRes.status, 200);
+    const composedReply = await composeReplyRes.json();
+    assert.equal(composedReply.insert, true);
+    assert.ok(composedReply.html.includes(`Short Reply — ${testUser.firstName}`));
+  } finally {
+    if (createdId) {
+      await fetch(`${base}/api/rules/${createdId}`, { method: 'DELETE' }).catch(() => {});
+    }
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

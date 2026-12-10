@@ -234,6 +234,7 @@ export function App() {
 
       {editorSession && (
         <SignatureEditorModal
+          key={`${editorSession.rule.id}-${editorSession.target}-${editorSession.rule.lastEditedAt}`}
           rule={editorSession.rule}
           target={editorSession.target}
           templates={templates}

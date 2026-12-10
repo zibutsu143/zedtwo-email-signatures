@@ -27,6 +27,7 @@ import type {
   SignatureRule,
 } from '../../types/models.ts';
 import { copyRichSignature } from '../../utils/clipboard.ts';
+import { composeDesignPreviewHtml } from '../../utils/signatureDesign.ts';
 
 interface RuleWizardDrawerProps {
   rule: SignatureRule;
@@ -208,6 +209,54 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
     setKwPhrase('');
     setKwRemove(false);
   };
+
+  const [previewVariant, setPreviewVariant] = useState<'primary' | 'subsequent'>('primary');
+  const [variantPreviewHtml, setVariantPreviewHtml] = useState('');
+
+  useEffect(() => {
+    setPreviewVariant('primary');
+  }, [rule.id]);
+
+  const composedPrimaryHtml = composeDesignPreviewHtml(draft.design, 'primary');
+  const composedActiveHtml = composeDesignPreviewHtml(draft.design, previewVariant);
+  const needsExtraVariantPreview =
+    previewVariant === 'subsequent' ||
+    Boolean(draft.design.headerHtml || draft.design.leftBannerHtml || draft.design.rightBannerHtml);
+
+  useEffect(() => {
+    if (!needsExtraVariantPreview || !composedActiveHtml) {
+      setVariantPreviewHtml('');
+      return;
+    }
+    let cancelled = false;
+    api
+      .previewHtml({
+        html: composedActiveHtml,
+        plainText:
+          previewVariant === 'subsequent' && draft.design.conversationMode === 'different_first_subsequent'
+            ? draft.design.subsequentPlainText || draft.design.primaryPlainText
+            : draft.design.primaryPlainText,
+        userEmail: previewUserEmail,
+      })
+      .then((res) => {
+        if (!cancelled) setVariantPreviewHtml(res.html);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    needsExtraVariantPreview,
+    composedActiveHtml,
+    previewVariant,
+    draft.design.conversationMode,
+    draft.design.primaryPlainText,
+    draft.design.subsequentPlainText,
+    previewUserEmail,
+  ]);
+
+  const displayedPreviewHtml =
+    (needsExtraVariantPreview ? variantPreviewHtml : '') || renderedPreview;
 
   const handleSave = async (publish?: boolean) => {
     setSaving(true);
@@ -775,10 +824,10 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                       </button>
                     )}
 
-                  {renderedPreview && (
+                  {composedPrimaryHtml && (
                     <button
                       onClick={async () => {
-                        await copyRichSignature(renderedPreview, renderedPlain);
+                        await copyRichSignature(displayedPreviewHtml || renderedPreview, renderedPlain);
                         setCopiedSig(true);
                         setTimeout(() => setCopiedSig(false), 2000);
                       }}
@@ -792,23 +841,63 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
 
                 {/* Live Rendered Preview Box */}
                 <div className="border border-gray-200 rounded-md overflow-hidden">
-                  <div className="bg-gray-50 px-3 py-2 border-b border-gray-200 flex items-center justify-between text-xs">
-                    <span className="font-semibold text-gray-700">Live Personalized Preview</span>
-                    <select
-                      value={previewUserEmail}
-                      onChange={(e) => setPreviewUserEmail(e.target.value)}
-                      className="px-2 py-1 border border-gray-300 rounded bg-white text-xs"
-                    >
-                      {users.map((u) => (
-                        <option key={u.id} value={u.email}>
-                          {u.displayName} ({u.department})
-                        </option>
-                      ))}
-                    </select>
+                  <div className="bg-gray-50 px-3 py-2 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-gray-700">Live Personalized Preview</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                          draft.published
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {draft.published ? 'Published' : 'Draft'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {draft.kind === 'cloud' &&
+                        draft.design.conversationMode === 'different_first_subsequent' && (
+                          <div className="inline-flex rounded border border-gray-300 overflow-hidden bg-white">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewVariant('primary')}
+                              className={`px-2 py-0.5 text-[11px] cursor-pointer ${
+                                previewVariant === 'primary'
+                                  ? 'bg-[#2563eb] text-white font-semibold'
+                                  : 'text-gray-600 hover:bg-gray-100'
+                              }`}
+                            >
+                              First email
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewVariant('subsequent')}
+                              className={`px-2 py-0.5 text-[11px] cursor-pointer ${
+                                previewVariant === 'subsequent'
+                                  ? 'bg-[#2563eb] text-white font-semibold'
+                                  : 'text-gray-600 hover:bg-gray-100'
+                              }`}
+                            >
+                              Reply / subsequent
+                            </button>
+                          </div>
+                        )}
+                      <select
+                        value={previewUserEmail}
+                        onChange={(e) => setPreviewUserEmail(e.target.value)}
+                        className="px-2 py-1 border border-gray-300 rounded bg-white text-xs"
+                      >
+                        {users.map((u) => (
+                          <option key={u.id} value={u.email}>
+                            {u.displayName} ({u.department})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                   <div className="p-4 bg-white overflow-x-auto min-h-[120px]">
-                    {renderedPreview ? (
-                      <div dangerouslySetInnerHTML={{ __html: renderedPreview }} />
+                    {displayedPreviewHtml ? (
+                      <div dangerouslySetInnerHTML={{ __html: displayedPreviewHtml }} />
                     ) : (
                       <div className="text-xs text-gray-400">
                         You haven&apos;t designed any signature yet. Click <b>Edit signature</b> above to start.

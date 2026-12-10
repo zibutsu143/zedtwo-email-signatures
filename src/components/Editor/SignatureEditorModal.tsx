@@ -81,6 +81,8 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
   onClose,
 }) => {
   const [draftRule, setDraftRule] = useState<SignatureRule>(() => structuredClone(rule));
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<RibbonTab>('main');
   const [activeSection, setActiveSection] = useState<ActiveSection>('signature');
   const [formatMode, setFormatMode] = useState<'html' | 'plain'>('html');
@@ -344,6 +346,9 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
   };
 
   const handleSaveAndApply = async () => {
+    if (saving) return;
+    setSaving(true);
+    setSaveError(null);
     const cleanDomHtml = (() => {
       if (!canvasRef.current) return htmlState;
       const clone = canvasRef.current.cloneNode(true) as HTMLElement;
@@ -368,7 +373,13 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
       nextRule.design.rightBannerHtml = cleanDomHtml;
     }
 
-    await onApply(nextRule);
+    try {
+      await onApply(nextRule);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Failed to save signature changes.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const senderPlaceholders = [
@@ -409,10 +420,11 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={handleSaveAndApply}
+              disabled={saving}
               title="Apply & Save Signature"
-              className="p-1.5 rounded hover:bg-white/15 cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
+              className="p-1.5 rounded hover:bg-white/15 disabled:opacity-50 cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
             >
-              <Save className="w-4 h-4 text-[#60a5fa]" /> Apply &amp; Save
+              <Save className="w-4 h-4 text-[#60a5fa]" /> {saving ? 'Saving...' : 'Apply & Save'}
             </button>
             <div className="h-4 w-px bg-gray-600 mx-1" />
             <button
@@ -447,6 +459,14 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
         </div>
 
         {/* Ribbon Tab Strip */}
+        {saveError && (
+          <div className="bg-red-50 border-b border-red-200 px-3 py-1.5 text-xs text-red-700 flex items-center justify-between shrink-0">
+            <span>{saveError}</span>
+            <button onClick={() => setSaveError(null)} className="text-red-500 hover:text-red-800 font-semibold cursor-pointer">
+              Dismiss
+            </button>
+          </div>
+        )}
         <div className="bg-white border-b border-gray-200 px-3 flex items-center gap-5 text-[13px] shrink-0">
           {(
             [
@@ -1171,6 +1191,12 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
               contentEditable
               suppressContentEditableWarning
               onInput={() => {
+                if (!canvasRef.current) return;
+                const val = canvasRef.current.innerHTML;
+                setHtmlState(val);
+                syncHtmlIntoSection(val);
+              }}
+              onBlur={() => {
                 if (!canvasRef.current) return;
                 const val = canvasRef.current.innerHTML;
                 setHtmlState(val);

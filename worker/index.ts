@@ -112,6 +112,15 @@ function appendQueryParams(basePath: string, params: Record<string, string>): st
 
 const app = new Hono<{ Bindings: Bindings }>();
 app.use('/api/*', cors());
+app.use('/api/*', async (c, next) => {
+  await next();
+  try {
+    c.res.headers.set('Cache-Control', 'no-store, max-age=0, must-revalidate');
+    c.res.headers.set('Pragma', 'no-cache');
+  } catch {
+    // Response headers immutable on redirect/upgrade responses
+  }
+});
 app.use('/outlook-addin/*', cors());
 app.use('/.well-known/*', cors());
 
@@ -657,9 +666,11 @@ app.post('/api/rules', async (c) => {
 app.put('/api/rules/:id', async (c) => {
   const existing = await d1GetRule(c.env.DB, c.req.param('id'));
   if (!existing) return c.json({ error: 'Rule not found' }, 404);
+  const incoming = (await c.req.json()) as Partial<SignatureRule>;
   const updated: SignatureRule = {
     ...existing,
-    ...((await c.req.json()) as Partial<SignatureRule>),
+    ...incoming,
+    design: incoming.design ? { ...existing.design, ...incoming.design } : existing.design,
     id: existing.id,
     lastEditedAt: new Date().toISOString(),
   };
