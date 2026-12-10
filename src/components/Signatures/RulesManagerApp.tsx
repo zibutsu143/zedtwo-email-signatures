@@ -359,6 +359,14 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
             <PlayCircle className="w-4 h-4" /> TEST RULES
           </button>
 
+          <span
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#0b0e14] text-white text-[11px] font-medium border border-[#2563eb]/60"
+            title="Published rules, templates, and placeholder changes go live immediately in connected mail clients on the next compose window — no Microsoft 365 XML re-upload required."
+          >
+            <CheckCircle2 className="w-3.5 h-3.5 text-[#3b82f6]" />
+            Live Client Auto-Sync Active
+          </span>
+
           {/* ... Import/Export overflow */}
           <div className="relative">
             <button

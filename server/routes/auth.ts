@@ -6,10 +6,15 @@ import {
   getDb,
   getOAuthConnection,
   getPrimaryTenant,
+  listAdmins,
+  listRules,
+  listTemplates,
   listTenants,
   listUsers,
+  saveAdmin,
   saveOAuthConnection,
   saveOAuthState,
+  saveRule,
   saveTenant,
   saveUser,
 } from '../db.ts';
@@ -50,14 +55,25 @@ authRouter.get('/auth/microsoft/status', (req, res) => {
   res.json({ status: toPublicAuthStatus(getNodeMicrosoftConfig(), conn, tenantId) });
 });
 
-authRouter.get('/auth/microsoft/login', async (req, res) => {
+async function handleMicrosoftAuthStart(
+  req: import('express').Request,
+  res: import('express').Response,
+  opts: { onboardNewClient?: boolean }
+) {
   const db = getDb();
   const primary = getPrimaryTenant(db);
   const requestedId = typeof req.query.tenantId === 'string' ? req.query.tenantId.trim() : '';
-  const tenantId = (requestedId && listTenants(db).some((t) => t.id === requestedId)) ? requestedId : primary.id;
-  const returnTo = sanitizeReturnTo(typeof req.query.returnTo === 'string' ? req.query.returnTo : '/?app=admin');
+  const tenantId =
+    requestedId && listTenants(db).some((t) => t.id === requestedId) ? requestedId : primary.id;
+  const returnTo = sanitizeReturnTo(
+    typeof req.query.returnTo === 'string' ? req.query.returnTo : '/?app=admin'
+  );
   const mode = typeof req.query.mode === 'string' ? req.query.mode : 'redirect';
   const loginHint = typeof req.query.loginHint === 'string' ? req.query.loginHint : undefined;
+  const onboardNewClient =
+    opts.onboardNewClient ?? (req.query.onboard === '1' || req.query.onboard === 'true');
+  const authority =
+    req.query.authority === 'organizations' || onboardNewClient ? 'organizations' : 'tenant';
 
   try {
     const reqUrl = `${resolveOAuthOrigin({
@@ -76,6 +92,8 @@ authRouter.get('/auth/microsoft/login', async (req, res) => {
       forwardedHost: req.get('x-forwarded-host'),
       returnTo,
       loginHint,
+      authority,
+      onboardNewClient,
       saveState: (record) => saveOAuthState(db, record),
     });
 
@@ -92,6 +110,14 @@ authRouter.get('/auth/microsoft/login', async (req, res) => {
     }
     res.redirect(302, appendQueryParams(returnTo, { m365: 'error', m365_message: message }));
   }
+}
+
+authRouter.get('/auth/microsoft/login', (req, res) => {
+  handleMicrosoftAuthStart(req, res, {});
+});
+
+authRouter.get('/auth/microsoft/onboard', (req, res) => {
+  handleMicrosoftAuthStart(req, res, { onboardNewClient: true });
 });
 
 authRouter.get('/auth/microsoft/callback', async (req, res) => {
@@ -139,8 +165,17 @@ authRouter.get('/auth/microsoft/callback', async (req, res) => {
         saveUser: (u) => saveUser(db, u),
         deleteUser: (id) => deleteUser(db, id),
         saveTenant: (t) => saveTenant(db, t),
+        listTenants: () => listTenants(db),
+        listRules: () => listRules(db),
+        saveRule: (r) => saveRule(db, r),
+        listTemplates: () => listTemplates(db),
+        listAdmins: () => listAdmins(db),
+        saveAdmin: (a) => saveAdmin(db, a),
         getConnection: () => getOAuthConnection(db, targetTenantId),
-        saveConnection: (c) => saveOAuthConnection(db, c),
+        saveConnection: (c) => {
+          targetTenantId = c.tenantId;
+          return saveOAuthConnection(db, c);
+        },
       },
     });
 
@@ -150,6 +185,8 @@ authRouter.get('/auth/microsoft/callback', async (req, res) => {
         m365: 'connected',
         m365_email: result.accountEmail,
         m365_synced: String(result.syncedUsers),
+        m365_rules_created: String(result.rulesCreated),
+        m365_tenant_id: result.tenantId,
       })
     );
   } catch (err) {

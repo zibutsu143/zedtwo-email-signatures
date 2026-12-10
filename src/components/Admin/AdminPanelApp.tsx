@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
+  AlertCircle,
   CheckCircle2,
   Cloud,
+  Download,
   ExternalLink,
   Link2,
   LogOut,
@@ -13,6 +15,7 @@ import {
   Search,
   Server,
   ShieldCheck,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -57,6 +60,13 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [provisioning, setProvisioning] = useState(false);
+  const [verifyReport, setVerifyReport] = useState<{
+    ok: boolean;
+    checks: { id: string; label: string; ok: boolean; detail: string }[];
+    addinManifestUrl: string;
+    sampleComposeMatch: { matched: boolean; ruleName: string | null; testedEmail: string };
+  } | null>(null);
   const [replaceDemoOnSync, setReplaceDemoOnSync] = useState(false);
   const [msStatus, setMsStatus] = useState<MicrosoftAuthStatus | null>(null);
   const [oauthBanner, setOauthBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -92,11 +102,12 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
     if (m365 === 'connected') {
       const email = params.get('m365_email') || '';
       const synced = params.get('m365_synced') || '0';
+      const rulesCreated = params.get('m365_rules_created') || '0';
       setOauthBanner({
         type: 'success',
-        text: `Microsoft 365 connected${email ? ` (${email})` : ''} — synced ${synced} user(s) from Microsoft Graph.`,
+        text: `Microsoft 365 provisioned${email ? ` (${email})` : ''} — synced ${synced} user(s) and ensured ${rulesCreated} new signature rule(s).`,
       });
-      refreshMsStatus().catch(() => {});
+      refreshMsStatus(params.get('m365_tenant_id') || undefined).catch(() => {});
       onRefresh().catch(() => {});
     } else if (m365 === 'error') {
       const msg = params.get('m365_message') || 'Microsoft 365 authorization failed.';
@@ -105,6 +116,8 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
     params.delete('m365');
     params.delete('m365_email');
     params.delete('m365_synced');
+    params.delete('m365_rules_created');
+    params.delete('m365_tenant_id');
     params.delete('m365_message');
     const clean = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
     window.history.replaceState({}, '', clean);
@@ -169,6 +182,23 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
     }
   };
 
+  const handleProvisionAndVerify = async (tenantId: string) => {
+    setProvisioning(true);
+    setSyncError(null);
+    setSyncMsg(null);
+    try {
+      const prov = await api.provisionTenant(tenantId);
+      const report = await api.verifyTenantProvisioning(tenantId);
+      setVerifyReport(report);
+      setSyncMsg(prov.message);
+      await Promise.all([onRefresh(), refreshMsStatus(tenantId)]);
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'Automated Microsoft 365 provisioning failed.');
+    } finally {
+      setProvisioning(false);
+    }
+  };
+
   const handlePatchTenant = async (patch: Partial<Tenant>) => {
     if (!selectedTenant) return;
     await api.updateTenant(selectedTenant.id, patch);
@@ -225,20 +255,37 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <a
-                    href={api.getMicrosoftLoginUrl(tenants[0].id, '/?app=admin')}
+                    href={api.getMicrosoftOnboardUrl('/?app=admin')}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold rounded cursor-pointer"
+                    title="Sign in with a new client's Microsoft 365 Global Admin account to automatically create their tenant, sync directory users, and provision starter rules"
                   >
-                    <Link2 className="w-3.5 h-3.5" />
-                    {msStatus?.connected ? 'Reconnect Microsoft 365' : 'Connect Microsoft 365'}
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Onboard New Client (M365)
+                  </a>
+                  <a
+                    href={api.getMicrosoftLoginUrl(tenants[0].id, '/?app=admin')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#181c24] hover:bg-gray-800 border border-[#2563eb] text-white text-xs font-semibold rounded cursor-pointer"
+                  >
+                    <Link2 className="w-3.5 h-3.5 text-[#3b82f6]" />
+                    {msStatus?.connected ? 'Reconnect M365' : 'Connect Microsoft 365'}
                   </a>
                   <button
-                    disabled={syncing}
-                    onClick={() => handleSyncTenant(tenants[0].id)}
+                    disabled={syncing || provisioning}
+                    onClick={() => handleProvisionAndVerify(tenants[0].id)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#181c24] hover:bg-gray-800 border border-gray-700 text-gray-100 text-xs font-semibold rounded cursor-pointer disabled:opacity-50"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-                    {syncing ? 'Syncing...' : 'Sync Users & Groups'}
+                    <RefreshCw className={`w-3.5 h-3.5 ${(syncing || provisioning) ? 'animate-spin' : ''}`} />
+                    {provisioning ? 'Provisioning...' : 'Auto-Configure & Verify'}
                   </button>
+                  <a
+                    href={api.getPowershellDeployUrl(tenants[0].id)}
+                    download
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#181c24] hover:bg-gray-800 border border-gray-700 text-gray-200 text-xs rounded cursor-pointer"
+                    title="Download 1-command Exchange Online PowerShell script to install ZedTwo Signatures Add-in across a client's Microsoft 365 tenant"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    PS1 Deploy Script
+                  </a>
                   {msStatus?.connected && (
                     <button
                       onClick={() => handleDisconnectMicrosoft(tenants[0].id)}
@@ -278,8 +325,46 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                   Replace local sample users during sync
                 </label>
               </div>
-              {(syncMsg || syncError || msStatus?.lastError) && (
-                <div className="px-4 py-2 bg-white border-t border-gray-200 text-xs">
+              {(syncMsg || syncError || msStatus?.lastError || verifyReport || tenants[0]?.m365Provisioning?.addinVerifiedLive) && (
+                <div className="px-4 py-2.5 bg-white border-t border-gray-200 text-xs space-y-2">
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-gray-600">
+                    <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Live Rule &amp; JS Auto-Sync Active (`no-store`)
+                    </span>
+                    {tenants[0]?.m365Provisioning?.addinVerifiedLive ? (
+                      <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Client Add-in Heartbeat Active ({tenants[0].m365Provisioning.lastAddinSenderEmail})
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-amber-700">
+                        <AlertCircle className="w-3.5 h-3.5" /> Initial M365 Tenant Add-in Install: deploy once via Integrated Apps / AppSource / PS1 script; all rule edits auto-update afterward
+                      </span>
+                    )}
+                  </div>
+                  {verifyReport && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 pt-1">
+                      {verifyReport.checks.map((chk) => (
+                        <div
+                          key={chk.id}
+                          className={`px-2.5 py-1.5 rounded border text-[11px] flex items-start gap-2 ${
+                            chk.ok
+                              ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                              : 'bg-amber-50/70 border-amber-200 text-amber-900'
+                          }`}
+                        >
+                          {chk.ok ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 mt-0.5 shrink-0" />
+                          ) : (
+                            <AlertCircle className="w-3.5 h-3.5 text-amber-600 mt-0.5 shrink-0" />
+                          )}
+                          <div>
+                            <div className="font-semibold">{chk.label}</div>
+                            <div className="text-[10px] opacity-85">{chk.detail}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {syncMsg && <div className="text-emerald-700 font-medium">{syncMsg}</div>}
                   {(syncError || msStatus?.lastError) && (
                     <div className="text-red-700 font-medium">{syncError || msStatus?.lastError}</div>
@@ -290,13 +375,22 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-            <button
-              onClick={() => setAddTenantOpen(true)}
-              className="inline-flex items-center gap-2 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold px-4 py-2.5 rounded shadow-xs cursor-pointer tracking-wide"
-            >
-              <Plus className="w-4 h-4" />
-              ADD TENANT
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={api.getMicrosoftOnboardUrl('/?app=admin')}
+                className="inline-flex items-center gap-2 bg-[#0b0e14] hover:bg-[#181c24] border border-[#2563eb] text-white text-xs font-semibold px-4 py-2.5 rounded shadow-xs cursor-pointer tracking-wide"
+              >
+                <Sparkles className="w-4 h-4 text-[#3b82f6]" />
+                ONBOARD CLIENT VIA MICROSOFT 365
+              </a>
+              <button
+                onClick={() => setAddTenantOpen(true)}
+                className="inline-flex items-center gap-2 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold px-4 py-2.5 rounded shadow-xs cursor-pointer tracking-wide"
+              >
+                <Plus className="w-4 h-4" />
+                ADD TENANT
+              </button>
+            </div>
 
             <div className="relative w-72">
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -333,8 +427,14 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         {tenant.name}
                       </button>
                       <div className="text-[11px] font-normal text-gray-500">
-                        Mode: {tenant.signatureMode.toUpperCase()} &middot; SMTP:{' '}
-                        {tenant.smtp.enabled ? 'Connected' : 'Local Simulator'}
+                        {tenant.primaryDomain} &middot; Mode: {tenant.signatureMode.toUpperCase()} &middot;{' '}
+                        {tenant.m365Provisioning?.addinVerifiedLive
+                          ? 'Live Add-in Verified'
+                          : tenant.m365Provisioning?.defaultRulesProvisioned
+                            ? 'Auto-Provisioned'
+                            : tenant.smtp.enabled
+                              ? 'SMTP Connected'
+                              : 'Cloud/Client Ready'}
                       </div>
                     </td>
                     <td className="py-4 px-4">
@@ -988,14 +1088,41 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                           Replace non-Entra sample users on sync
                         </label>
                       </div>
-                      <button
-                        disabled={syncing}
-                        onClick={() => handleSyncTenant(selectedTenant.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold rounded cursor-pointer disabled:opacity-50"
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          disabled={syncing || provisioning}
+                          onClick={() => handleProvisionAndVerify(selectedTenant.id)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0b0e14] hover:bg-[#181c24] border border-[#2563eb] text-white text-xs font-semibold rounded cursor-pointer disabled:opacity-50"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-[#3b82f6]" />
+                          {provisioning ? 'Provisioning...' : 'Auto-Configure & Verify'}
+                        </button>
+                        <button
+                          disabled={syncing}
+                          onClick={() => handleSyncTenant(selectedTenant.id)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold rounded cursor-pointer disabled:opacity-50"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                          {syncing ? 'Syncing Graph...' : 'Sync Microsoft Graph'}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 p-3 rounded-lg border border-gray-200 bg-white text-xs">
+                      <a
+                        href={api.getPowershellDeployUrl(selectedTenant.id)}
+                        download
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold rounded"
                       >
-                        <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-                        {syncing ? 'Syncing Graph...' : 'Sync Microsoft Graph'}
-                      </button>
+                        <Download className="w-3.5 h-3.5" /> Download PowerShell Deploy Script (.ps1)
+                      </a>
+                      <a
+                        href="https://admin.cloud.microsoft/#/Settings/IntegratedApps"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-[#2563eb] font-semibold hover:underline"
+                      >
+                        Open M365 Integrated Apps <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
                     </div>
                     {syncMsg && <div className="text-xs text-emerald-700 font-medium">{syncMsg}</div>}
                     {syncError && <div className="text-xs text-red-700 font-medium">{syncError}</div>}

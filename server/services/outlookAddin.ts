@@ -791,3 +791,39 @@ export async function resolveClientComposeSignature(
     reason: 'No published client-side signature rule matched.',
   };
 }
+
+export async function recordAddinComposeHeartbeat(params: {
+  fromEmail: string;
+  tenants: Tenant[];
+  saveTenant: (t: Tenant) => Promise<unknown> | unknown;
+}): Promise<void> {
+  const email = params.fromEmail.trim().toLowerCase();
+  if (!email) return;
+  const domain = email.split('@')[1] || '';
+  const target =
+    (domain ? params.tenants.find((t) => t.primaryDomain.toLowerCase() === domain) : null) ??
+    params.tenants[0];
+  if (!target) return;
+
+  const prev = target.m365Provisioning;
+  const lastMs = prev?.lastAddinHeartbeatAt ? new Date(prev.lastAddinHeartbeatAt).getTime() : 0;
+  // Debounce frequent keystroke updates during OnMessageRecipientsChanged (60s window)
+  if (prev?.addinVerifiedLive && Date.now() - lastMs < 60_000 && prev.lastAddinSenderEmail === email) {
+    return;
+  }
+
+  await params.saveTenant({
+    ...target,
+    m365Provisioning: {
+      msTenantId: target.msTenantId || prev?.msTenantId,
+      oauthConnected: Boolean(prev?.oauthConnected),
+      directorySynced: Boolean(prev?.directorySynced),
+      defaultRulesProvisioned: Boolean(prev?.defaultRulesProvisioned),
+      addinVerifiedLive: true,
+      lastAddinHeartbeatAt: new Date().toISOString(),
+      lastAddinSenderEmail: email,
+      lastProvisionedAt: prev?.lastProvisionedAt ?? null,
+      deployedVersion: prev?.deployedVersion || '1.0.1.0',
+    },
+  });
+}

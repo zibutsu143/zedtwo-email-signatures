@@ -8,16 +8,20 @@ import { buildEmlDocument } from '../server/services/emlBuilder.ts';
 import {
   completeMicrosoftOAuthCallback,
   performMicrosoftDirectorySync,
+  provisionMicrosoft365Tenant,
+  renderPowershellAddinDeployScript,
   sanitizeReturnTo,
   sendMailViaMicrosoftGraph,
   startMicrosoftOAuthLogin,
   toPublicAuthStatus,
+  verifyMicrosoftTenantSetup,
   type MicrosoftOAuthConfig,
 } from '../server/services/microsoftGraph.ts';
 import {
   generateOutlookManifestXml,
   generateOutlookWellKnownJson,
   getAddinIconPngBytes,
+  recordAddinComposeHeartbeat,
   renderOutlookAutorunJs,
   renderOutlookCommandsHtml,
   renderOutlookTaskpaneHtml,
@@ -292,14 +296,21 @@ app.get('/api/auth/microsoft/status', async (c) => {
   return c.json({ status: toPublicAuthStatus(getWorkerMsConfig(c.env), conn, tenantId) });
 });
 
-app.get('/api/auth/microsoft/login', async (c) => {
+async function handleWorkerMicrosoftAuthStart(
+  c: import('hono').Context<{ Bindings: Bindings }>,
+  opts: { onboardNewClient?: boolean }
+) {
   const tenants = await d1ListTenants(c.env.DB);
   const primary = tenants[0] ?? (await d1GetPrimaryTenant(c.env.DB));
   const requestedId = c.req.query('tenantId')?.trim() || '';
-  const tenantId = (requestedId && tenants.some((t) => t.id === requestedId)) ? requestedId : primary.id;
+  const tenantId = requestedId && tenants.some((t) => t.id === requestedId) ? requestedId : primary.id;
   const returnTo = sanitizeReturnTo(c.req.query('returnTo'));
   const mode = c.req.query('mode') || 'redirect';
   const loginHint = c.req.query('loginHint') || undefined;
+  const onboardNewClient =
+    opts.onboardNewClient ?? (c.req.query('onboard') === '1' || c.req.query('onboard') === 'true');
+  const authority =
+    c.req.query('authority') === 'organizations' || onboardNewClient ? 'organizations' : 'tenant';
 
   try {
     const started = await startMicrosoftOAuthLogin({
@@ -311,6 +322,8 @@ app.get('/api/auth/microsoft/login', async (c) => {
       forwardedHost: c.req.header('x-forwarded-host'),
       returnTo,
       loginHint,
+      authority,
+      onboardNewClient,
       saveState: (record) => d1SaveOAuthState(c.env.DB, record),
     });
     if (mode === 'json') return c.json(started);
@@ -320,7 +333,12 @@ app.get('/api/auth/microsoft/login', async (c) => {
     if (mode === 'json') return c.json({ error: message }, 400);
     return c.redirect(appendQueryParams(returnTo, { m365: 'error', m365_message: message }), 302);
   }
-});
+}
+
+app.get('/api/auth/microsoft/login', (c) => handleWorkerMicrosoftAuthStart(c, {}));
+app.get('/api/auth/microsoft/onboard', (c) =>
+  handleWorkerMicrosoftAuthStart(c, { onboardNewClient: true })
+);
 
 app.get('/api/auth/microsoft/callback', async (c) => {
   const errCode = c.req.query('error');
@@ -364,8 +382,17 @@ app.get('/api/auth/microsoft/callback', async (c) => {
         saveUser: (u) => d1SaveUser(c.env.DB, u),
         deleteUser: (id) => d1DeleteUser(c.env.DB, id),
         saveTenant: (t) => d1SaveTenant(c.env.DB, t),
+        listTenants: () => d1ListTenants(c.env.DB),
+        listRules: () => d1ListRules(c.env.DB),
+        saveRule: (r) => d1SaveRule(c.env.DB, r),
+        listTemplates: () => d1ListTemplates(c.env.DB),
+        listAdmins: () => d1ListAdmins(c.env.DB),
+        saveAdmin: (a) => d1SaveAdmin(c.env.DB, a),
         getConnection: () => d1GetOAuthConnection(c.env.DB, targetTenantId),
-        saveConnection: (conn) => d1SaveOAuthConnection(c.env.DB, conn),
+        saveConnection: (conn) => {
+          targetTenantId = conn.tenantId;
+          return d1SaveOAuthConnection(c.env.DB, conn);
+        },
       },
     });
     return c.redirect(
@@ -373,6 +400,8 @@ app.get('/api/auth/microsoft/callback', async (c) => {
         m365: 'connected',
         m365_email: result.accountEmail,
         m365_synced: String(result.syncedUsers),
+        m365_rules_created: String(result.rulesCreated),
+        m365_tenant_id: result.tenantId,
       }),
       302
     );
@@ -492,6 +521,74 @@ app.post('/api/tenants/:id/sync-directory', async (c) => {
     const message = err instanceof Error ? err.message : 'Microsoft Graph directory sync failed';
     return c.json({ error: message }, 502);
   }
+});
+
+app.post('/api/tenants/:id/provision', async (c) => {
+  const tenants = await d1ListTenants(c.env.DB);
+  const current = tenants.find((t) => t.id === c.req.param('id'));
+  if (!current) return c.json({ error: 'Tenant not found' }, 404);
+  try {
+    const body = (await c.req.json().catch(() => ({}))) as { preferAppOnly?: boolean };
+    const conn = await d1GetOAuthConnection(c.env.DB, current.id);
+    const result = await provisionMicrosoft365Tenant({
+      config: getWorkerMsConfig(c.env),
+      tenant: current,
+      isPrimaryTenant: tenants[0]?.id === current.id,
+      preferAppOnly: Boolean(body.preferAppOnly),
+      adminEmail: conn?.accountEmail,
+      adminName: conn?.accountName,
+      adapters: {
+        listUsers: () => d1ListUsers(c.env.DB),
+        saveUser: (u) => d1SaveUser(c.env.DB, u),
+        deleteUser: (id) => d1DeleteUser(c.env.DB, id),
+        saveTenant: (t) => d1SaveTenant(c.env.DB, t),
+        listTenants: () => d1ListTenants(c.env.DB),
+        listRules: () => d1ListRules(c.env.DB),
+        saveRule: (r) => d1SaveRule(c.env.DB, r),
+        listTemplates: () => d1ListTemplates(c.env.DB),
+        listAdmins: () => d1ListAdmins(c.env.DB),
+        saveAdmin: (a) => d1SaveAdmin(c.env.DB, a),
+        getConnection: () => d1GetOAuthConnection(c.env.DB, current.id),
+        saveConnection: (cConn) => d1SaveOAuthConnection(c.env.DB, cConn),
+      },
+    });
+    return c.json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Tenant provisioning failed';
+    return c.json({ error: message }, 502);
+  }
+});
+
+app.post('/api/tenants/:id/verify-provisioning', async (c) => {
+  const tenants = await d1ListTenants(c.env.DB);
+  const current = tenants.find((t) => t.id === c.req.param('id'));
+  if (!current) return c.json({ error: 'Tenant not found' }, 404);
+  const report = await verifyMicrosoftTenantSetup({
+    config: getWorkerMsConfig(c.env),
+    tenant: current,
+    connection: await d1GetOAuthConnection(c.env.DB, current.id),
+    rules: await d1ListRules(c.env.DB),
+    users: await d1ListUsers(c.env.DB),
+    conditionals: await d1ListConditionals(c.env.DB),
+    baseUrl: getBaseUrl(c.req.url),
+  });
+  return c.json(report);
+});
+
+app.get('/api/tenants/:id/deploy-addin.ps1', async (c) => {
+  const tenants = await d1ListTenants(c.env.DB);
+  const current = tenants.find((t) => t.id === c.req.param('id'));
+  if (!current) return c.text('Tenant not found', 404);
+  const script = renderPowershellAddinDeployScript({
+    baseUrl: getBaseUrl(c.req.url),
+    organizationDomain: current.primaryDomain,
+    tenantName: current.name,
+  });
+  const slug = current.primaryDomain.replace(/[^a-z0-9.-]/gi, '-');
+  return c.body(script, 200, {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Content-Disposition': `attachment; filename="deploy-zedtwo-m365-${slug}.ps1"`,
+  });
 });
 
 app.post('/api/tenants/:id/test-smtp', async (c) => {
@@ -830,6 +927,74 @@ app.post('/api/directory/sync', async (c) => {
     const message = err instanceof Error ? err.message : 'Microsoft Graph directory sync failed';
     return c.json({ error: message }, 502);
   }
+});
+
+app.post('/api/tenants/:id/provision', async (c) => {
+  const tenants = await d1ListTenants(c.env.DB);
+  const current = tenants.find((t) => t.id === c.req.param('id'));
+  if (!current) return c.json({ error: 'Tenant not found' }, 404);
+  try {
+    const body = (await c.req.json().catch(() => ({}))) as { preferAppOnly?: boolean };
+    const conn = await d1GetOAuthConnection(c.env.DB, current.id);
+    const result = await provisionMicrosoft365Tenant({
+      config: getWorkerMsConfig(c.env),
+      tenant: current,
+      isPrimaryTenant: tenants[0]?.id === current.id,
+      preferAppOnly: Boolean(body.preferAppOnly),
+      adminEmail: conn?.accountEmail,
+      adminName: conn?.accountName,
+      adapters: {
+        listUsers: () => d1ListUsers(c.env.DB),
+        saveUser: (u) => d1SaveUser(c.env.DB, u),
+        deleteUser: (id) => d1DeleteUser(c.env.DB, id),
+        saveTenant: (t) => d1SaveTenant(c.env.DB, t),
+        listTenants: () => d1ListTenants(c.env.DB),
+        listRules: () => d1ListRules(c.env.DB),
+        saveRule: (r) => d1SaveRule(c.env.DB, r),
+        listTemplates: () => d1ListTemplates(c.env.DB),
+        listAdmins: () => d1ListAdmins(c.env.DB),
+        saveAdmin: (a) => d1SaveAdmin(c.env.DB, a),
+        getConnection: () => d1GetOAuthConnection(c.env.DB, current.id),
+        saveConnection: (cConn) => d1SaveOAuthConnection(c.env.DB, cConn),
+      },
+    });
+    return c.json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Tenant provisioning failed';
+    return c.json({ error: message }, 502);
+  }
+});
+
+app.post('/api/tenants/:id/verify-provisioning', async (c) => {
+  const tenants = await d1ListTenants(c.env.DB);
+  const current = tenants.find((t) => t.id === c.req.param('id'));
+  if (!current) return c.json({ error: 'Tenant not found' }, 404);
+  const report = await verifyMicrosoftTenantSetup({
+    config: getWorkerMsConfig(c.env),
+    tenant: current,
+    connection: await d1GetOAuthConnection(c.env.DB, current.id),
+    rules: await d1ListRules(c.env.DB),
+    users: await d1ListUsers(c.env.DB),
+    conditionals: await d1ListConditionals(c.env.DB),
+    baseUrl: getBaseUrl(c.req.url),
+  });
+  return c.json(report);
+});
+
+app.get('/api/tenants/:id/deploy-addin.ps1', async (c) => {
+  const tenants = await d1ListTenants(c.env.DB);
+  const current = tenants.find((t) => t.id === c.req.param('id'));
+  if (!current) return c.text('Tenant not found', 404);
+  const script = renderPowershellAddinDeployScript({
+    baseUrl: getBaseUrl(c.req.url),
+    organizationDomain: current.primaryDomain,
+    tenantName: current.name,
+  });
+  const slug = current.primaryDomain.replace(/[^a-z0-9.-]/gi, '-');
+  return c.body(script, 200, {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Content-Disposition': `attachment; filename="deploy-zedtwo-m365-${slug}.ps1"`,
+  });
 });
 
 app.get('/api/directory/users', async (c) => {
@@ -1495,7 +1660,13 @@ app.post('/api/outlook-addin/compose-signature', async (c) => {
     isReply?: boolean;
     ruleIdOverride?: string;
   };
-  const tenant = await d1GetPrimaryTenant(c.env.DB);
+  const tenants = await d1ListTenants(c.env.DB);
+  const fromEmail = (body.fromEmail || '').trim().toLowerCase();
+  const domain = fromEmail.split('@')[1] || '';
+  const tenant =
+    (domain ? tenants.find((t) => t.primaryDomain.toLowerCase() === domain) : null) ??
+    tenants[0] ??
+    (await d1GetPrimaryTenant(c.env.DB));
   const result = await resolveClientComposeSignature(
     {
       fromEmail: body.fromEmail || '',
@@ -1512,6 +1683,13 @@ app.post('/api/outlook-addin/compose-signature', async (c) => {
       conditionals: await d1ListConditionals(c.env.DB),
     }
   );
+  if (fromEmail) {
+    await recordAddinComposeHeartbeat({
+      fromEmail,
+      tenants,
+      saveTenant: (t) => d1SaveTenant(c.env.DB, t),
+    });
+  }
   return c.json(result);
 });
 

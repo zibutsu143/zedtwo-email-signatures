@@ -6,15 +6,24 @@ import {
   getDb,
   getOAuthConnection,
   listAdmins,
+  listConditionalPlaceholders,
+  listRules,
+  listTemplates,
   listTenants,
   listUsers,
   saveAdmin,
   saveOAuthConnection,
+  saveRule,
   saveTenant,
   saveUser,
 } from '../db.ts';
 import { testSmtpConnection } from '../services/mailer.ts';
-import { performMicrosoftDirectorySync } from '../services/microsoftGraph.ts';
+import {
+  performMicrosoftDirectorySync,
+  provisionMicrosoft365Tenant,
+  renderPowershellAddinDeployScript,
+  verifyMicrosoftTenantSetup,
+} from '../services/microsoftGraph.ts';
 import { getNodeMicrosoftConfig } from './auth.ts';
 import type { AdminMember, Tenant } from '../../src/types/models.ts';
 
@@ -118,6 +127,85 @@ tenantsRouter.post('/tenants/:id/sync-directory', async (req, res) => {
     const message = err instanceof Error ? err.message : 'Directory synchronization failed';
     res.status(502).json({ error: message });
   }
+});
+
+tenantsRouter.post('/tenants/:id/provision', async (req, res) => {
+  const db = getDb();
+  const tenants = listTenants(db);
+  const current = tenants.find((t) => t.id === req.params.id);
+  if (!current) {
+    res.status(404).json({ error: 'Tenant not found' });
+    return;
+  }
+  try {
+    const body = (req.body ?? {}) as { preferAppOnly?: boolean };
+    const conn = getOAuthConnection(db, current.id);
+    const result = await provisionMicrosoft365Tenant({
+      config: getNodeMicrosoftConfig(),
+      tenant: current,
+      isPrimaryTenant: tenants[0]?.id === current.id,
+      preferAppOnly: Boolean(body.preferAppOnly),
+      adminEmail: conn?.accountEmail,
+      adminName: conn?.accountName,
+      adapters: {
+        listUsers: () => listUsers(db),
+        saveUser: (u) => saveUser(db, u),
+        deleteUser: (id) => deleteUser(db, id),
+        saveTenant: (t) => saveTenant(db, t),
+        listTenants: () => listTenants(db),
+        listRules: () => listRules(db),
+        saveRule: (r) => saveRule(db, r),
+        listTemplates: () => listTemplates(db),
+        listAdmins: () => listAdmins(db),
+        saveAdmin: (a) => saveAdmin(db, a),
+        getConnection: () => getOAuthConnection(db, current.id),
+        saveConnection: (c) => saveOAuthConnection(db, c),
+      },
+    });
+    res.json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Tenant provisioning failed';
+    res.status(502).json({ error: message });
+  }
+});
+
+tenantsRouter.post('/tenants/:id/verify-provisioning', async (req, res) => {
+  const db = getDb();
+  const current = listTenants(db).find((t) => t.id === req.params.id);
+  if (!current) {
+    res.status(404).json({ error: 'Tenant not found' });
+    return;
+  }
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const report = await verifyMicrosoftTenantSetup({
+    config: getNodeMicrosoftConfig(),
+    tenant: current,
+    connection: getOAuthConnection(db, current.id),
+    rules: listRules(db),
+    users: listUsers(db),
+    conditionals: listConditionalPlaceholders(db),
+    baseUrl,
+  });
+  res.json(report);
+});
+
+tenantsRouter.get('/tenants/:id/deploy-addin.ps1', (req, res) => {
+  const db = getDb();
+  const current = listTenants(db).find((t) => t.id === req.params.id);
+  if (!current) {
+    res.status(404).send('Tenant not found');
+    return;
+  }
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const script = renderPowershellAddinDeployScript({
+    baseUrl,
+    organizationDomain: current.primaryDomain,
+    tenantName: current.name,
+  });
+  const slug = current.primaryDomain.replace(/[^a-z0-9.-]/gi, '-');
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="deploy-zedtwo-m365-${slug}.ps1"`);
+  res.send(script);
 });
 
 tenantsRouter.post('/tenants/:id/test-smtp', async (req, res) => {

@@ -81,6 +81,31 @@ export const api = {
     if (returnTo) params.set('returnTo', returnTo);
     return `/api/auth/microsoft/login?${params.toString()}`;
   },
+  getMicrosoftOnboardUrl: (returnTo = '/?app=admin') => {
+    const params = new URLSearchParams();
+    if (returnTo) params.set('returnTo', returnTo);
+    return `/api/auth/microsoft/onboard?${params.toString()}`;
+  },
+  provisionTenant: (id: string, opts?: { preferAppOnly?: boolean }) =>
+    request<{
+      tenant: Tenant;
+      syncedUsers: number;
+      groupsSynced: number;
+      rulesCreated: number;
+      message: string;
+    }>(`/api/tenants/${id}/provision`, {
+      method: 'POST',
+      body: JSON.stringify(opts ?? {}),
+    }),
+  verifyTenantProvisioning: (id: string) =>
+    request<{
+      ok: boolean;
+      tenant: Tenant;
+      checks: { id: string; label: string; ok: boolean; detail: string }[];
+      addinManifestUrl: string;
+      sampleComposeMatch: { matched: boolean; ruleName: string | null; testedEmail: string };
+    }>(`/api/tenants/${id}/verify-provisioning`, { method: 'POST' }),
+  getPowershellDeployUrl: (id: string) => `/api/tenants/${id}/deploy-addin.ps1`,
   testSmtp: (id: string, smtp: Tenant['smtp']) =>
     request<{ ok: boolean; message: string }>(`/api/tenants/${id}/test-smtp`, {
       method: 'POST',

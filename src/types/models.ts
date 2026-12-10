@@ -31,10 +31,23 @@ export interface SmtpConfig {
   fromEmail: string;
 }
 
+export interface M365ProvisioningState {
+  msTenantId?: string;
+  oauthConnected: boolean;
+  directorySynced: boolean;
+  defaultRulesProvisioned: boolean;
+  addinVerifiedLive: boolean;
+  lastAddinHeartbeatAt: string | null;
+  lastAddinSenderEmail: string | null;
+  lastProvisionedAt: string | null;
+  deployedVersion: string;
+}
+
 export interface Tenant {
   id: string;
   name: string;
   primaryDomain: string;
+  msTenantId?: string;
   region: string;
   plan: string;
   subscriptionStatus: 'Active' | 'Trial (14 days left)' | 'Expired';
@@ -47,6 +60,7 @@ export interface Tenant {
   lastEntraSyncAt: string;
   outlookAddin: OutlookAddinSettings;
   smtp: SmtpConfig;
+  m365Provisioning?: M365ProvisioningState;
 }
 
 export interface AdminMember {
@@ -345,6 +359,8 @@ export interface OAuthStateRecord {
   redirectUri: string;
   returnTo: string;
   createdAt: string;
+  onboardNewClient?: boolean;
+  authority?: 'tenant' | 'organizations';
 }
 
 export interface OAuthConnectionRecord {

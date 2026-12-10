@@ -403,3 +403,121 @@ test('Microsoft 365 OAuth 2.0 PKCE, callback, Graph user/group sync, and disconn
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test('Multi-tenant client onboarding auto-provisions tenant, rules, heartbeat verification, and PS1 script', async () => {
+  setupMemoryDb();
+  const app = createApp();
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address() as { port: number };
+  const base = `http://127.0.0.1:${addr.port}`;
+
+  const prevEnv = {
+    MS_TENANT_ID: process.env.MS_TENANT_ID,
+    MS_CLIENT_ID: process.env.MS_CLIENT_ID,
+    MS_CLIENT_SECRET: process.env.MS_CLIENT_SECRET,
+  };
+  const originalFetch = globalThis.fetch;
+
+  try {
+    process.env.MS_TENANT_ID = '858b64cd-46ed-4a4b-aff4-2376f5d7e7f8';
+    process.env.MS_CLIENT_ID = '1e875eee-5cbd-4b0f-ab18-1b93fe18360d';
+    process.env.MS_CLIENT_SECRET = 'secret-test';
+
+    // 1. Onboard uses multi-tenant /organizations authority
+    const onboardStart = await originalFetch(`${base}/api/auth/microsoft/onboard?mode=json`).then((r) => r.json());
+    assert.equal(onboardStart.authority, 'organizations');
+    assert.ok(onboardStart.authorizeUrl.includes('login.microsoftonline.com/organizations/oauth2/v2.0/authorize'));
+
+    const clientTid = '99999999-aaaa-bbbb-cccc-111111111111';
+    const clientClaims = Buffer.from(
+      JSON.stringify({ oid: 'client-oid', tid: clientTid, preferred_username: 'admin@newclient.example', name: 'Clara Admin' })
+    ).toString('base64url');
+
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const targetUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (targetUrl.startsWith(base)) return originalFetch(input, init);
+      if (targetUrl.includes('/oauth2/v2.0/token')) {
+        return new Response(
+          JSON.stringify({
+            access_token: 'client-access',
+            refresh_token: 'client-refresh',
+            expires_in: 3600,
+            scope: 'openid profile email offline_access User.Read User.Read.All GroupMember.Read.All Mail.Send',
+            id_token: `h.${clientClaims}.s`,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/me')) {
+        return new Response(
+          JSON.stringify({ id: 'g-clara', displayName: 'Clara Admin', mail: 'admin@newclient.example', userPrincipalName: 'admin@newclient.example' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/organization')) {
+        return new Response(
+          JSON.stringify({ value: [{ id: clientTid, displayName: 'New Client Corp', verifiedDomains: [{ name: 'newclient.example', isDefault: true }] }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/users/')) {
+        return new Response('', { status: 404 });
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/users?')) {
+        return new Response(
+          JSON.stringify({
+            value: [{ id: 'g-clara', displayName: 'Clara Admin', mail: 'admin@newclient.example', jobTitle: 'IT Admin', department: 'IT', companyName: 'New Client Corp', accountEnabled: true }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (targetUrl.startsWith('https://graph.microsoft.com/v1.0/groups?')) {
+        return new Response(JSON.stringify({ value: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return originalFetch(input, init);
+    }) as typeof fetch;
+
+    const cbRes = await originalFetch(
+      `${base}/api/auth/microsoft/callback?code=code-new-client&state=${encodeURIComponent(onboardStart.state)}`,
+      { redirect: 'manual' }
+    );
+    assert.equal(cbRes.status, 302);
+    const loc = cbRes.headers.get('location') || '';
+    assert.ok(loc.includes('m365=connected'));
+    assert.ok(loc.includes('m365_tenant_id=tenant-99999999'));
+    assert.ok(loc.includes('m365_rules_created=2'));
+
+    // 2. Compose-signature resolves new client starter rule and records live add-in heartbeat
+    const composeRes = await originalFetch(`${base}/api/outlook-addin/compose-signature`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fromEmail: 'admin@newclient.example', toEmails: [] }),
+    });
+    assert.equal(composeRes.status, 200);
+    const composeJson = await composeRes.json();
+    assert.equal(composeJson.insert, true);
+    assert.ok(composeJson.ruleName.includes('New Client Corp'));
+
+    // 3. Verify provisioning checklist reports all 5 checks passing
+    const verifyRes = await originalFetch(`${base}/api/tenants/tenant-99999999/verify-provisioning`, { method: 'POST' });
+    assert.equal(verifyRes.status, 200);
+    const verifyJson = await verifyRes.json();
+    assert.equal(verifyJson.ok, true);
+    assert.equal(verifyJson.checks.every((c: { ok: boolean }) => c.ok), true);
+
+    // 4. Downloadable PowerShell deploy script targets client's domain & live manifest URL
+    const ps1Res = await originalFetch(`${base}/api/tenants/tenant-99999999/deploy-addin.ps1`);
+    assert.equal(ps1Res.status, 200);
+    const ps1 = await ps1Res.text();
+    assert.ok(ps1.includes('Connect-ExchangeOnline -Organization "newclient.example"'));
+    assert.ok(ps1.includes('New-App -OrganizationApp -ProvidedTo Everyone'));
+    assert.ok(ps1.includes(`${base}/outlook-addin/manifest.xml`));
+  } finally {
+    globalThis.fetch = originalFetch;
+    process.env.MS_TENANT_ID = prevEnv.MS_TENANT_ID;
+    process.env.MS_CLIENT_ID = prevEnv.MS_CLIENT_ID;
+    process.env.MS_CLIENT_SECRET = prevEnv.MS_CLIENT_SECRET;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

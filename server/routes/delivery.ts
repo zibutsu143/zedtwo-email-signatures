@@ -8,10 +8,12 @@ import {
   listConditionalPlaceholders,
   listMailMessages,
   listRules,
+  listTenants,
   listTrackedLinks,
   listUsers,
   saveMailMessage,
   saveOAuthConnection,
+  saveTenant,
   saveTrackedLink,
 } from '../db.ts';
 import { evaluateRules } from '../engine/ruleEngine.ts';
@@ -21,6 +23,7 @@ import {
   generateOutlookManifestXml,
   generateOutlookWellKnownJson,
   getAddinIconPngBytes,
+  recordAddinComposeHeartbeat,
   renderOutlookAutorunJs,
   renderOutlookCommandsHtml,
   renderOutlookTaskpaneHtml,
@@ -325,7 +328,12 @@ deliveryRouter.post('/api/outlook-addin/compose-signature', async (req, res) => 
     isReply?: boolean;
     ruleIdOverride?: string;
   };
-  const tenant = getPrimaryTenant(db);
+  const tenants = listTenants(db);
+  const fromEmail = (body.fromEmail || '').trim().toLowerCase();
+  const domain = fromEmail.split('@')[1] || '';
+  const tenant =
+    (domain ? tenants.find((t) => t.primaryDomain.toLowerCase() === domain) : null) ??
+    getPrimaryTenant(db);
   const result = await resolveClientComposeSignature(
     {
       fromEmail: body.fromEmail || '',
@@ -342,5 +350,12 @@ deliveryRouter.post('/api/outlook-addin/compose-signature', async (req, res) => 
       conditionals: listConditionalPlaceholders(db),
     }
   );
+  if (fromEmail) {
+    await recordAddinComposeHeartbeat({
+      fromEmail,
+      tenants,
+      saveTenant: (t) => saveTenant(db, t),
+    });
+  }
   res.json(result);
 });

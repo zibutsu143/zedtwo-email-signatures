@@ -1,10 +1,16 @@
 import type {
+  AdminMember,
+  ConditionalPlaceholder,
   DirectoryUser,
+  M365ProvisioningState,
   MicrosoftAuthStatus,
   OAuthConnectionRecord,
   OAuthStateRecord,
+  SignatureRule,
+  SignatureTemplate,
   Tenant,
 } from '../../src/types/models.ts';
+import { resolveClientComposeSignature } from './outlookAddin.ts';
 
 export interface MicrosoftOAuthConfig {
   tenantId?: string;
@@ -451,9 +457,10 @@ export async function resolveActiveGraphToken(params: {
   connection: OAuthConnectionRecord | null;
   saveConnection: (conn: OAuthConnectionRecord) => Promise<unknown> | unknown;
   preferAppOnly?: boolean;
+  msTenantOverride?: string;
 }): Promise<{ token: string; mode: 'delegated' | 'application'; connection: OAuthConnectionRecord | null }> {
-  const { config, connection, saveConnection, preferAppOnly } = params;
-  const msTenantId = (connection?.msTenantId || config.tenantId || '').trim();
+  const { config, connection, saveConnection, preferAppOnly, msTenantOverride } = params;
+  const msTenantId = (msTenantOverride || connection?.msTenantId || config.tenantId || '').trim();
   const clientId = (config.clientId || '').trim();
   const clientSecret = (config.clientSecret || '').trim();
 
@@ -551,6 +558,7 @@ export async function performMicrosoftDirectorySync(params: {
     connection: conn,
     saveConnection: (c) => adapters.saveConnection(c),
     preferAppOnly,
+    msTenantOverride: tenant.msTenantId,
   });
 
   const [orgInfo, rawUsers, groupRes, existingUsers] = await Promise.all([
@@ -648,12 +656,27 @@ export async function performMicrosoftDirectorySync(params: {
       ? orgInfo.organizationName
       : tenant.name;
 
+  const prevProv = tenant.m365Provisioning;
+  const nextProv: M365ProvisioningState = {
+    msTenantId: tenant.msTenantId || connection?.msTenantId || prevProv?.msTenantId,
+    oauthConnected: Boolean(connection?.accessToken || prevProv?.oauthConnected),
+    directorySynced: true,
+    defaultRulesProvisioned: Boolean(prevProv?.defaultRulesProvisioned),
+    addinVerifiedLive: Boolean(prevProv?.addinVerifiedLive),
+    lastAddinHeartbeatAt: prevProv?.lastAddinHeartbeatAt ?? null,
+    lastAddinSenderEmail: prevProv?.lastAddinSenderEmail ?? null,
+    lastProvisionedAt: prevProv?.lastProvisionedAt ?? null,
+    deployedVersion: prevProv?.deployedVersion || '1.0.1.0',
+  };
+
   const updatedTenant: Tenant = {
     ...tenant,
     name: nextName,
     primaryDomain: nextDomain,
+    msTenantId: tenant.msTenantId || connection?.msTenantId,
     licensesUsed: finalUsers.length,
     lastEntraSyncAt: new Date().toISOString(),
+    m365Provisioning: nextProv,
   };
   await adapters.saveTenant(updatedTenant);
 
@@ -732,6 +755,310 @@ export async function sendMailViaMicrosoftGraph(params: {
   }
 }
 
+export interface ProvisioningAdapters extends SyncStorageAdapters {
+  listTenants: () => Promise<Tenant[]> | Tenant[];
+  listRules: () => Promise<SignatureRule[]> | SignatureRule[];
+  saveRule: (rule: SignatureRule) => Promise<unknown> | unknown;
+  listTemplates: () => Promise<SignatureTemplate[]> | SignatureTemplate[];
+  listAdmins: () => Promise<AdminMember[]> | AdminMember[];
+  saveAdmin: (admin: AdminMember) => Promise<unknown> | unknown;
+}
+
+const FALLBACK_STARTER_HTML = `<table cellspacing="0" cellpadding="0" style="width:460px;border-collapse:collapse;font-family:Arial,sans-serif;font-size:10pt;color:#111827;">
+  <tr>
+    <td style="border-left:3px solid #2563eb;padding-left:12px;">
+      <div style="font-size:11.5pt;font-weight:bold;color:#0b0e14;">{First name} {Last name}</div>
+      <div style="font-size:9.5pt;color:#4b5563;">{Title}{RT} &middot; {Department}{/RT}</div>
+      <div style="font-size:9.5pt;font-weight:bold;color:#2563eb;margin-top:2px;">{Company}</div>
+      <div style="font-size:9pt;color:#374151;margin-top:6px;">
+        {RT}E: <a href="mailto:{E-mail}" style="color:#2563eb;text-decoration:none;">{E-mail}</a><br/>{/RT}
+        {RT}P: {Phone} &nbsp; {/RT}{RT}W: <a href="{Web page}" style="color:#2563eb;text-decoration:none;">{Web page}</a>{/RT}
+      </div>
+    </td>
+  </tr>
+</table>`;
+
+function buildStarterSignatureRule(params: {
+  kind: 'outlook' | 'cloud';
+  tenantName: string;
+  primaryDomain: string;
+  priority: number;
+  isPrimaryTenant: boolean;
+  html: string;
+  plainText: string;
+  author: string;
+}): SignatureRule {
+  const nowIso = new Date().toISOString();
+  const useDomainScope = !params.isPrimaryTenant && Boolean(params.primaryDomain);
+  return {
+    id: `rule-${params.kind}-${globalThis.crypto.randomUUID().slice(0, 8)}`,
+    kind: params.kind,
+    name:
+      params.kind === 'outlook'
+        ? `${params.tenantName} — Client Compose Signature`
+        : `${params.tenantName} — Cloud Signature`,
+    description: `Automatically provisioned during Microsoft 365 onboarding for ${params.primaryDomain}.`,
+    published: true,
+    priority: params.priority,
+    lastEditedAt: nowIso,
+    lastEditedBy: params.author,
+    senders: {
+      include: [
+        useDomainScope
+          ? {
+              id: `snd-${globalThis.crypto.randomUUID().slice(0, 6)}`,
+              type: 'email_addresses',
+              label: `Domain: *@${params.primaryDomain}`,
+              values: [`*@${params.primaryDomain}`],
+            }
+          : {
+              id: `snd-${globalThis.crypto.randomUUID().slice(0, 6)}`,
+              type: 'all_senders',
+              label: 'All senders',
+              values: [],
+            },
+      ],
+      exceptions: [],
+    },
+    recipients: {
+      include: [
+        {
+          id: `rcp-${globalThis.crypto.randomUUID().slice(0, 6)}`,
+          type: params.kind === 'outlook' ? 'all_recipients' : 'external_recipients',
+          label: params.kind === 'outlook' ? 'All recipients' : 'External recipients',
+          values: [],
+        },
+      ],
+      exceptions: [],
+    },
+    keywords: { triggers: [], suppressions: [] },
+    scheduler: {
+      enabled: false,
+      startDate: nowIso.slice(0, 10),
+      endDate: '2027-12-31',
+      daysOfWeek: [1, 2, 3, 4, 5],
+      timeFrom: '00:00',
+      timeTo: '23:59',
+      timezone: 'UTC',
+    },
+    limiter: { enabled: false, maxCount: 1, perUnit: 'day' },
+    logic: {
+      ifApplied: 'stop',
+      ifNotApplied: 'next',
+      defaultForNew: params.kind === 'outlook',
+      defaultForReplies: params.kind === 'outlook',
+    },
+    design: {
+      conversationMode: 'same_every',
+      convertPlainTextToHtml: true,
+      signaturePosition: 'under_latest_reply',
+      primaryHtml: params.html,
+      primaryPlainText: params.plainText,
+      subsequentHtml: '',
+      subsequentPlainText: '',
+      headerHtml: '',
+      leftBannerHtml: '',
+      rightBannerHtml: '',
+      sectionBehaviors: {
+        signature: { enabled: true, repeatMode: 'every_email', position: 'under_latest_reply' },
+        header: { enabled: false, repeatMode: 'first_only', position: 'under_latest_reply' },
+        leftBanner: { enabled: false, repeatMode: 'first_only', position: 'under_latest_reply' },
+        rightBanner: { enabled: false, repeatMode: 'first_only', position: 'under_latest_reply' },
+      },
+    },
+  };
+}
+
+function ruleTargetsTenant(rule: SignatureRule, domain: string, isPrimary: boolean): boolean {
+  const lowDomain = domain.trim().toLowerCase();
+  return rule.senders.include.some((c) => {
+    if (c.type === 'all_senders') return isPrimary;
+    return c.values.some((v) => v.toLowerCase().includes(`@${lowDomain}`));
+  });
+}
+
+function getNextRulePriority(existingRules: SignatureRule[], kind: 'outlook' | 'cloud', isPrimary: boolean): number {
+  const sameKind = existingRules.filter((r) => r.kind === kind);
+  if (!isPrimary) {
+    const minPrio = sameKind.reduce((m, r) => Math.min(m, r.priority), 1);
+    return minPrio - 1;
+  }
+  return sameKind.reduce((m, r) => Math.max(m, r.priority), 0) + 1;
+}
+
+export async function provisionMicrosoft365Tenant(params: {
+  config: MicrosoftOAuthConfig;
+  tenant: Tenant;
+  adapters: ProvisioningAdapters;
+  adminEmail?: string;
+  adminName?: string;
+  isPrimaryTenant?: boolean;
+  preferAppOnly?: boolean;
+}): Promise<{
+  tenant: Tenant;
+  syncedUsers: number;
+  groupsSynced: number;
+  rulesCreated: number;
+  message: string;
+}> {
+  const syncRes = await performMicrosoftDirectorySync({
+    config: params.config,
+    tenant: params.tenant,
+    adapters: params.adapters,
+    preferAppOnly: params.preferAppOnly ?? false,
+  });
+
+  const syncedTenant = syncRes.tenant;
+  const [existingAdmins, existingRules, templates, conn] = await Promise.all([
+    params.adapters.listAdmins(),
+    params.adapters.listRules(),
+    params.adapters.listTemplates(),
+    params.adapters.getConnection(),
+  ]);
+
+  // 1. Ensure connecting M365 user is registered as Owner admin
+  if (
+    params.adminEmail &&
+    !existingAdmins.some((a) => a.email.toLowerCase() === params.adminEmail!.toLowerCase())
+  ) {
+    await params.adapters.saveAdmin({
+      id: `adm-${globalThis.crypto.randomUUID().slice(0, 8)}`,
+      name: params.adminName || params.adminEmail.split('@')[0],
+      email: params.adminEmail,
+      role: 'Owner',
+      isGlobalAdmin: true,
+      allowedRuleIds: [],
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  // 2. Ensure at least one published Client (outlook) rule and Cloud rule cover this tenant's domain
+  const domain = syncedTenant.primaryDomain.toLowerCase();
+  const isPrimary = params.isPrimaryTenant ?? (await params.adapters.listTenants())[0]?.id === syncedTenant.id;
+  const starterTpl = templates.find((t) => t.id === 'tpl-09') || templates[0];
+  const tplHtml = starterTpl?.html || FALLBACK_STARTER_HTML;
+  const tplPlain = starterTpl?.plainText || '{First name} {Last name}\n{Title} | {Company}\n{E-mail}';
+  const author = params.adminName || params.adminEmail || 'M365 Auto-Setup';
+
+  let rulesCreated = 0;
+  const hasOutlookRule = existingRules.some(
+    (r) => r.published && r.kind === 'outlook' && ruleTargetsTenant(r, domain, isPrimary)
+  );
+  if (!hasOutlookRule) {
+    await params.adapters.saveRule(
+      buildStarterSignatureRule({
+        kind: 'outlook',
+        tenantName: syncedTenant.name,
+        primaryDomain: domain,
+        priority: getNextRulePriority(existingRules, 'outlook', isPrimary),
+        isPrimaryTenant: isPrimary,
+        html: tplHtml,
+        plainText: tplPlain,
+        author,
+      })
+    );
+    rulesCreated += 1;
+  }
+
+  const hasCloudRule = existingRules.some(
+    (r) => r.published && r.kind === 'cloud' && ruleTargetsTenant(r, domain, isPrimary)
+  );
+  if (!hasCloudRule) {
+    await params.adapters.saveRule(
+      buildStarterSignatureRule({
+        kind: 'cloud',
+        tenantName: syncedTenant.name,
+        primaryDomain: domain,
+        priority: getNextRulePriority(existingRules, 'cloud', isPrimary),
+        isPrimaryTenant: isPrimary,
+        html: tplHtml,
+        plainText: tplPlain,
+        author,
+      })
+    );
+    rulesCreated += 1;
+  }
+
+  const nowIso = new Date().toISOString();
+  const updatedTenant: Tenant = {
+    ...syncedTenant,
+    signatureMode: syncedTenant.signatureMode || 'combo',
+    outlookAddin: {
+      ...syncedTenant.outlookAddin,
+      disableNativeSignatures: true,
+      allowPreferredSignature: true,
+      matchFromAddress: true,
+      mobileEnabled: true,
+    },
+    m365Provisioning: {
+      msTenantId: syncedTenant.msTenantId || conn?.msTenantId,
+      oauthConnected: Boolean(conn?.accessToken || syncedTenant.m365Provisioning?.oauthConnected),
+      directorySynced: syncRes.mode !== 'local-cache',
+      defaultRulesProvisioned: true,
+      addinVerifiedLive: Boolean(syncedTenant.m365Provisioning?.addinVerifiedLive),
+      lastAddinHeartbeatAt: syncedTenant.m365Provisioning?.lastAddinHeartbeatAt ?? null,
+      lastAddinSenderEmail: syncedTenant.m365Provisioning?.lastAddinSenderEmail ?? null,
+      lastProvisionedAt: nowIso,
+      deployedVersion: '1.0.1.0',
+    },
+  };
+  await params.adapters.saveTenant(updatedTenant);
+
+  return {
+    tenant: updatedTenant,
+    syncedUsers: syncRes.syncedUsers,
+    groupsSynced: syncRes.groupsSynced,
+    rulesCreated,
+    message: `Provisioned ${updatedTenant.name} (${domain}): synced ${syncRes.syncedUsers} user(s), ${rulesCreated} new starter rule(s) created.`,
+  };
+}
+
+export function renderPowershellAddinDeployScript(params: {
+  baseUrl: string;
+  organizationDomain: string;
+  tenantName: string;
+}): string {
+  const cleanBase = params.baseUrl.replace(/\/$/, '');
+  const manifestUrl = `${cleanBase}/outlook-addin/manifest.xml`;
+  const productId = '8e2f6e1a-5d22-4f9c-b2c1-991a8f347701';
+  return `<#
+.SYNOPSIS
+  Automated ZedTwo Signatures Add-in Deployment for ${params.tenantName} (${params.organizationDomain})
+.DESCRIPTION
+  Installs or updates ZedTwo Signatures Add-in (Product ID ${productId}) across all Exchange Online
+  mailboxes in ${params.organizationDomain} using the live Cloudflare-hosted manifest URL:
+  ${manifestUrl}
+  Once installed, all rule, template, and script edits deploy automatically with zero re-runs.
+#>
+
+$ErrorActionPreference = "Stop"
+
+if (-not (Get-Module -ListAvailable -Name ExchangeOnlineManagement)) {
+  Write-Host "Installing ExchangeOnlineManagement module..." -ForegroundColor Cyan
+  Install-Module -Name ExchangeOnlineManagement -Scope CurrentUser -Force
+}
+
+Import-Module ExchangeOnlineManagement
+Write-Host "Connecting to Exchange Online for ${params.organizationDomain}..." -ForegroundColor Cyan
+Connect-ExchangeOnline -Organization "${params.organizationDomain}" -ShowBanner:$false
+
+$manifestUrl = "${manifestUrl}"
+$productId = "${productId}"
+
+$existing = Get-App -OrganizationApp | Where-Object { $_.AppId -eq $productId }
+if ($existing) {
+  Write-Host "Updating existing ZedTwo Signatures Add-in ($($existing.AppVersion))..." -ForegroundColor Yellow
+  Remove-App -Identity $existing.Identity -Confirm:$false
+}
+
+Write-Host "Deploying ZedTwo Signatures Add-in for Everyone..." -ForegroundColor Green
+New-App -OrganizationApp -ProvidedTo Everyone -DefaultStateForUser Enabled -Url $manifestUrl
+
+Get-App -OrganizationApp | Where-Object { $_.AppId -eq $productId } | Format-List DisplayName, AppId, AppVersion, Enabled, DefaultStateForUser
+Write-Host "Done! Outlook Web and New Outlook automatically fetch live signatures from ${cleanBase}." -ForegroundColor Green
+`;
+}
+
 export async function startMicrosoftOAuthLogin(params: {
   config: MicrosoftOAuthConfig;
   tenantId: string;
@@ -741,12 +1068,22 @@ export async function startMicrosoftOAuthLogin(params: {
   forwardedHost?: string | null;
   returnTo?: string | null;
   loginHint?: string;
+  authority?: 'tenant' | 'organizations';
+  onboardNewClient?: boolean;
   saveState: (record: OAuthStateRecord) => Promise<void> | void;
-}): Promise<{ authorizeUrl: string; redirectUri: string; state: string }> {
-  const msTenantId = (params.config.tenantId || '').trim();
+}): Promise<{ authorizeUrl: string; redirectUri: string; state: string; authority: 'tenant' | 'organizations' }> {
   const clientId = (params.config.clientId || '').trim();
+  const authorityMode: 'tenant' | 'organizations' =
+    params.onboardNewClient || params.authority === 'organizations' || !params.config.tenantId?.trim()
+      ? 'organizations'
+      : 'tenant';
+  const msTenantId =
+    authorityMode === 'organizations'
+      ? 'organizations'
+      : (params.config.tenantId || '').trim();
+
   if (!msTenantId || !clientId) {
-    throw new Error('Microsoft 365 OAuth is not configured (missing MS_TENANT_ID or MS_CLIENT_ID).');
+    throw new Error('Microsoft 365 OAuth is not configured (missing MS_CLIENT_ID).');
   }
 
   const origin = resolveOAuthOrigin({
@@ -767,6 +1104,8 @@ export async function startMicrosoftOAuthLogin(params: {
     redirectUri,
     returnTo: sanitizeReturnTo(params.returnTo),
     createdAt: new Date().toISOString(),
+    onboardNewClient: Boolean(params.onboardNewClient),
+    authority: authorityMode,
   });
 
   const authorizeUrl = buildMicrosoftAuthorizeUrl({
@@ -778,7 +1117,7 @@ export async function startMicrosoftOAuthLogin(params: {
     loginHint: params.loginHint,
   });
 
-  return { authorizeUrl, redirectUri, state };
+  return { authorizeUrl, redirectUri, state, authority: authorityMode };
 }
 
 export async function completeMicrosoftOAuthCallback(params: {
@@ -787,20 +1126,25 @@ export async function completeMicrosoftOAuthCallback(params: {
   state: string;
   consumeState: (state: string) => Promise<OAuthStateRecord | null> | OAuthStateRecord | null;
   getTenantById: (id: string) => Promise<Tenant | null> | Tenant | null;
-  adapters: SyncStorageAdapters;
+  adapters: ProvisioningAdapters;
 }): Promise<{
   returnTo: string;
   tenantId: string;
   accountEmail: string;
   organizationName: string | null;
   syncedUsers: number;
+  rulesCreated: number;
+  createdNewTenant: boolean;
 }> {
   const stored = await params.consumeState(params.state);
   if (!stored) {
     throw new Error('Invalid or expired OAuth state. Please try connecting Microsoft 365 again.');
   }
 
-  const msTenantId = (params.config.tenantId || '').trim();
+  const msTenantId =
+    stored.authority === 'organizations'
+      ? 'organizations'
+      : (params.config.tenantId || 'organizations').trim();
   const clientId = (params.config.clientId || '').trim();
   const clientSecret = (params.config.clientSecret || '').trim();
   if (!msTenantId || !clientId) {
@@ -830,13 +1174,84 @@ export async function completeMicrosoftOAuthCallback(params: {
   const accountName = me?.displayName || String(claims?.name || accountEmail || 'Microsoft 365 User');
   const accountObjectId = me?.id || String(claims?.oid || '');
   const resolvedMsTenantId = String(claims?.tid || msTenantId);
+  const resolvedDomain = (org.primaryDomain || accountEmail.split('@')[1] || '').trim().toLowerCase();
 
+  const existingTenants = await params.adapters.listTenants();
+  let targetTenant =
+    existingTenants.find((t) => t.msTenantId && t.msTenantId === resolvedMsTenantId) ||
+    existingTenants.find(
+      (t) => resolvedDomain && t.primaryDomain.toLowerCase() === resolvedDomain
+    ) ||
+    null;
+
+  let createdNewTenant = false;
+  if (!targetTenant && stored.onboardNewClient) {
+    const firstSeeded = existingTenants[0];
+    const newTenantId = `tenant-${resolvedMsTenantId.slice(0, 8)}`;
+    targetTenant = {
+      id: newTenantId,
+      name: org.organizationName || resolvedDomain || 'Microsoft 365 Organization',
+      primaryDomain: resolvedDomain || 'microsoft365.local',
+      msTenantId: resolvedMsTenantId,
+      region: firstSeeded?.region || 'US East (Virginia)',
+      plan: 'Enterprise Annual',
+      subscriptionStatus: 'Active',
+      licensesTotal: 100,
+      licensesUsed: 1,
+      signatureMode: 'combo',
+      autoresponderEnabled: true,
+      surveysEnabled: true,
+      sentItemsUpdateEnabled: true,
+      lastEntraSyncAt: new Date().toISOString(),
+      outlookAddin: {
+        mobileEnabled: true,
+        disableNativeSignatures: true,
+        matchFromAddress: true,
+        allowPreferredSignature: true,
+        allowSwitchCloudOutlook: true,
+        hideUserInfoLink: false,
+        composeNotifications: true,
+      },
+      smtp: {
+        enabled: false,
+        host: 'smtp.mailprovider.example',
+        port: 587,
+        secure: false,
+        user: '',
+        pass: '',
+        fromName: org.organizationName || resolvedDomain || 'Mail Gateway',
+        fromEmail: resolvedDomain ? `signatures@${resolvedDomain}` : 'signatures@example.com',
+      },
+      m365Provisioning: {
+        msTenantId: resolvedMsTenantId,
+        oauthConnected: true,
+        directorySynced: false,
+        defaultRulesProvisioned: false,
+        addinVerifiedLive: false,
+        lastAddinHeartbeatAt: null,
+        lastAddinSenderEmail: null,
+        lastProvisionedAt: null,
+        deployedVersion: '1.0.1.0',
+      },
+    };
+    await params.adapters.saveTenant(targetTenant);
+    createdNewTenant = true;
+  } else if (!targetTenant) {
+    targetTenant = (await params.getTenantById(stored.tenantId)) ?? existingTenants[0] ?? null;
+  }
+
+  if (targetTenant && !targetTenant.msTenantId) {
+    targetTenant = { ...targetTenant, msTenantId: resolvedMsTenantId };
+    await params.adapters.saveTenant(targetTenant);
+  }
+
+  const finalTenantId = targetTenant?.id || stored.tenantId;
   const conn: OAuthConnectionRecord = {
-    tenantId: stored.tenantId,
+    tenantId: finalTenantId,
     provider: 'microsoft',
     msTenantId: resolvedMsTenantId,
     organizationName: org.organizationName,
-    primaryDomain: org.primaryDomain,
+    primaryDomain: resolvedDomain,
     accountObjectId,
     accountName,
     accountEmail,
@@ -852,29 +1267,140 @@ export async function completeMicrosoftOAuthCallback(params: {
   await params.adapters.saveConnection(conn);
 
   let syncedUsers = 0;
+  let rulesCreated = 0;
   let organizationName: string | null = org.organizationName || null;
-  const tenant = await params.getTenantById(stored.tenantId);
-  if (tenant) {
+  if (targetTenant) {
     try {
-      const syncRes = await performMicrosoftDirectorySync({
+      const provRes = await provisionMicrosoft365Tenant({
         config: params.config,
-        tenant,
-        adapters: params.adapters,
+        tenant: targetTenant,
+        adapters: {
+          ...params.adapters,
+          getConnection: () => params.adapters.getConnection(),
+          saveConnection: (c) => params.adapters.saveConnection(c),
+        },
+        adminEmail: accountEmail,
+        adminName: accountName,
+        isPrimaryTenant: existingTenants[0]?.id === targetTenant.id && !createdNewTenant,
         preferAppOnly: false,
       });
-      syncedUsers = syncRes.syncedUsers;
-      organizationName = syncRes.organizationName || organizationName;
+      syncedUsers = provRes.syncedUsers;
+      rulesCreated = provRes.rulesCreated;
+      organizationName = provRes.tenant.name || organizationName;
     } catch (syncErr) {
-      const msg = syncErr instanceof Error ? syncErr.message : 'Initial directory sync warning';
+      const msg = syncErr instanceof Error ? syncErr.message : 'Initial provisioning warning';
       await params.adapters.saveConnection({ ...conn, lastError: msg });
     }
   }
 
   return {
     returnTo: stored.returnTo,
-    tenantId: stored.tenantId,
+    tenantId: finalTenantId,
     accountEmail,
     organizationName,
     syncedUsers,
+    rulesCreated,
+    createdNewTenant,
+  };
+}
+
+export interface ProvisioningCheckItem {
+  id: string;
+  label: string;
+  ok: boolean;
+  detail: string;
+}
+
+export async function verifyMicrosoftTenantSetup(params: {
+  config: MicrosoftOAuthConfig;
+  tenant: Tenant;
+  connection: OAuthConnectionRecord | null;
+  rules: SignatureRule[];
+  users: DirectoryUser[];
+  conditionals: ConditionalPlaceholder[];
+  baseUrl: string;
+}): Promise<{
+  ok: boolean;
+  tenant: Tenant;
+  checks: ProvisioningCheckItem[];
+  addinManifestUrl: string;
+  sampleComposeMatch: { matched: boolean; ruleName: string | null; testedEmail: string };
+}> {
+  const cleanBase = params.baseUrl.replace(/\/$/, '');
+  const domain = params.tenant.primaryDomain.toLowerCase();
+  const domainUsers = params.users.filter((u) => u.email.toLowerCase().endsWith(`@${domain}`));
+  const sampleEmail = domainUsers[0]?.email || params.connection?.accountEmail || params.users[0]?.email || `user@${domain}`;
+
+  const composeEval = await resolveClientComposeSignature(
+    {
+      fromEmail: sampleEmail,
+      toEmails: [],
+      isReply: false,
+      baseUrl: cleanBase,
+    },
+    {
+      tenant: params.tenant,
+      rules: params.rules,
+      users: params.users,
+      conditionals: params.conditionals,
+    }
+  );
+
+  const hasOAuth = Boolean(params.connection?.accessToken || canSyncWithClientCredentials(params.config));
+  const hasUsers = domainUsers.length > 0 || Boolean(params.tenant.m365Provisioning?.directorySynced);
+  const hasClientRules = composeEval.insert;
+  const hasHeartbeat = Boolean(params.tenant.m365Provisioning?.addinVerifiedLive);
+
+  const checks: ProvisioningCheckItem[] = [
+    {
+      id: 'oauth',
+      label: 'Microsoft 365 OAuth & Graph Permissions',
+      ok: hasOAuth,
+      detail: params.connection?.accountEmail
+        ? `Authenticated as ${params.connection.accountEmail} (${params.connection.msTenantId})`
+        : hasOAuth
+          ? 'App-only credentials active; connect an admin account to enable delegated Mail.Send'
+          : 'Not connected yet — click Onboard / Connect Microsoft 365',
+    },
+    {
+      id: 'directory',
+      label: `Directory Users Synced (@${domain})`,
+      ok: hasUsers,
+      detail: `${domainUsers.length} user(s) in @${domain} (${params.users.length} total cached)`,
+    },
+    {
+      id: 'rules',
+      label: 'Published Client Compose Signature Rule',
+      ok: hasClientRules,
+      detail: hasClientRules
+        ? `Matched "${composeEval.ruleName}" for ${sampleEmail}`
+        : composeEval.reason || 'No active client-side rule matched',
+    },
+    {
+      id: 'auto_sync',
+      label: 'Live Signature & Rule Auto-Deployment',
+      ok: true,
+      detail: 'All rule, template, and runtime changes sync immediately on next compose (no XML re-upload needed).',
+    },
+    {
+      id: 'addin_install',
+      label: 'Outlook Add-in Client Activation Heartbeat',
+      ok: hasHeartbeat,
+      detail: hasHeartbeat
+        ? `Live activation recorded (${params.tenant.m365Provisioning?.lastAddinSenderEmail || sampleEmail} at ${params.tenant.m365Provisioning?.lastAddinHeartbeatAt})`
+        : 'Pending first Outlook compose event (deploy once via M365 Integrated Apps, AppSource, or the 1-command PowerShell script)',
+    },
+  ];
+
+  return {
+    ok: hasOAuth && hasUsers && hasClientRules,
+    tenant: params.tenant,
+    checks,
+    addinManifestUrl: `${cleanBase}/outlook-addin/manifest.xml`,
+    sampleComposeMatch: {
+      matched: composeEval.insert,
+      ruleName: composeEval.ruleName,
+      testedEmail: sampleEmail,
+    },
   };
 }
