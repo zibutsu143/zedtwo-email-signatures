@@ -646,22 +646,22 @@ export function renderOutlookTaskpaneHtml(baseUrl: string, isPreview = false): s
   ${officeHeadScript}
   <style>
     :root { color-scheme: dark; }
-    body { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; margin: 0; background: #080b11; color: #f8fafc; }
-    header { background: #0d121b; color: #f8fafc; padding: 12px 14px; border-bottom: 1px solid #232d3f; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .brand { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; color: #f8fafc; white-space: nowrap; }
-    .brand-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 999px; background: #3b82f6; box-shadow: 0 0 8px rgba(59,130,246,0.75); }
-    .badge { font-size: 10.5px; font-weight: 600; color: #93c5fd; background: rgba(37,99,235,0.16); border: 1px solid rgba(59,130,246,0.35); padding: 3px 8px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
+    body { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; margin: 0; background: #17184B; color: #FFFFFB; }
+    header { background: #12143D; color: #FFFFFB; padding: 12px 14px; border-bottom: 1px solid #3D4F69; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .brand { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; color: #FFFFFB; white-space: nowrap; }
+    .brand-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 999px; background: #33A6B8; box-shadow: 0 0 8px rgba(51,166,184,0.75); }
+    .badge { font-size: 10.5px; font-weight: 600; color: #5EC4D4; background: #232B45; border: 1px solid rgba(51,166,184,0.55); padding: 3px 8px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
     .wrap { padding: 14px; }
-    .card { background: #131a26; border: 1px solid #232d3f; border-radius: 10px; padding: 14px; margin-bottom: 12px; }
-    label { display: block; font-size: 11px; font-weight: 600; color: #cbd5e1; margin-bottom: 5px; }
+    .card { background: #2B374B; border: 1px solid #3D4F69; border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+    label { display: block; font-size: 11px; font-weight: 600; color: #E6ECEE; margin-bottom: 5px; }
     select, input, button { font-family: inherit; }
-    select, input { width: 100%; padding: 8px 10px; background: #080b11; color: #f8fafc; border: 1px solid #313f59; border-radius: 7px; font-size: 13px; box-sizing: border-box; margin-bottom: 12px; }
-    select:focus, input:focus, button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
-    .preview { border: 1px solid #313f59; padding: 12px; border-radius: 8px; background: #ffffff; color: #111827; overflow-x: auto; font-size: 13px; }
-    .btn { background: #2563eb; color: #ffffff; border: 1px solid #3b82f6; border-radius: 7px; padding: 10px 12px; font-weight: 600; cursor: pointer; width: 100%; font-size: 13px; transition: background 0.15s; }
-    .btn:hover { background: #1d4ed8; }
+    select, input { width: 100%; padding: 8px 10px; background: #141742; color: #FFFFFB; border: 1px solid #80989B; border-radius: 7px; font-size: 13px; box-sizing: border-box; margin-bottom: 12px; }
+    select:focus, input:focus, button:focus-visible { outline: 2px solid #33A6B8; outline-offset: 1px; }
+    .preview { border: 1px solid #80989B; padding: 12px; border-radius: 8px; background: #ffffff; color: #111827; overflow-x: auto; font-size: 13px; }
+    .btn { background: #2792C3; color: #17184B; border: 1px solid #33A6B8; border-radius: 7px; padding: 10px 12px; font-weight: 700; cursor: pointer; width: 100%; font-size: 13px; transition: background 0.15s; }
+    .btn:hover { background: #33A6B8; }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .status { font-size: 12px; color: #60a5fa; margin-top: 8px; min-height: 16px; }
+    .status { font-size: 12px; color: #5EC4D4; margin-top: 8px; min-height: 16px; }
   </style>
 </head>
 <body>

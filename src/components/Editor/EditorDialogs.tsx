@@ -33,17 +33,17 @@ export const EmailPreviewModal: React.FC<{
 
   return (
     <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
-      <div className="bg-[#131a26] border border-[#313f59] rounded-xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col text-slate-100">
-        <div className="px-6 py-4 bg-[#0d121b] border-b border-[#232d3f] rounded-t-xl flex items-center justify-between">
-          <h3 className="text-base font-bold text-white">Email preview</h3>
-          <button type="button" onClick={onClose} aria-label="Close Email preview" className="text-slate-400 hover:text-white cursor-pointer p-1">
+      <div className="bg-[#2B374B] border border-[#80989B]/70 rounded-xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col text-[#FFFFFB]">
+        <div className="px-6 py-4 bg-[#12143D] border-b border-[#3D4F69] rounded-t-xl flex items-center justify-between">
+          <h3 className="text-base font-bold text-[#FFFFFB]">Email preview</h3>
+          <button type="button" onClick={onClose} aria-label="Close Email preview" className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer p-1">
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         <div className="p-6 flex-1 min-h-0 flex flex-col space-y-4 overflow-y-auto">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-semibold text-slate-300">Sender:</span>
+            <span className="font-semibold text-[#E6ECEE]">Sender:</span>
             <select
               value={senderEmail}
               onChange={(e) => setSenderEmail(e.target.value)}
@@ -64,15 +64,15 @@ export const EmailPreviewModal: React.FC<{
             </button>
           </div>
 
-          <div className="border border-[#313f59] rounded-xl flex-1 flex flex-col overflow-hidden bg-[#0d121b]">
-            <div className="flex border-b border-[#232d3f] bg-[#0d121b] text-xs font-semibold">
+          <div className="border border-[#80989B]/70 rounded-xl flex-1 flex flex-col overflow-hidden bg-[#12143D]">
+            <div className="flex border-b border-[#3D4F69] bg-[#12143D] text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setTab('html')}
                 className={`flex-1 py-2.5 cursor-pointer ${
                   tab === 'html'
-                    ? 'bg-blue-600/20 text-blue-300 border-b-2 border-blue-500'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#2792C3]/22 text-[#5EC4D4] border-b-2 border-[#33A6B8]'
+                    : 'text-[#98AEB1] hover:text-[#FFFFFB]'
                 }`}
               >
                 HTML
@@ -82,8 +82,8 @@ export const EmailPreviewModal: React.FC<{
                 onClick={() => setTab('plain')}
                 className={`flex-1 py-2.5 cursor-pointer ${
                   tab === 'plain'
-                    ? 'bg-blue-600/20 text-blue-300 border-b-2 border-blue-500'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#2792C3]/22 text-[#5EC4D4] border-b-2 border-[#33A6B8]'
+                    : 'text-[#98AEB1] hover:text-[#FFFFFB]'
                 }`}
               >
                 Plain text
@@ -103,14 +103,14 @@ export const EmailPreviewModal: React.FC<{
                 </div>
               </div>
             ) : (
-              <pre className="p-5 bg-[#090d14] overflow-auto flex-1 whitespace-pre-wrap font-mono text-xs text-slate-200">
+              <pre className="p-5 bg-[#141742] overflow-auto flex-1 whitespace-pre-wrap font-mono text-xs text-[#E6ECEE]">
                 {`Hi!\n\nThis section mimics a new message in an email thread.\n\nBest regards,\n\n${renderedPlain}`}
               </pre>
             )}
           </div>
         </div>
 
-        <div className="px-6 py-3 bg-[#0d121b] border-t border-[#232d3f] rounded-b-xl flex justify-end">
+        <div className="px-6 py-3 bg-[#12143D] border-t border-[#3D4F69] rounded-b-xl flex justify-end">
           <button
             type="button"
             onClick={onClose}
@@ -142,14 +142,14 @@ export const HtmlSourceModal: React.FC<{
 
   return (
     <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
-      <div className="bg-[#131a26] border border-[#313f59] rounded-xl shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden text-slate-100">
-        <div className="bg-[#0d121b] border-b border-[#232d3f] text-white px-4 py-3 flex items-center justify-between">
+      <div className="bg-[#2B374B] border border-[#80989B]/70 rounded-xl shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden text-[#FFFFFB]">
+        <div className="bg-[#12143D] border-b border-[#3D4F69] text-[#FFFFFB] px-4 py-3 flex items-center justify-between">
           <span className="text-sm font-bold">HTML source code editor</span>
-          <button type="button" onClick={onClose} aria-label="Close HTML source editor" className="text-slate-400 hover:text-white cursor-pointer p-1">
+          <button type="button" onClick={onClose} aria-label="Close HTML source editor" className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer p-1">
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
-        <div className="px-4 py-2.5 bg-[#0d121b]/70 border-b border-[#232d3f] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="px-4 py-2.5 bg-[#12143D]/70 border-b border-[#3D4F69] flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -180,16 +180,16 @@ export const HtmlSourceModal: React.FC<{
             >
               <Search className="w-3.5 h-3.5" aria-hidden="true" /> Find
             </button>
-            {matchMsg && <span className="text-blue-300 font-medium">{matchMsg}</span>}
+            {matchMsg && <span className="text-[#5EC4D4] font-medium">{matchMsg}</span>}
           </div>
         </div>
         <textarea
           value={code}
           onChange={(e) => setCode(e.target.value)}
           spellCheck={false}
-          className="flex-1 p-4 font-mono text-xs bg-[#080b11] text-slate-200 focus:outline-none resize-none leading-relaxed"
+          className="flex-1 p-4 font-mono text-xs bg-[#141742] text-[#E6ECEE] focus:outline-none resize-none leading-relaxed"
         />
-        <div className="px-5 py-3 border-t border-[#232d3f] flex justify-end gap-2 bg-[#0d121b]">
+        <div className="px-5 py-3 border-t border-[#3D4F69] flex justify-end gap-2 bg-[#12143D]">
           <button type="button" onClick={onClose} className="zt-btn-secondary">
             CANCEL
           </button>
@@ -233,24 +233,24 @@ export const InsertPictureModal: React.FC<{
 
   return (
     <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
-      <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-4 text-xs text-slate-100">
+      <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-4 text-xs text-[#FFFFFB]">
         <div className="flex items-center justify-between">
-          <h4 className="font-bold text-base text-white">Insert picture</h4>
-          <button type="button" onClick={onClose} aria-label="Close Insert picture" className="text-slate-400 hover:text-white cursor-pointer p-1">
+          <h4 className="font-bold text-base text-[#FFFFFB]">Insert picture</h4>
+          <button type="button" onClick={onClose} aria-label="Close Insert picture" className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer p-1">
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
         <div className="space-y-3">
-          <label className="flex items-start gap-2.5 cursor-pointer rounded-lg border border-[#232d3f] bg-[#0d121b] p-3">
+          <label className="flex items-start gap-2.5 cursor-pointer rounded-lg border border-[#3D4F69] bg-[#12143D] p-3">
             <input
               type="radio"
               checked={sourceType === 'embedded'}
               onChange={() => setSourceType('embedded')}
-              className="accent-blue-600 mt-0.5"
+              className="accent-[#2792C3] mt-0.5"
             />
             <div className="min-w-0">
-              <div className="font-semibold text-white">Embedded picture</div>
-              <div className="text-slate-400 mt-0.5">
+              <div className="font-semibold text-[#FFFFFB]">Embedded picture</div>
+              <div className="text-[#98AEB1] mt-0.5">
                 Automatically CID-embedded so recipients never have to click &quot;download pictures&quot;.
               </div>
               {sourceType === 'embedded' && (
@@ -258,20 +258,20 @@ export const InsertPictureModal: React.FC<{
                   type="file"
                   accept="image/*"
                   onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
-                  className="mt-2 block text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:bg-blue-600 file:text-white file:text-xs file:font-semibold"
+                  className="mt-2 block text-[11px] text-[#E6ECEE] file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:bg-[#2792C3] file:text-[#17184B] file:text-xs file:font-bold"
                 />
               )}
             </div>
           </label>
-          <label className="flex items-start gap-2.5 cursor-pointer rounded-lg border border-[#232d3f] bg-[#0d121b] p-3">
+          <label className="flex items-start gap-2.5 cursor-pointer rounded-lg border border-[#3D4F69] bg-[#12143D] p-3">
             <input
               type="radio"
               checked={sourceType === 'online'}
               onChange={() => setSourceType('online')}
-              className="accent-blue-600 mt-0.5"
+              className="accent-[#2792C3] mt-0.5"
             />
             <div className="flex-1">
-              <div className="font-semibold text-white">Online picture</div>
+              <div className="font-semibold text-[#FFFFFB]">Online picture</div>
               <input
                 disabled={sourceType !== 'online'}
                 value={onlineUrl}
@@ -283,7 +283,7 @@ export const InsertPictureModal: React.FC<{
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block font-semibold text-slate-300 mb-1">Width (px)</label>
+            <label className="block font-semibold text-[#E6ECEE] mb-1">Width (px)</label>
             <input
               type="number"
               value={width}
@@ -292,7 +292,7 @@ export const InsertPictureModal: React.FC<{
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-300 mb-1">Height (px)</label>
+            <label className="block font-semibold text-[#E6ECEE] mb-1">Height (px)</label>
             <input
               type="number"
               value={height}
@@ -302,7 +302,7 @@ export const InsertPictureModal: React.FC<{
           </div>
         </div>
         <div>
-          <label className="block font-semibold text-slate-300 mb-1">Alternative text</label>
+          <label className="block font-semibold text-[#E6ECEE] mb-1">Alternative text</label>
           <input
             value={alt}
             onChange={(e) => setAlt(e.target.value)}
@@ -387,16 +387,16 @@ export const InsertLinkModal: React.FC<{
 
   return (
     <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
-      <div className="zt-card-elevated shadow-2xl w-full max-w-lg p-5 space-y-3.5 text-xs text-slate-100">
+      <div className="zt-card-elevated shadow-2xl w-full max-w-lg p-5 space-y-3.5 text-xs text-[#FFFFFB]">
         <div className="flex items-center justify-between">
-          <h4 className="font-bold text-base text-white">Insert link</h4>
-          <button type="button" onClick={onClose} aria-label="Close Insert link" className="text-slate-400 hover:text-white cursor-pointer p-1">
+          <h4 className="font-bold text-base text-[#FFFFFB]">Insert link</h4>
+          <button type="button" onClick={onClose} aria-label="Close Insert link" className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer p-1">
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
         <div className="space-y-3">
           <div>
-            <label className="block font-semibold text-slate-300 mb-1">Display text:</label>
+            <label className="block font-semibold text-[#E6ECEE] mb-1">Display text:</label>
             <input
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -405,7 +405,7 @@ export const InsertLinkModal: React.FC<{
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-300 mb-1">URL address:</label>
+            <label className="block font-semibold text-[#E6ECEE] mb-1">URL address:</label>
             <input
               value={url}
               onChange={(e) => setUrl(e.target.value)}
@@ -413,7 +413,7 @@ export const InsertLinkModal: React.FC<{
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-300 mb-1">Tooltip text:</label>
+            <label className="block font-semibold text-[#E6ECEE] mb-1">Tooltip text:</label>
             <input
               value={tooltip}
               onChange={(e) => setTooltip(e.target.value)}
@@ -423,16 +423,16 @@ export const InsertLinkModal: React.FC<{
           <button
             type="button"
             onClick={() => setShowTracking((v) => !v)}
-            className="text-blue-400 hover:text-blue-300 font-semibold hover:underline cursor-pointer"
+            className="text-[#5EC4D4] hover:text-[#FFFFFB] font-semibold hover:underline cursor-pointer"
           >
             {showTracking ? 'Hide email tracking parameters' : 'Add email tracking parameters (UTM)'}
           </button>
 
           {showTracking && (
-            <div className="p-3.5 rounded-xl bg-[#0d121b] border border-[#232d3f] space-y-2.5">
+            <div className="p-3.5 rounded-xl bg-[#12143D] border border-[#3D4F69] space-y-2.5">
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block font-semibold text-slate-300 mb-1">Tracking tool:</label>
+                  <label className="block font-semibold text-[#E6ECEE] mb-1">Tracking tool:</label>
                   <select
                     value={tool}
                     onChange={(e) => setTool(e.target.value as TrackedLink['trackingProvider'])}
@@ -444,7 +444,7 @@ export const InsertLinkModal: React.FC<{
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-300 mb-1">Campaign name:</label>
+                  <label className="block font-semibold text-[#E6ECEE] mb-1">Campaign name:</label>
                   <input
                     value={utmCampaign}
                     onChange={(e) => setUtmCampaign(e.target.value)}
@@ -452,7 +452,7 @@ export const InsertLinkModal: React.FC<{
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-300 mb-1">Campaign source:</label>
+                  <label className="block font-semibold text-[#E6ECEE] mb-1">Campaign source:</label>
                   <input
                     value={utmSource}
                     onChange={(e) => setUtmSource(e.target.value)}
@@ -460,7 +460,7 @@ export const InsertLinkModal: React.FC<{
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-300 mb-1">Campaign medium:</label>
+                  <label className="block font-semibold text-[#E6ECEE] mb-1">Campaign medium:</label>
                   <input
                     value={utmMedium}
                     onChange={(e) => setUtmMedium(e.target.value)}
@@ -468,7 +468,7 @@ export const InsertLinkModal: React.FC<{
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-300 mb-1">Campaign content:</label>
+                  <label className="block font-semibold text-[#E6ECEE] mb-1">Campaign content:</label>
                   <input
                     value={utmContent}
                     onChange={(e) => setUtmContent(e.target.value)}
@@ -476,7 +476,7 @@ export const InsertLinkModal: React.FC<{
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-300 mb-1">Campaign term:</label>
+                  <label className="block font-semibold text-[#E6ECEE] mb-1">Campaign term:</label>
                   <input
                     value={utmTerm}
                     onChange={(e) => setUtmTerm(e.target.value)}
@@ -484,12 +484,12 @@ export const InsertLinkModal: React.FC<{
                   />
                 </div>
               </div>
-              <label className="flex items-center gap-2 cursor-pointer pt-1 text-slate-300">
+              <label className="flex items-center gap-2 cursor-pointer pt-1 text-[#E6ECEE]">
                 <input
                   type="checkbox"
                   checked={trackClicksLocally}
                   onChange={(e) => setTrackClicksLocally(e.target.checked)}
-                  className="accent-blue-600"
+                  className="accent-[#2792C3]"
                 />
                 Also track click counts in Insights (/t/...)
               </label>
@@ -524,15 +524,15 @@ export const InsertSocialModal: React.FC<{
 
   return (
     <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
-      <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-3.5 text-xs text-slate-100">
+      <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-3.5 text-xs text-[#FFFFFB]">
         <div className="flex items-center justify-between">
-          <h4 className="font-bold text-base text-white">Insert social link</h4>
-          <button type="button" onClick={onClose} aria-label="Close Insert social link" className="text-slate-400 hover:text-white cursor-pointer p-1">
+          <h4 className="font-bold text-base text-[#FFFFFB]">Insert social link</h4>
+          <button type="button" onClick={onClose} aria-label="Close Insert social link" className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer p-1">
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
         <div>
-          <label className="block font-semibold text-slate-300 mb-1">Media:</label>
+          <label className="block font-semibold text-[#E6ECEE] mb-1">Media:</label>
           <select
             value={media}
             onChange={(e) => {
@@ -550,7 +550,7 @@ export const InsertSocialModal: React.FC<{
           </select>
         </div>
         <div>
-          <label className="block font-semibold text-slate-300 mb-1">URL (supports {'{Placeholder}'}):</label>
+          <label className="block font-semibold text-[#E6ECEE] mb-1">URL (supports {'{Placeholder}'}):</label>
           <input
             value={url}
             onChange={(e) => setUrl(e.target.value)}
@@ -558,7 +558,7 @@ export const InsertSocialModal: React.FC<{
           />
         </div>
         <div>
-          <label className="block font-semibold text-slate-300 mb-1">Label / Alt text:</label>
+          <label className="block font-semibold text-[#E6ECEE] mb-1">Label / Alt text:</label>
           <input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
@@ -598,15 +598,15 @@ export const InsertMeetingModal: React.FC<{
 
   return (
     <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
-      <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-3.5 text-xs text-slate-100">
+      <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-3.5 text-xs text-[#FFFFFB]">
         <div className="flex items-center justify-between">
-          <h4 className="font-bold text-base text-white">Insert meeting link</h4>
-          <button type="button" onClick={onClose} aria-label="Close Insert meeting link" className="text-slate-400 hover:text-white cursor-pointer p-1">
+          <h4 className="font-bold text-base text-[#FFFFFB]">Insert meeting link</h4>
+          <button type="button" onClick={onClose} aria-label="Close Insert meeting link" className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer p-1">
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
         <div>
-          <label className="block font-semibold text-slate-300 mb-1">Type:</label>
+          <label className="block font-semibold text-[#E6ECEE] mb-1">Type:</label>
           <select
             value={type}
             onChange={(e) => {
@@ -628,7 +628,7 @@ export const InsertMeetingModal: React.FC<{
           </select>
         </div>
         <div>
-          <label className="block font-semibold text-slate-300 mb-1">Meeting URL:</label>
+          <label className="block font-semibold text-[#E6ECEE] mb-1">Meeting URL:</label>
           <input
             value={url}
             onChange={(e) => setUrl(e.target.value)}
@@ -636,7 +636,7 @@ export const InsertMeetingModal: React.FC<{
           />
         </div>
         <div>
-          <label className="block font-semibold text-slate-300 mb-1">Button / Link text:</label>
+          <label className="block font-semibold text-[#E6ECEE] mb-1">Button / Link text:</label>
           <input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
@@ -705,19 +705,19 @@ export const InsertSurveyModal: React.FC<{
 
   return (
     <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
-      <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-3.5 text-xs text-slate-100">
+      <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-3.5 text-xs text-[#FFFFFB]">
         <div className="flex items-center justify-between">
-          <h4 className="font-bold text-base text-white">Insert one-click survey</h4>
-          <button type="button" onClick={onClose} aria-label="Close Insert survey" className="text-slate-400 hover:text-white cursor-pointer p-1">
+          <h4 className="font-bold text-base text-[#FFFFFB]">Insert one-click survey</h4>
+          <button type="button" onClick={onClose} aria-label="Close Insert survey" className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer p-1">
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
         {surveys.length === 0 ? (
-          <p className="text-slate-400">No surveys created yet. Create one in the Insights app.</p>
+          <p className="text-[#98AEB1]">No surveys created yet. Create one in the Insights app.</p>
         ) : (
           <>
             <div>
-              <label className="block font-semibold text-slate-300 mb-1">Select CSAT survey:</label>
+              <label className="block font-semibold text-[#E6ECEE] mb-1">Select CSAT survey:</label>
               <select
                 value={selectedId}
                 onChange={(e) => setSelectedId(e.target.value)}
@@ -732,7 +732,7 @@ export const InsertSurveyModal: React.FC<{
             </div>
             {selected && (
               <div
-                className="p-3 border border-[#313f59] rounded-lg bg-white text-gray-900"
+                className="p-3 border border-[#80989B]/70 rounded-lg bg-white text-gray-900"
                 dangerouslySetInnerHTML={{ __html: buildSurveySnippet(selected) }}
               />
             )}
@@ -793,21 +793,21 @@ export const ConditionalManagerModal: React.FC<{
 
   return (
     <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
-      <div className="bg-[#131a26] border border-[#313f59] rounded-xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col text-slate-100">
-        <div className="px-6 py-4 bg-[#0d121b] border-b border-[#232d3f] rounded-t-xl flex items-center justify-between">
+      <div className="bg-[#2B374B] border border-[#80989B]/70 rounded-xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col text-[#FFFFFB]">
+        <div className="px-6 py-4 bg-[#12143D] border-b border-[#3D4F69] rounded-t-xl flex items-center justify-between">
           <div>
-            <h4 className="font-bold text-base text-white">Conditional placeholders manager</h4>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <h4 className="font-bold text-base text-[#FFFFFB]">Conditional placeholders manager</h4>
+            <p className="text-xs text-[#98AEB1] mt-0.5">
               Define dynamic blocks whose output changes per sender attribute (first matching rule wins).
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close Conditional placeholders manager" className="text-slate-400 hover:text-white cursor-pointer p-1">
+          <button type="button" onClick={onClose} aria-label="Close Conditional placeholders manager" className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer p-1">
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         <div className="flex-1 min-h-0 flex overflow-hidden">
-          <div className="w-56 border-r border-[#232d3f] p-3 space-y-2 overflow-y-auto bg-[#0d121b] text-xs shrink-0">
+          <div className="w-56 border-r border-[#3D4F69] p-3 space-y-2 overflow-y-auto bg-[#12143D] text-xs shrink-0">
             <div className="flex gap-1.5">
               <input
                 value={newName}
@@ -832,8 +832,8 @@ export const ConditionalManagerModal: React.FC<{
                 onClick={() => setEditing(structuredClone(c))}
                 className={`w-full text-left px-2.5 py-2 rounded-lg cursor-pointer border transition-colors ${
                   editing?.id === c.id
-                    ? 'bg-blue-600/20 border-blue-500/40 text-blue-300 font-semibold'
-                    : 'border-transparent text-slate-300 hover:bg-[#192233]'
+                    ? 'bg-[#2792C3]/22 border-[#33A6B8]/65 text-[#5EC4D4] font-semibold'
+                    : 'border-transparent text-[#E6ECEE] hover:bg-[#232B45]'
                 }`}
               >
                 {c.name}
@@ -841,15 +841,15 @@ export const ConditionalManagerModal: React.FC<{
             ))}
           </div>
 
-          <div className="flex-1 p-5 overflow-y-auto text-xs space-y-4 bg-[#080b11]/45">
+          <div className="flex-1 p-5 overflow-y-auto text-xs space-y-4 bg-[#17184B]/85">
             {!editing ? (
-              <div className="text-slate-500">Select or create a conditional placeholder on the left.</div>
+              <div className="text-[#98AEB1]">Select or create a conditional placeholder on the left.</div>
             ) : (
               <>
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="font-bold text-sm text-white">{editing.name}</div>
-                    <div className="text-blue-400 font-mono mt-0.5">{`{Conditional:${editing.name}}`}</div>
+                    <div className="font-bold text-sm text-[#FFFFFB]">{editing.name}</div>
+                    <div className="text-[#5EC4D4] font-mono mt-0.5">{`{Conditional:${editing.name}}`}</div>
                   </div>
                   <div className="flex gap-2">
                     <button
@@ -858,7 +858,7 @@ export const ConditionalManagerModal: React.FC<{
                         onInsertToken(`{Conditional:${editing.name}}`);
                         onClose();
                       }}
-                      className="inline-flex items-center px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-semibold cursor-pointer"
+                      className="inline-flex items-center px-3 py-1.5 bg-[#34D399] hover:bg-[#6EE7B7] text-[#17184B] rounded-lg font-bold cursor-pointer"
                     >
                       Insert into Signature
                     </button>
@@ -870,7 +870,7 @@ export const ConditionalManagerModal: React.FC<{
                         await onRefresh();
                       }}
                       aria-label={`Delete ${editing.name}`}
-                      className="p-1.5 text-rose-400 hover:bg-rose-950/60 rounded-lg border border-transparent hover:border-rose-500/35 cursor-pointer"
+                      className="p-1.5 text-[#FCA5A5] hover:bg-[#232B45] rounded-lg border border-transparent hover:border-[#F87171]/60 cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -878,7 +878,7 @@ export const ConditionalManagerModal: React.FC<{
                 </div>
 
                 <div className="space-y-2.5">
-                  <div className="flex items-center justify-between font-semibold text-slate-200">
+                  <div className="flex items-center justify-between font-semibold text-[#E6ECEE]">
                     <span>Ordered Conditions:</span>
                     <button
                       type="button"
@@ -897,13 +897,13 @@ export const ConditionalManagerModal: React.FC<{
                           ],
                         })
                       }
-                      className="text-blue-400 hover:text-blue-300 hover:underline cursor-pointer"
+                      className="text-[#5EC4D4] hover:text-[#FFFFFB] hover:underline cursor-pointer"
                     >
                       + Add branch
                     </button>
                   </div>
                   {editing.branches.map((br, idx) => (
-                    <div key={br.id} className="p-3 border border-[#232d3f] rounded-xl bg-[#131a26] space-y-2">
+                    <div key={br.id} className="p-3 border border-[#3D4F69] rounded-xl bg-[#2B374B] space-y-2">
                       <div className="grid grid-cols-3 gap-2">
                         <select
                           value={br.field}
@@ -964,7 +964,7 @@ export const ConditionalManagerModal: React.FC<{
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-300 mb-1">
+                  <label className="block font-semibold text-[#E6ECEE] mb-1">
                     Default fallback (when no conditions match):
                   </label>
                   <input

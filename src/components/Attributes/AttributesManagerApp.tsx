@@ -72,13 +72,13 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
   };
 
   return (
-    <div className="p-6 max-w-6xl text-[#f8fafc]">
+    <div className="p-6 max-w-6xl text-[#FFFFFB]">
       {activeNav === 'users' && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-[#f8fafc] tracking-tight">Attributes manager &mdash; Cached Directory</h2>
-              <p className="text-xs text-[#94a3b8] mt-0.5">
+              <h2 className="text-lg font-bold text-[#FFFFFB] tracking-tight">Attributes manager &mdash; Cached Directory</h2>
+              <p className="text-xs text-[#98AEB1] mt-0.5">
                 Manage employee attributes, photos, groups, and bulk CSV updates without changing external directories.
               </p>
             </div>
@@ -94,7 +94,7 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
                 download="zedtwo-directory-attributes.csv"
                 className="zt-btn-secondary inline-flex items-center gap-1.5 text-xs px-3 py-2"
               >
-                <Download className="w-3.5 h-3.5 text-[#60a5fa]" aria-hidden="true" /> EXPORT CSV
+                <Download className="w-3.5 h-3.5 text-[#5EC4D4]" aria-hidden="true" /> EXPORT CSV
               </a>
               <button
                 onClick={() => {
@@ -103,13 +103,13 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
                 }}
                 className="zt-btn-secondary inline-flex items-center gap-1.5 text-xs px-3 py-2"
               >
-                <Upload className="w-3.5 h-3.5 text-[#60a5fa]" aria-hidden="true" /> IMPORT CSV
+                <Upload className="w-3.5 h-3.5 text-[#5EC4D4]" aria-hidden="true" /> IMPORT CSV
               </button>
             </div>
           </div>
 
           <div className="relative w-96 max-w-full">
-            <Search className="w-4 h-4 text-[#64748b] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+            <Search className="w-4 h-4 text-[#98AEB1] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -131,27 +131,27 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
                   <th className="py-2.5 px-4 w-24 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#232d3f]">
+              <tbody className="divide-y divide-[#3D4F69]">
                 {filteredUsers.map((u) => (
-                  <tr key={u.id} className="hover:bg-[#192233]/60 transition-colors">
+                  <tr key={u.id} className="hover:bg-[#36455E]/60 transition-colors">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
                         <img
                           src={u.photoUrl}
                           alt={u.displayName}
-                          className="w-9 h-9 rounded-md object-cover border border-[#313f59] shrink-0 bg-[#080b11]"
+                          className="w-9 h-9 rounded-md object-cover border border-[#80989B]/70 shrink-0 bg-[#141742]"
                         />
                         <div className="min-w-0">
-                          <div className="font-semibold text-[#f8fafc] truncate">{u.displayName}</div>
-                          <div className="text-xs text-[#94a3b8] truncate">{u.email}</div>
+                          <div className="font-semibold text-[#FFFFFB] truncate">{u.displayName}</div>
+                          <div className="text-xs text-[#98AEB1] truncate">{u.email}</div>
                         </div>
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      <div className="font-medium text-[#f8fafc]">{u.title || '—'}</div>
-                      <div className="text-xs text-[#94a3b8]">{u.department || '—'}</div>
+                      <div className="font-medium text-[#FFFFFB]">{u.title || '—'}</div>
+                      <div className="text-xs text-[#98AEB1]">{u.department || '—'}</div>
                     </td>
-                    <td className="py-3 px-4 text-xs text-[#cbd5e1] tabular-nums">
+                    <td className="py-3 px-4 text-xs text-[#E6ECEE] tabular-nums">
                       <div>P: {u.phone || '—'}</div>
                       <div>M: {u.mobile || '—'}</div>
                     </td>
@@ -160,20 +160,20 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
                         {u.groups.map((g) => (
                           <span
                             key={g}
-                            className="px-2 py-0.5 rounded bg-[#192233] border border-[#313f59] text-[#cbd5e1] text-[11px] whitespace-nowrap"
+                            className="px-2 py-0.5 rounded bg-[#232B45] border border-[#80989B]/60 text-[#E6ECEE] text-[11px] whitespace-nowrap"
                           >
                             {g}
                           </span>
                         ))}
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-xs text-[#cbd5e1]">
+                    <td className="py-3 px-4 text-xs text-[#E6ECEE]">
                       {[u.city, u.country].filter(Boolean).join(', ') || '—'}
                     </td>
                     <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap">
                       <button
                         onClick={() => setEditingUser(structuredClone(u))}
-                        className="text-[#94a3b8] hover:text-[#60a5fa] cursor-pointer transition-colors"
+                        className="text-[#98AEB1] hover:text-[#5EC4D4] cursor-pointer transition-colors"
                         title="Edit user attributes"
                         aria-label={`Edit ${u.displayName}`}
                       >
@@ -184,7 +184,7 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
                           await api.deleteUser(u.id);
                           await onRefresh();
                         }}
-                        className="text-[#64748b] hover:text-red-400 cursor-pointer transition-colors"
+                        className="text-[#98AEB1] hover:text-[#FCA5A5] cursor-pointer transition-colors"
                         title="Delete user"
                         aria-label={`Delete ${u.displayName}`}
                       >
@@ -202,11 +202,11 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
       {activeNav === 'visibility' && (
         <div className="space-y-5">
           <div>
-            <h2 className="text-lg font-bold text-[#f8fafc] tracking-tight">
+            <h2 className="text-lg font-bold text-[#FFFFFB] tracking-tight">
               Attribute visibility &amp; ZedTwo custom attributes
             </h2>
-            <p className="text-xs text-[#94a3b8] mt-0.5">
-              Control which attributes appear in the <b className="text-[#cbd5e1]">My user info</b> self-service app and whether employees can edit them.
+            <p className="text-xs text-[#98AEB1] mt-0.5">
+              Control which attributes appear in the <b className="text-[#E6ECEE]">My user info</b> self-service app and whether employees can edit them.
             </p>
           </div>
 
@@ -229,7 +229,7 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
             className="flex flex-wrap items-end gap-3 zt-card p-4"
           >
             <div>
-              <label className="block text-[11px] font-semibold text-[#cbd5e1] mb-1">
+              <label className="block text-[11px] font-semibold text-[#E6ECEE] mb-1">
                 Custom Attribute Key
               </label>
               <input
@@ -240,7 +240,7 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#cbd5e1] mb-1">Display Label</label>
+              <label className="block text-[11px] font-semibold text-[#E6ECEE] mb-1">Display Label</label>
               <input
                 value={newAttrLabel}
                 onChange={(e) => setNewAttrLabel(e.target.value)}
@@ -249,7 +249,7 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#cbd5e1] mb-1">Default Value</label>
+              <label className="block text-[11px] font-semibold text-[#E6ECEE] mb-1">Default Value</label>
               <input
                 value={newAttrDefault}
                 onChange={(e) => setNewAttrDefault(e.target.value)}
@@ -276,17 +276,17 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
                   <th className="py-2.5 px-4 text-center">Editable by user</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#232d3f]">
+              <tbody className="divide-y divide-[#3D4F69]">
                 {attributes.map((attr) => (
-                  <tr key={attr.key} className="hover:bg-[#192233]/60 transition-colors">
-                    <td className="py-2.5 px-4 font-medium text-[#f8fafc]">{attr.label}</td>
-                    <td className="py-2.5 px-4 font-mono text-xs text-[#60a5fa]">{attr.placeholderTag}</td>
+                  <tr key={attr.key} className="hover:bg-[#36455E]/60 transition-colors">
+                    <td className="py-2.5 px-4 font-medium text-[#FFFFFB]">{attr.label}</td>
+                    <td className="py-2.5 px-4 font-mono text-xs text-[#5EC4D4]">{attr.placeholderTag}</td>
                     <td className="py-2.5 px-4">
                       <span
                         className={`px-2 py-0.5 rounded text-[11px] font-medium whitespace-nowrap ${
                           attr.source === 'codetwo'
-                            ? 'bg-[#2563eb]/15 border border-[#3b82f6]/30 text-[#93c5fd]'
-                            : 'bg-[#192233] border border-[#313f59] text-[#cbd5e1]'
+                            ? 'bg-[#232B45] border border-[#33A6B8]/60 text-[#5EC4D4]'
+                            : 'bg-[#232B45] border border-[#80989B]/60 text-[#E6ECEE]'
                         }`}
                       >
                         {attr.source === 'codetwo' ? 'ZedTwo custom' : 'Directory'}
@@ -301,7 +301,7 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
                           await onRefresh();
                         }}
                         aria-label={`Visible in My user info for ${attr.label}`}
-                        className="cursor-pointer accent-[#2563eb]"
+                        className="cursor-pointer accent-[#2792C3]"
                       />
                     </td>
                     <td className="py-2.5 px-4 text-center">
@@ -314,7 +314,7 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
                           await onRefresh();
                         }}
                         aria-label={`Editable by user for ${attr.label}`}
-                        className="cursor-pointer accent-[#2563eb] disabled:opacity-40"
+                        className="cursor-pointer accent-[#2792C3] disabled:opacity-40"
                       />
                     </td>
                   </tr>
@@ -329,18 +329,18 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
       {createOpen && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="zt-card-elevated shadow-2xl w-full max-w-lg p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#232d3f] pb-3">
-              <h3 className="font-bold text-base text-[#f8fafc]">Add Directory User</h3>
+            <div className="flex items-center justify-between border-b border-[#3D4F69] pb-3">
+              <h3 className="font-bold text-base text-[#FFFFFB]">Add Directory User</h3>
               <button
                 onClick={() => setCreateOpen(false)}
-                className="text-[#94a3b8] hover:text-white cursor-pointer"
+                className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer"
                 aria-label="Close modal"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
             {createError && (
-              <div className="p-2.5 rounded-lg bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-medium">
+              <div className="p-2.5 rounded-lg bg-[#232B45] border border-[#F87171]/60 text-[#FCA5A5] text-xs font-medium">
                 {createError}
               </div>
             )}
@@ -455,22 +455,22 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
       {editingUser && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="zt-card-elevated shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
-            <div className="px-5 py-3.5 border-b border-[#232d3f] flex items-center justify-between">
-              <h3 className="font-bold text-base text-[#f8fafc]">Edit Attributes &mdash; {editingUser.displayName}</h3>
+            <div className="px-5 py-3.5 border-b border-[#3D4F69] flex items-center justify-between">
+              <h3 className="font-bold text-base text-[#FFFFFB]">Edit Attributes &mdash; {editingUser.displayName}</h3>
               <button
                 onClick={() => setEditingUser(null)}
-                className="text-[#94a3b8] hover:text-white cursor-pointer"
+                className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer"
                 aria-label="Close modal"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
             <div className="p-5 overflow-y-auto grid grid-cols-2 gap-3 text-sm">
-              <div className="col-span-2 flex items-center gap-4 pb-3 border-b border-[#232d3f]">
+              <div className="col-span-2 flex items-center gap-4 pb-3 border-b border-[#3D4F69]">
                 <img
                   src={editingUser.photoUrl}
                   alt={editingUser.displayName}
-                  className="w-14 h-14 rounded-lg object-cover border border-[#313f59] bg-[#080b11]"
+                  className="w-14 h-14 rounded-lg object-cover border border-[#80989B]/70 bg-[#141742]"
                 />
                 <div>
                   <label className="zt-btn-secondary inline-block px-3 py-1.5 text-xs cursor-pointer">
@@ -485,8 +485,8 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
                       }}
                     />
                   </label>
-                  <div className="text-[11px] text-[#94a3b8] mt-1.5">
-                    Used dynamically wherever <code className="font-mono text-[#60a5fa]">{'{Photo}'}</code> appears.
+                  <div className="text-[11px] text-[#98AEB1] mt-1.5">
+                    Used dynamically wherever <code className="font-mono text-[#5EC4D4]">{'{Photo}'}</code> appears.
                   </div>
                 </div>
               </div>
@@ -512,7 +512,7 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
                 ] as const
               ).map(([field, label]) => (
                 <div key={field}>
-                  <label className="block text-[11px] font-semibold text-[#cbd5e1] mb-1">{label}</label>
+                  <label className="block text-[11px] font-semibold text-[#E6ECEE] mb-1">{label}</label>
                   <input
                     value={String(editingUser[field] ?? '')}
                     onChange={(e) => setEditingUser({ ...editingUser, [field]: e.target.value })}
@@ -522,7 +522,7 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
               ))}
 
               <div className="col-span-2">
-                <label className="block text-[11px] font-semibold text-[#cbd5e1] mb-1">
+                <label className="block text-[11px] font-semibold text-[#E6ECEE] mb-1">
                   Groups (comma-separated)
                 </label>
                 <input
@@ -542,7 +542,7 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
 
               {codeTwoAttrs.map((ca) => (
                 <div key={ca.key}>
-                  <label className="block text-[11px] font-semibold text-[#60a5fa] mb-1">
+                  <label className="block text-[11px] font-semibold text-[#5EC4D4] mb-1">
                     {ca.label} ({ca.placeholderTag})
                   </label>
                   <input
@@ -558,7 +558,7 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
                 </div>
               ))}
             </div>
-            <div className="px-5 py-3 border-t border-[#232d3f] flex justify-end gap-2">
+            <div className="px-5 py-3 border-t border-[#3D4F69] flex justify-end gap-2">
               <button
                 onClick={() => setEditingUser(null)}
                 className="zt-btn-secondary px-4 py-1.5 text-xs"
@@ -584,27 +584,27 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
       {importOpen && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="zt-card-elevated shadow-2xl w-full max-w-lg p-5 space-y-3">
-            <div className="flex items-center justify-between border-b border-[#232d3f] pb-3">
-              <h3 className="font-bold text-base text-[#f8fafc]">Bulk Import Attributes from CSV</h3>
+            <div className="flex items-center justify-between border-b border-[#3D4F69] pb-3">
+              <h3 className="font-bold text-base text-[#FFFFFB]">Bulk Import Attributes from CSV</h3>
               <button
                 onClick={() => setImportOpen(false)}
-                className="text-[#94a3b8] hover:text-white cursor-pointer"
+                className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer"
                 aria-label="Close modal"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
-            <p className="text-xs text-[#94a3b8]">
+            <p className="text-xs text-[#98AEB1]">
               Export existing users first to get exact column headers. Use{' '}
-              <code className="px-1 py-0.5 rounded bg-[#080b11] border border-[#232d3f] font-mono text-[#60a5fa]">#empty#</code> to clear a value.
+              <code className="px-1 py-0.5 rounded bg-[#141742] border border-[#3D4F69] font-mono text-[#5EC4D4]">#empty#</code> to clear a value.
             </p>
-            <div className="flex flex-wrap gap-4 text-xs font-medium text-[#cbd5e1]">
+            <div className="flex flex-wrap gap-4 text-xs font-medium text-[#E6ECEE]">
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <input
                   type="radio"
                   checked={importMode === 'selective'}
                   onChange={() => setImportMode('selective')}
-                  className="accent-[#2563eb]"
+                  className="accent-[#2792C3]"
                 />
                 Selective import (skip blank cells)
               </label>
@@ -613,7 +613,7 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
                   type="radio"
                   checked={importMode === 'overwrite'}
                   onChange={() => setImportMode('overwrite')}
-                  className="accent-[#2563eb]"
+                  className="accent-[#2792C3]"
                 />
                 Import &amp; overwrite
               </label>
@@ -626,7 +626,7 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
                 if (!file) return;
                 file.text().then(setCsvText);
               }}
-              className="text-xs text-[#cbd5e1] file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-[#313f59] file:bg-[#192233] file:text-[#f8fafc] file:cursor-pointer hover:file:bg-[#1f2a3e]"
+              className="text-xs text-[#E6ECEE] file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-[#80989B]/60 file:bg-[#232B45] file:text-[#FFFFFB] file:cursor-pointer hover:file:bg-[#36455E]"
             />
             <textarea
               value={csvText}
@@ -635,7 +635,7 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
               placeholder="email,title,phone,ZedTwo.Pronouns&#10;david.johnson@northwind.io,VP Marketing,+1 555 0100,he/him"
               className="zt-input w-full p-2.5 font-mono text-xs"
             />
-            {importFeedback && <div className="text-xs text-emerald-400 font-semibold">{importFeedback}</div>}
+            {importFeedback && <div className="text-xs text-[#6EE7B7] font-semibold">{importFeedback}</div>}
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setImportOpen(false)}

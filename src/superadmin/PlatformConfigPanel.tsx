@@ -135,15 +135,15 @@ export function PlatformConfigPanel({
         onSubmit={handleSaveSettings}
         className="zt-card p-5 space-y-4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#232d3f] pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#3D4F69] pb-3">
           <div>
-            <h3 className="text-sm font-semibold text-[#f8fafc] flex items-center gap-2">
-              <Settings2 className="h-4 w-4 text-[#60a5fa]" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-[#FFFFFB] flex items-center gap-2">
+              <Settings2 className="h-4 w-4 text-[#5EC4D4]" aria-hidden="true" />
               Global Platform Policies &amp; Onboarding Defaults
             </h3>
-            <p className="text-xs text-[#94a3b8] mt-0.5">
+            <p className="text-xs text-[#98AEB1] mt-0.5">
               Enforced across all tenant workers and self-serve M365 sign-ups &bull; Billing Currency:{' '}
-              <span className="text-[#93c5fd] font-semibold">{formSettings.billingCurrency} (Maldivian Rufiyaa)</span>
+              <span className="text-[#5EC4D4] font-semibold">{formSettings.billingCurrency} (Maldivian Rufiyaa)</span>
             </p>
           </div>
           <button
@@ -158,7 +158,7 @@ export function PlatformConfigPanel({
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
           <div>
-            <label className="block text-[#94a3b8] mb-1">Platform Brand Name</label>
+            <label className="block text-[#98AEB1] mb-1">Platform Brand Name</label>
             <input
               value={formSettings.platformName}
               onChange={(e) => setFormSettings({ ...formSettings, platformName: e.target.value })}
@@ -166,7 +166,7 @@ export function PlatformConfigPanel({
             />
           </div>
           <div>
-            <label className="block text-[#94a3b8] mb-1">Support Email</label>
+            <label className="block text-[#98AEB1] mb-1">Support Email</label>
             <input
               value={formSettings.supportEmail}
               onChange={(e) => setFormSettings({ ...formSettings, supportEmail: e.target.value })}
@@ -174,7 +174,7 @@ export function PlatformConfigPanel({
             />
           </div>
           <div>
-            <label className="block text-[#94a3b8] mb-1">Self-Serve Max Seats Cap</label>
+            <label className="block text-[#98AEB1] mb-1">Self-Serve Max Seats Cap</label>
             <input
               type="number"
               min={1}
@@ -186,7 +186,7 @@ export function PlatformConfigPanel({
             />
           </div>
           <div>
-            <label className="block text-[#94a3b8] mb-1">Default Trial Length (Days)</label>
+            <label className="block text-[#98AEB1] mb-1">Default Trial Length (Days)</label>
             <input
               type="number"
               min={0}
@@ -198,7 +198,7 @@ export function PlatformConfigPanel({
             />
           </div>
           <div>
-            <label className="block text-[#94a3b8] mb-1">Default Trial Seats</label>
+            <label className="block text-[#98AEB1] mb-1">Default Trial Seats</label>
             <input
               type="number"
               min={1}
@@ -213,7 +213,7 @@ export function PlatformConfigPanel({
             />
           </div>
           <div>
-            <label className="block text-[#94a3b8] mb-1">Maintenance Banner (optional)</label>
+            <label className="block text-[#98AEB1] mb-1">Maintenance Banner (optional)</label>
             <input
               value={formSettings.maintenanceBanner}
               onChange={(e) =>
@@ -226,48 +226,48 @@ export function PlatformConfigPanel({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-1">
-          <label className="flex items-start gap-2.5 rounded-lg border border-[#232d3f] bg-[#080b11] p-3 cursor-pointer hover:border-[#313f59] transition-colors">
+          <label className="flex items-start gap-2.5 rounded-lg border border-[#3D4F69] bg-[#141742] p-3 cursor-pointer hover:border-[#80989B] transition-colors">
             <input
               type="checkbox"
               checked={formSettings.allowSelfServeSignup}
               onChange={(e) =>
                 setFormSettings({ ...formSettings, allowSelfServeSignup: e.target.checked })
               }
-              className="accent-[#2563eb] mt-0.5"
+              className="accent-[#2792C3] mt-0.5"
             />
             <div>
-              <div className="font-medium text-[#e2e8f0]">Allow Self-Serve Sign-ups</div>
-              <div className="text-[11px] text-[#64748b]">
-                When disabled, `/api/billing/signup-intent` returns 403.
+              <div className="font-medium text-[#FFFFFB]">Allow Self-Serve Sign-ups</div>
+              <div className="text-[11px] text-[#98AEB1]">
+                When disabled, <code className="font-mono text-[#5EC4D4]">/api/billing/signup-intent</code> returns 403.
               </div>
             </div>
           </label>
-          <label className="flex items-start gap-2.5 rounded-lg border border-[#232d3f] bg-[#080b11] p-3 cursor-pointer hover:border-[#313f59] transition-colors">
+          <label className="flex items-start gap-2.5 rounded-lg border border-[#3D4F69] bg-[#141742] p-3 cursor-pointer hover:border-[#80989B] transition-colors">
             <input
               type="checkbox"
               checked={formSettings.enforceBlockOnExpired}
               onChange={(e) =>
                 setFormSettings({ ...formSettings, enforceBlockOnExpired: e.target.checked })
               }
-              className="accent-[#2563eb] mt-0.5"
+              className="accent-[#2792C3] mt-0.5"
             />
             <div>
-              <div className="font-medium text-[#e2e8f0]">Auto-Block Expired / Canceled</div>
-              <div className="text-[11px] text-[#64748b]">
+              <div className="font-medium text-[#FFFFFB]">Auto-Block Expired / Canceled</div>
+              <div className="text-[11px] text-[#98AEB1]">
                 Suspends API and Outlook Add-in signature delivery on expiry.
               </div>
             </div>
           </label>
-          <label className="flex items-start gap-2.5 rounded-lg border border-[#232d3f] bg-[#080b11] p-3 cursor-pointer hover:border-[#313f59] transition-colors">
+          <label className="flex items-start gap-2.5 rounded-lg border border-[#3D4F69] bg-[#141742] p-3 cursor-pointer hover:border-[#80989B] transition-colors">
             <input
               type="checkbox"
               checked={formSettings.stripeEnabled}
               onChange={(e) => setFormSettings({ ...formSettings, stripeEnabled: e.target.checked })}
-              className="accent-[#2563eb] mt-0.5"
+              className="accent-[#2792C3] mt-0.5"
             />
             <div>
-              <div className="font-medium text-[#e2e8f0]">Enable Card Checkout</div>
-              <div className="text-[11px] text-[#64748b]">
+              <div className="font-medium text-[#FFFFFB]">Enable Card Checkout</div>
+              <div className="text-[11px] text-[#98AEB1]">
                 Allow online card billing alongside invoice settlement.
               </div>
             </div>
@@ -278,8 +278,8 @@ export function PlatformConfigPanel({
       {/* Platform Admins + Password */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 zt-card p-5 space-y-4">
-          <h3 className="text-sm font-semibold text-[#f8fafc] flex items-center gap-2 tabular-nums">
-            <Users className="h-4 w-4 text-[#60a5fa]" aria-hidden="true" />
+          <h3 className="text-sm font-semibold text-[#FFFFFB] flex items-center gap-2 tabular-nums">
+            <Users className="h-4 w-4 text-[#5EC4D4]" aria-hidden="true" />
             Platform Super Administrators ({admins.length})
           </h3>
 
@@ -287,19 +287,19 @@ export function PlatformConfigPanel({
             {admins.map((a) => (
               <div
                 key={a.id}
-                className="flex items-center justify-between rounded-lg border border-[#232d3f] bg-[#080b11] px-3.5 py-2.5 text-xs"
+                className="flex items-center justify-between rounded-lg border border-[#3D4F69] bg-[#141742] px-3.5 py-2.5 text-xs"
               >
                 <div>
-                  <div className="font-semibold text-[#f8fafc] flex items-center gap-2">
+                  <div className="font-semibold text-[#FFFFFB] flex items-center gap-2">
                     {a.displayName}
-                    <span className="font-mono text-[11px] text-[#60a5fa]">@{a.username}</span>
+                    <span className="font-mono text-[11px] text-[#5EC4D4]">@{a.username}</span>
                     {a.id === currentAdmin.adminId && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#2563eb]/20 text-[#93c5fd] whitespace-nowrap">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#232B45] border border-[#33A6B8]/60 text-[#5EC4D4] whitespace-nowrap">
                         You
                       </span>
                     )}
                   </div>
-                  <div className="text-[11px] text-[#94a3b8]">
+                  <div className="text-[11px] text-[#98AEB1]">
                     {a.role} &bull; {a.email}
                   </div>
                 </div>
@@ -308,7 +308,7 @@ export function PlatformConfigPanel({
                     type="button"
                     onClick={() => void handleDeleteAdmin(a.id)}
                     aria-label={`Remove admin ${a.username}`}
-                    className="rounded-md border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 px-2.5 py-1 text-[11px] text-red-300 cursor-pointer transition-colors"
+                    className="rounded-md border border-[#F87171]/60 bg-[#232B45] hover:bg-[#36455E] px-2.5 py-1 text-[11px] text-[#FCA5A5] cursor-pointer transition-colors"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -319,7 +319,7 @@ export function PlatformConfigPanel({
 
           <form
             onSubmit={handleAddAdmin}
-            className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-3 border-t border-[#232d3f] text-xs"
+            className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-3 border-t border-[#3D4F69] text-xs"
           >
             <input
               required
@@ -367,12 +367,12 @@ export function PlatformConfigPanel({
           onSubmit={handleChangePassword}
           className="zt-card p-5 space-y-3 text-xs"
         >
-          <h3 className="text-sm font-semibold text-[#f8fafc] flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-[#60a5fa]" aria-hidden="true" />
+          <h3 className="text-sm font-semibold text-[#FFFFFB] flex items-center gap-2">
+            <KeyRound className="h-4 w-4 text-[#5EC4D4]" aria-hidden="true" />
             Rotate Your Password
           </h3>
           <div>
-            <label className="block text-[#94a3b8] mb-1">Current Password</label>
+            <label className="block text-[#98AEB1] mb-1">Current Password</label>
             <input
               type="password"
               required
@@ -382,7 +382,7 @@ export function PlatformConfigPanel({
             />
           </div>
           <div>
-            <label className="block text-[#94a3b8] mb-1">New Password (min 4 chars)</label>
+            <label className="block text-[#98AEB1] mb-1">New Password (min 4 chars)</label>
             <input
               type="password"
               required
@@ -405,30 +405,30 @@ export function PlatformConfigPanel({
       {/* Active Tenant SSO Sessions & Add-in Telemetry */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="zt-card p-5 space-y-3">
-          <h3 className="text-sm font-semibold text-[#f8fafc] tabular-nums">
+          <h3 className="text-sm font-semibold text-[#FFFFFB] tabular-nums">
             Active Tenant M365 SSO Sessions ({activeSessions.length})
           </h3>
           <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
             {activeSessions.length === 0 ? (
-              <div className="text-xs text-[#64748b] py-6 text-center">
+              <div className="text-xs text-[#98AEB1] py-6 text-center">
                 No active tenant user sessions.
               </div>
             ) : (
               activeSessions.map((s) => (
                 <div
                   key={s.id}
-                  className="flex items-center justify-between rounded-lg border border-[#232d3f] bg-[#080b11] px-3 py-2 text-xs"
+                  className="flex items-center justify-between rounded-lg border border-[#3D4F69] bg-[#141742] px-3 py-2 text-xs"
                 >
                   <div>
-                    <div className="font-medium text-[#f8fafc]">{s.userEmail}</div>
-                    <div className="text-[11px] text-[#94a3b8]">
+                    <div className="font-medium text-[#FFFFFB]">{s.userEmail}</div>
+                    <div className="text-[11px] text-[#98AEB1]">
                       {s.tenantId} &bull; {s.role}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => void handleRevokeSession(s.id)}
-                    className="inline-flex items-center gap-1 rounded border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 px-2.5 py-1 text-[11px] text-red-300 cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1 rounded border border-[#F87171]/60 bg-[#232B45] hover:bg-[#36455E] px-2.5 py-1 text-[11px] text-[#FCA5A5] cursor-pointer transition-colors"
                   >
                     <LogOut className="h-3 w-3" aria-hidden="true" />
                     Revoke
@@ -440,28 +440,28 @@ export function PlatformConfigPanel({
         </div>
 
         <div className="zt-card p-5 space-y-3">
-          <h3 className="text-sm font-semibold text-[#f8fafc] flex items-center gap-2 tabular-nums">
-            <Activity className="h-4 w-4 text-[#60a5fa]" aria-hidden="true" />
+          <h3 className="text-sm font-semibold text-[#FFFFFB] flex items-center gap-2 tabular-nums">
+            <Activity className="h-4 w-4 text-[#5EC4D4]" aria-hidden="true" />
             Recent Outlook Add-in Telemetry ({telemetry.length})
           </h3>
           <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
             {telemetry.length === 0 ? (
-              <div className="text-xs text-[#64748b] py-6 text-center">
+              <div className="text-xs text-[#98AEB1] py-6 text-center">
                 No telemetry events recorded.
               </div>
             ) : (
               telemetry.slice(0, 20).map((ev) => (
                 <div
                   key={ev.id}
-                  className="rounded-lg border border-[#232d3f] bg-[#080b11] px-3 py-2 text-xs"
+                  className="rounded-lg border border-[#3D4F69] bg-[#141742] px-3 py-2 text-xs"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold font-mono text-[#60a5fa]">{ev.stage}</span>
-                    <span className="text-[10px] text-[#94a3b8] tabular-nums">
+                    <span className="font-semibold font-mono text-[#5EC4D4]">{ev.stage}</span>
+                    <span className="text-[10px] text-[#98AEB1] tabular-nums">
                       {ev.platform} &bull; {new Date(ev.createdAt).toLocaleTimeString()}
                     </span>
                   </div>
-                  <div className="text-[11px] text-[#cbd5e1] truncate mt-0.5">{ev.detail}</div>
+                  <div className="text-[11px] text-[#E6ECEE] truncate mt-0.5">{ev.detail}</div>
                 </div>
               ))
             )}

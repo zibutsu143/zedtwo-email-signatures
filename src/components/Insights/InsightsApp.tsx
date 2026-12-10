@@ -63,11 +63,11 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
 
   if (activeNav === 'link-clicks') {
     return (
-      <div className="p-6 max-w-5xl space-y-4 text-[#f8fafc]">
+      <div className="p-6 max-w-5xl space-y-4 text-[#FFFFFB]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-[#f8fafc] tracking-tight">Link &amp; Banner Click Tracking</h2>
-            <p className="text-xs text-[#94a3b8] mt-0.5">
+            <h2 className="text-lg font-bold text-[#FFFFFB] tracking-tight">Link &amp; Banner Click Tracking</h2>
+            <p className="text-xs text-[#98AEB1] mt-0.5">
               Links inserted with local tracking (/t/...) record real click counts and preserve UTM tags for Google Analytics, Woopra, or Matomo.
             </p>
           </div>
@@ -89,27 +89,27 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
                 <th className="py-2.5 px-4 text-right">Test Redirect</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#232d3f]">
+            <tbody className="divide-y divide-[#3D4F69]">
               {trackedLinks.map((l) => (
-                <tr key={l.id} className="hover:bg-[#192233]/60 transition-colors">
-                  <td className="py-3 px-4 font-semibold text-[#f8fafc]">{l.label}</td>
-                  <td className="py-3 px-4 text-xs text-[#cbd5e1]">
+                <tr key={l.id} className="hover:bg-[#36455E]/60 transition-colors">
+                  <td className="py-3 px-4 font-semibold text-[#FFFFFB]">{l.label}</td>
+                  <td className="py-3 px-4 text-xs text-[#E6ECEE]">
                     <div className="break-all">{l.destinationUrl}</div>
                     {l.utmCampaign && (
-                      <div className="text-[#64748b] font-mono text-[11px] mt-0.5">
+                      <div className="text-[#98AEB1] font-mono text-[11px] mt-0.5">
                         utm_campaign={l.utmCampaign} &middot; utm_source={l.utmSource}
                       </div>
                     )}
                   </td>
-                  <td className="py-3 px-4 text-xs text-[#cbd5e1] whitespace-nowrap">{l.trackingProvider.replace('_', ' ')}</td>
-                  <td className="py-3 px-4 text-right font-bold text-[#60a5fa] tabular-nums">{l.clicks}</td>
+                  <td className="py-3 px-4 text-xs text-[#E6ECEE] whitespace-nowrap">{l.trackingProvider.replace('_', ' ')}</td>
+                  <td className="py-3 px-4 text-right font-bold text-[#5EC4D4] tabular-nums">{l.clicks}</td>
                   <td className="py-3 px-4 text-right whitespace-nowrap">
                     <a
                       href={`/t/${l.id}`}
                       target="_blank"
                       rel="noreferrer"
                       onClick={() => setTimeout(onRefresh, 600)}
-                      className="inline-flex items-center gap-1 text-xs text-[#60a5fa] hover:text-[#93c5fd] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs text-[#5EC4D4] hover:text-[#FFFFFB] hover:underline"
                     >
                       Test click <ExternalLink className="w-3 h-3" aria-hidden="true" />
                     </a>
@@ -125,11 +125,11 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
 
   if (activeNav === 'surveys') {
     return (
-      <div className="p-6 max-w-5xl space-y-4 text-[#f8fafc]">
+      <div className="p-6 max-w-5xl space-y-4 text-[#FFFFFB]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-[#f8fafc] tracking-tight">One-click CSAT surveys</h2>
-            <p className="text-xs text-[#94a3b8] mt-0.5">
+            <h2 className="text-lg font-bold text-[#FFFFFB] tracking-tight">One-click CSAT surveys</h2>
+            <p className="text-xs text-[#98AEB1] mt-0.5">
               Create interactive rating surveys, customize the live Thank You page, and embed them in email signatures.
             </p>
           </div>
@@ -162,8 +162,8 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
             <div key={s.id} className="zt-card p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h3 className="font-semibold text-[#f8fafc] truncate">{s.name}</h3>
-                  <div className="text-xs text-[#94a3b8] tabular-nums">
+                  <h3 className="font-semibold text-[#FFFFFB] truncate">{s.name}</h3>
+                  <div className="text-xs text-[#98AEB1] tabular-nums">
                     {s.scale}-point scale &middot; {s.iconStyle}
                   </div>
                 </div>
@@ -190,7 +190,7 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
                       await api.deleteSurvey(s.id);
                       await onRefresh();
                     }}
-                    className="p-1.5 border border-red-500/30 rounded-md text-red-400 hover:bg-red-500/15 cursor-pointer transition-colors"
+                    className="p-1.5 border border-[#F87171]/60 rounded-md text-[#FCA5A5] hover:bg-[#232B45] cursor-pointer transition-colors"
                     title="Delete survey"
                     aria-label={`Delete ${s.name}`}
                   >
@@ -199,8 +199,8 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
                 </div>
               </div>
 
-              <div className="p-3.5 bg-[#0d121b] rounded-lg border border-[#232d3f] text-xs space-y-2.5">
-                <div className="font-semibold text-[#f8fafc]">{s.questionText}</div>
+              <div className="p-3.5 bg-[#12143D] rounded-lg border border-[#3D4F69] text-xs space-y-2.5">
+                <div className="font-semibold text-[#FFFFFB]">{s.questionText}</div>
                 <div className="flex flex-wrap items-center gap-2">
                   {Array.from({ length: s.scale }, (_, i) => i + 1).map((score) => (
                     <a
@@ -209,13 +209,13 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
                       target="_blank"
                       rel="noreferrer"
                       onClick={() => setTimeout(loadInsights, 700)}
-                      className="px-2.5 py-1 bg-[#192233] border border-[#313f59] rounded-md hover:border-[#3b82f6] text-[#cbd5e1] hover:text-white font-semibold tabular-nums transition-colors"
+                      className="px-2.5 py-1 bg-[#232B45] border border-[#80989B]/60 rounded-md hover:border-[#33A6B8] text-[#E6ECEE] hover:text-[#FFFFFB] font-semibold tabular-nums transition-colors"
                     >
                       Rate {score}/{s.scale}
                     </a>
                   ))}
                 </div>
-                <div className="text-[11px] text-[#94a3b8]">
+                <div className="text-[11px] text-[#98AEB1]">
                   Click any rating button above to test the live public Thank You page and record a rating in Insights!
                 </div>
               </div>
@@ -226,14 +226,14 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
         {/* Survey Builder Modal */}
         {wizardSurvey && (
           <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-            <div className="zt-card-elevated shadow-2xl w-full max-w-xl p-5 space-y-4 text-sm text-[#f8fafc] max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between border-b border-[#232d3f] pb-3">
-                <h4 className="font-bold text-base text-[#f8fafc]">
+            <div className="zt-card-elevated shadow-2xl w-full max-w-xl p-5 space-y-4 text-sm text-[#FFFFFB] max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between border-b border-[#3D4F69] pb-3">
+                <h4 className="font-bold text-base text-[#FFFFFB]">
                   {wizardSurvey.id ? 'Edit One-Click Survey' : 'Create One-Click Survey'}
                 </h4>
                 <button
                   onClick={() => setWizardSurvey(null)}
-                  className="text-[#94a3b8] hover:text-white cursor-pointer"
+                  className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer"
                   aria-label="Close survey builder"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
@@ -241,7 +241,7 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
               </div>
               <div className="space-y-3 text-xs">
                 <div>
-                  <label className="block font-semibold text-[#cbd5e1] mb-1">Survey Name</label>
+                  <label className="block font-semibold text-[#E6ECEE] mb-1">Survey Name</label>
                   <input
                     value={wizardSurvey.name || ''}
                     onChange={(e) => setWizardSurvey({ ...wizardSurvey, name: e.target.value })}
@@ -250,7 +250,7 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-semibold text-[#cbd5e1] mb-1">
+                    <label className="block font-semibold text-[#E6ECEE] mb-1">
                       Rating Scale {wizardSurvey.id && '(locked after creation)'}
                     </label>
                     <select
@@ -267,7 +267,7 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block font-semibold text-[#cbd5e1] mb-1">Icon Style</label>
+                    <label className="block font-semibold text-[#E6ECEE] mb-1">Icon Style</label>
                     <select
                       value={wizardSurvey.iconStyle || 'smileys'}
                       onChange={(e) =>
@@ -285,15 +285,15 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
                   </div>
                 </div>
                 <div>
-                  <label className="block font-semibold text-[#cbd5e1] mb-1">Survey Prompt Question</label>
+                  <label className="block font-semibold text-[#E6ECEE] mb-1">Survey Prompt Question</label>
                   <input
                     value={wizardSurvey.questionText || ''}
                     onChange={(e) => setWizardSurvey({ ...wizardSurvey, questionText: e.target.value })}
                     className="zt-input w-full"
                   />
                 </div>
-                <div className="border-t border-[#232d3f] pt-3 space-y-2">
-                  <div className="font-semibold text-[#f8fafc]">Thank You Page Design</div>
+                <div className="border-t border-[#3D4F69] pt-3 space-y-2">
+                  <div className="font-semibold text-[#FFFFFB]">Thank You Page Design</div>
                   <input
                     value={wizardSurvey.thankYou?.title || ''}
                     onChange={(e) =>
@@ -317,7 +317,7 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
                     placeholder="Thank you message"
                     className="zt-input w-full"
                   />
-                  <label className="flex items-center gap-2 cursor-pointer text-[#cbd5e1]">
+                  <label className="flex items-center gap-2 cursor-pointer text-[#E6ECEE]">
                     <input
                       type="checkbox"
                       checked={wizardSurvey.thankYou?.allowComments ?? true}
@@ -327,7 +327,7 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
                           thankYou: { ...wizardSurvey.thankYou!, allowComments: e.target.checked },
                         })
                       }
-                      className="accent-[#2563eb]"
+                      className="accent-[#2792C3]"
                     />
                     Allow respondents to submit follow-up comments
                   </label>
@@ -374,29 +374,29 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
           <tr>
             <th className="py-2.5 px-4">Group / Name</th>
             <th className="py-2.5 px-4 text-right">Total</th>
-            <th className="py-2.5 px-4 text-right text-emerald-400">Positive</th>
-            <th className="py-2.5 px-4 text-right text-amber-300">Neutral</th>
-            <th className="py-2.5 px-4 text-right text-red-400">Negative</th>
+            <th className="py-2.5 px-4 text-right text-[#6EE7B7]">Positive</th>
+            <th className="py-2.5 px-4 text-right text-[#FCD34D]">Neutral</th>
+            <th className="py-2.5 px-4 text-right text-[#FCA5A5]">Negative</th>
             <th className="py-2.5 px-4 w-48">CSAT Score</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-[#232d3f]">
+        <tbody className="divide-y divide-[#3D4F69]">
           {rows.map((r) => (
-            <tr key={r.label} className="hover:bg-[#192233]/60 transition-colors">
-              <td className="py-2.5 px-4 font-semibold text-[#f8fafc]">{r.label}</td>
-              <td className="py-2.5 px-4 text-right text-[#cbd5e1] tabular-nums">{r.total}</td>
-              <td className="py-2.5 px-4 text-right text-emerald-400 tabular-nums">{r.positive}</td>
-              <td className="py-2.5 px-4 text-right text-amber-300 tabular-nums">{r.neutral}</td>
-              <td className="py-2.5 px-4 text-right text-red-400 tabular-nums">{r.negative}</td>
+            <tr key={r.label} className="hover:bg-[#36455E]/60 transition-colors">
+              <td className="py-2.5 px-4 font-semibold text-[#FFFFFB]">{r.label}</td>
+              <td className="py-2.5 px-4 text-right text-[#E6ECEE] tabular-nums">{r.total}</td>
+              <td className="py-2.5 px-4 text-right text-[#6EE7B7] tabular-nums">{r.positive}</td>
+              <td className="py-2.5 px-4 text-right text-[#FCD34D] tabular-nums">{r.neutral}</td>
+              <td className="py-2.5 px-4 text-right text-[#FCA5A5] tabular-nums">{r.negative}</td>
               <td className="py-2.5 px-4">
                 <div className="flex items-center gap-2">
-                  <div className="flex-1 h-2 bg-[#192233] border border-[#232d3f] rounded-full overflow-hidden">
+                  <div className="flex-1 h-2 bg-[#141742] border border-[#3D4F69] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-emerald-500 rounded-full"
+                      className="h-full bg-[#34D399] rounded-full"
                       style={{ width: `${r.csatPercent}%` }}
                     />
                   </div>
-                  <span className="text-xs font-bold w-10 text-right text-[#f8fafc] tabular-nums">{r.csatPercent}%</span>
+                  <span className="text-xs font-bold w-10 text-right text-[#FFFFFB] tabular-nums">{r.csatPercent}%</span>
                 </div>
               </td>
             </tr>
@@ -407,10 +407,10 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
   );
 
   return (
-    <div className="p-6 max-w-6xl space-y-5 text-[#f8fafc]">
+    <div className="p-6 max-w-6xl space-y-5 text-[#FFFFFB]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-lg font-bold text-[#f8fafc] tracking-tight">ZedTwo Insights</h2>
+          <h2 className="text-lg font-bold text-[#FFFFFB] tracking-tight">ZedTwo Insights</h2>
           <select
             value={selectedSurveyId}
             onChange={(e) => setSelectedSurveyId(e.target.value)}
@@ -441,13 +441,13 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
             href={`/api/insights/${selectedSurveyId}/export.csv`}
             className="zt-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
           >
-            <Download className="w-3.5 h-3.5 text-[#60a5fa]" aria-hidden="true" /> Export CSV
+            <Download className="w-3.5 h-3.5 text-[#5EC4D4]" aria-hidden="true" /> Export CSV
           </a>
         </div>
       </div>
 
       {/* Sub-navigation tabs */}
-      <div className="border-b border-[#232d3f] flex flex-wrap gap-5 text-sm">
+      <div className="border-b border-[#3D4F69] flex flex-wrap gap-5 text-sm">
         {(
           [
             ['dashboard', 'Dashboard'],
@@ -464,8 +464,8 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
             onClick={() => setSubTab(id)}
             className={`pb-2.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
               subTab === id
-                ? 'border-[#3b82f6] text-[#f8fafc] font-semibold'
-                : 'border-transparent text-[#94a3b8] hover:text-[#e2e8f0]'
+                ? 'border-[#33A6B8] text-[#FFFFFB] font-semibold'
+                : 'border-transparent text-[#98AEB1] hover:text-[#FFFFFB]'
             }`}
           >
             {label}
@@ -477,52 +477,52 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
         <div className="space-y-5">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="zt-card p-4">
-              <div className="text-xs text-[#94a3b8] font-semibold">Overall CSAT Score</div>
-              <div className="text-3xl font-bold text-emerald-400 mt-1 tabular-nums">{summary.csatPercent}%</div>
-              <div className="text-[11px] text-[#64748b] mt-1 tabular-nums">
+              <div className="text-xs text-[#98AEB1] font-semibold">Overall CSAT Score</div>
+              <div className="text-3xl font-bold text-[#6EE7B7] mt-1 tabular-nums">{summary.csatPercent}%</div>
+              <div className="text-[11px] text-[#98AEB1] mt-1 tabular-nums">
                 {summary.positiveCount} positive of {summary.totalValid} valid
               </div>
             </div>
             <div className="zt-card p-4">
-              <div className="text-xs text-[#94a3b8] font-semibold">Positive Ratings</div>
-              <div className="text-3xl font-bold text-[#f8fafc] mt-1 tabular-nums">{summary.positiveCount}</div>
+              <div className="text-xs text-[#98AEB1] font-semibold">Positive Ratings</div>
+              <div className="text-3xl font-bold text-[#FFFFFB] mt-1 tabular-nums">{summary.positiveCount}</div>
             </div>
             <div className="zt-card p-4">
-              <div className="text-xs text-[#94a3b8] font-semibold">Neutral Ratings</div>
-              <div className="text-3xl font-bold text-amber-300 mt-1 tabular-nums">{summary.neutralCount}</div>
+              <div className="text-xs text-[#98AEB1] font-semibold">Neutral Ratings</div>
+              <div className="text-3xl font-bold text-[#FCD34D] mt-1 tabular-nums">{summary.neutralCount}</div>
             </div>
             <div className="zt-card p-4">
-              <div className="text-xs text-[#94a3b8] font-semibold">Negative Ratings</div>
-              <div className="text-3xl font-bold text-red-400 mt-1 tabular-nums">{summary.negativeCount}</div>
+              <div className="text-xs text-[#98AEB1] font-semibold">Negative Ratings</div>
+              <div className="text-3xl font-bold text-[#FCA5A5] mt-1 tabular-nums">{summary.negativeCount}</div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="zt-card p-4">
-              <h4 className="font-semibold text-sm text-[#f8fafc] mb-3">Department Performance</h4>
+              <h4 className="font-semibold text-sm text-[#FFFFFB] mb-3">Department Performance</h4>
               {renderGroupTable(insights?.byDepartment ?? [])}
             </div>
             <div className="zt-card p-4">
-              <h4 className="font-semibold text-sm text-[#f8fafc] mb-3">Recent Comments &amp; Ratings</h4>
+              <h4 className="font-semibold text-sm text-[#FFFFFB] mb-3">Recent Comments &amp; Ratings</h4>
               <div className="space-y-2.5 max-h-72 overflow-y-auto">
                 {(insights?.feed ?? []).slice(0, 6).map((r) => (
-                  <div key={r.id} className="p-3 rounded-lg border border-[#232d3f] bg-[#0d121b] text-xs">
+                  <div key={r.id} className="p-3 rounded-lg border border-[#3D4F69] bg-[#12143D] text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#f8fafc]">{r.senderName}</span>
+                      <span className="font-semibold text-[#FFFFFB]">{r.senderName}</span>
                       <span
                         className={`px-2 py-0.5 rounded font-semibold tabular-nums whitespace-nowrap ${
                           r.sentiment === 'positive'
-                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                            ? 'bg-[#232B45] text-[#6EE7B7] border border-[#34D399]/55'
                             : r.sentiment === 'neutral'
-                            ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                            : 'bg-red-500/15 text-red-300 border border-red-500/30'
+                            ? 'bg-[#232B45] text-[#FCD34D] border border-[#FBBF24]/55'
+                            : 'bg-[#232B45] text-[#FCA5A5] border border-[#F87171]/60'
                         }`}
                       >
                         {r.score}/{activeSurvey?.scale || 5} &middot; {r.sentiment}
                       </span>
                     </div>
-                    {r.comment && <p className="text-[#cbd5e1] mt-1.5">&ldquo;{r.comment}&rdquo;</p>}
-                    <div className="text-[11px] text-[#64748b] mt-1 tabular-nums">
+                    {r.comment && <p className="text-[#E6ECEE] mt-1.5">&ldquo;{r.comment}&rdquo;</p>}
+                    <div className="text-[11px] text-[#98AEB1] mt-1 tabular-nums">
                       From {r.recipientEmail} &middot; {new Date(r.createdAt).toLocaleString()}
                     </div>
                   </div>
@@ -536,15 +536,15 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
       {subTab === 'feed' && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-semibold text-[#cbd5e1]">Filter sentiment:</span>
+            <span className="font-semibold text-[#E6ECEE]">Filter sentiment:</span>
             {(['all', 'positive', 'neutral', 'negative'] as const).map((s) => (
               <button
                 key={s}
                 onClick={() => setSentimentFilter(s)}
                 className={`px-3 py-1 rounded-md border cursor-pointer capitalize transition-colors ${
                   sentimentFilter === s
-                    ? 'bg-[#2563eb] text-white border-[#2563eb] font-semibold'
-                    : 'bg-[#131a26] text-[#cbd5e1] border-[#313f59] hover:bg-[#192233]'
+                    ? 'bg-[#2792C3] text-[#17184B] border-[#33A6B8] font-bold'
+                    : 'bg-[#2B374B] text-[#E6ECEE] border-[#80989B]/60 hover:bg-[#36455E]'
                 }`}
               >
                 {s}
@@ -565,24 +565,24 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
                     <span
                       className={`px-2 py-0.5 rounded text-xs font-semibold tabular-nums whitespace-nowrap ${
                         r.sentiment === 'positive'
-                          ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                          ? 'bg-[#232B45] text-[#6EE7B7] border border-[#34D399]/55'
                           : r.sentiment === 'neutral'
-                          ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                          : 'bg-red-500/15 text-red-300 border border-red-500/30'
+                          ? 'bg-[#232B45] text-[#FCD34D] border border-[#FBBF24]/55'
+                          : 'bg-[#232B45] text-[#FCA5A5] border border-[#F87171]/60'
                       }`}
                     >
                       Score {r.score}
                     </span>
-                    <span className="font-semibold text-[#f8fafc]">{r.senderName}</span>
-                    <span className="text-xs text-[#94a3b8]">
+                    <span className="font-semibold text-[#FFFFFB]">{r.senderName}</span>
+                    <span className="text-xs text-[#98AEB1]">
                       ({r.senderDepartment} &bull; {r.senderCity})
                     </span>
                     {r.markedFalse && (
-                      <span className="text-xs text-red-400 font-semibold">[Marked false]</span>
+                      <span className="text-xs text-[#FCA5A5] font-semibold">[Marked false]</span>
                     )}
                   </div>
-                  {r.comment && <p className="text-[#cbd5e1] text-xs mt-1.5">&ldquo;{r.comment}&rdquo;</p>}
-                  <div className="text-[11px] text-[#64748b] mt-1 tabular-nums">
+                  {r.comment && <p className="text-[#E6ECEE] text-xs mt-1.5">&ldquo;{r.comment}&rdquo;</p>}
+                  <div className="text-[11px] text-[#98AEB1] mt-1 tabular-nums">
                     Rated by {r.recipientEmail} &middot; Rule: {r.ruleName} &middot;{' '}
                     {new Date(r.createdAt).toLocaleString()}
                   </div>
@@ -598,7 +598,7 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
                   }}
                   className="zt-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-xs shrink-0"
                 >
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+                  <AlertTriangle className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />
                   {r.markedFalse ? 'Restore rating' : 'Mark as false rating'}
                 </button>
               </div>
@@ -614,8 +614,8 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
 
       {subTab === 'notifications' && activeSurvey && (
         <div className="max-w-lg zt-card p-5 space-y-3 text-sm">
-          <h4 className="font-semibold text-[#f8fafc]">Survey Alert &amp; Digest Notifications</h4>
-          <label className="flex items-center gap-2 cursor-pointer text-[#cbd5e1]">
+          <h4 className="font-semibold text-[#FFFFFB]">Survey Alert &amp; Digest Notifications</h4>
+          <label className="flex items-center gap-2 cursor-pointer text-[#E6ECEE]">
             <input
               type="checkbox"
               checked={activeSurvey.notifications.enabled}
@@ -625,13 +625,13 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
                 });
                 await onRefresh();
               }}
-              className="accent-[#2563eb]"
+              className="accent-[#2792C3]"
             />
             Enable email digest / threshold notifications
           </label>
           <div className="text-xs space-y-3">
             <div>
-              <label className="block font-semibold text-[#cbd5e1] mb-1">Frequency</label>
+              <label className="block font-semibold text-[#E6ECEE] mb-1">Frequency</label>
               <select
                 value={activeSurvey.notifications.frequency}
                 onChange={async (e) => {
@@ -652,7 +652,7 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
               </select>
             </div>
             <div>
-              <label className="block font-semibold text-[#cbd5e1] mb-1">
+              <label className="block font-semibold text-[#E6ECEE] mb-1">
                 Recipient emails (up to 5, comma-separated)
               </label>
               <input
@@ -672,7 +672,7 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
                 className="zt-input w-full"
               />
             </div>
-            <label className="flex items-center gap-2 cursor-pointer text-[#cbd5e1]">
+            <label className="flex items-center gap-2 cursor-pointer text-[#E6ECEE]">
               <input
                 type="checkbox"
                 checked={activeSurvey.notifications.onlyNegativeOrNeutral}
@@ -685,13 +685,13 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
                   });
                   await onRefresh();
                 }}
-                className="accent-[#2563eb]"
+                className="accent-[#2792C3]"
               />
               Notify only on negative or neutral ratings
             </label>
           </div>
           {notifSaved && (
-            <div className="text-xs text-emerald-400 font-medium flex items-center gap-1">
+            <div className="text-xs text-[#6EE7B7] font-medium flex items-center gap-1">
               <Save className="w-3.5 h-3.5" aria-hidden="true" /> Notification rules updated.
             </div>
           )}

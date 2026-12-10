@@ -80,9 +80,9 @@ export const SsoRoot: React.FC = () => {
 
   if (checking || !sessionState) {
     return (
-      <div className="min-h-screen bg-[#080b11] text-slate-200 flex items-center justify-center text-sm">
-        <div className="flex items-center gap-3 rounded-xl border border-[#232d3f] bg-[#131a26] px-5 py-3.5 shadow-2xl">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center font-extrabold text-white text-xs animate-pulse shadow">
+      <div className="min-h-screen bg-[#17184B] text-[#FFFFFB] flex items-center justify-center text-sm">
+        <div className="flex items-center gap-3 rounded-xl border border-[#80989B]/60 bg-[#2B374B] px-5 py-3.5 shadow-2xl">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#2792C3] to-[#33A6B8] flex items-center justify-center font-extrabold text-[#17184B] text-xs animate-pulse shadow">
             Z2
           </div>
           <span className="font-medium tracking-tight">Verifying Microsoft 365 SSO session...</span>
@@ -108,25 +108,25 @@ export const SsoRoot: React.FC = () => {
 
   if (sessionState.tenantBlocked) {
     return (
-      <div className="min-h-screen bg-[#0b0e14] text-slate-100 flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-xl border border-rose-500/40 bg-[#121722] p-6 shadow-2xl space-y-4">
+      <div className="min-h-screen bg-[#17184B] text-[#FFFFFB] flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-xl border border-[#F87171]/60 bg-[#2B374B] p-6 shadow-2xl space-y-4">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 font-bold text-lg">
+            <div className="h-10 w-10 rounded-lg bg-[#F87171]/20 border border-[#F87171]/50 flex items-center justify-center text-[#FCA5A5] font-bold text-lg">
               !
             </div>
             <div>
-              <h1 className="text-lg font-semibold text-white">Organization Suspended</h1>
-              <p className="text-xs text-slate-400">
+              <h1 className="text-lg font-semibold text-[#FFFFFB]">Organization Suspended</h1>
+              <p className="text-xs text-[#98AEB1]">
                 {sessionState.tenant?.name || 'Your ZedTwo organization'}
               </p>
             </div>
           </div>
-          <p className="text-sm text-slate-300 leading-relaxed">
+          <p className="text-sm text-[#E6ECEE] leading-relaxed">
             {sessionState.blockedReason ||
               'Access to this organization has been suspended by a platform administrator.'}
           </p>
-          <div className="rounded-lg bg-[#0b0e14] border border-slate-800 px-3.5 py-2.5 text-xs text-slate-400">
-            Signed in as <span className="text-slate-200 font-medium">{sessionState.user.email}</span>.
+          <div className="rounded-lg bg-[#232B45] border border-[#3D4F69] px-3.5 py-2.5 text-xs text-[#98AEB1]">
+            Signed in as <span className="text-[#FFFFFB] font-medium">{sessionState.user.email}</span>.
             Contact your ZedTwo platform administrator to resolve billing or re-enable access.
           </div>
           <button
@@ -136,7 +136,7 @@ export const SsoRoot: React.FC = () => {
                 window.location.reload();
               });
             }}
-            className="w-full rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium py-2.5 transition"
+            className="w-full rounded-lg bg-[#2792C3] hover:bg-[#33A6B8] text-[#17184B] text-sm font-bold py-2.5 transition cursor-pointer"
           >
             Sign out of {sessionState.user.email}
           </button>
@@ -163,25 +163,25 @@ export const SsoRoot: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#080b11]">
+    <div className="min-h-screen flex flex-col bg-[#17184B]">
       {/* Global Microsoft 365 SSO Session Strip */}
-      <div className="bg-[#080b11] border-b border-[#232d3f] text-slate-200 px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs z-40">
+      <div className="bg-[#12143D] border-b border-[#3D4F69] text-[#E6ECEE] px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs z-40">
         <div className="flex items-center gap-2.5 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium whitespace-nowrap">
+          <span className="inline-flex items-center gap-1.5 text-[#34D399] font-medium whitespace-nowrap">
             <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            M365 SSO: <strong className="text-white font-semibold">{sessionState.user.email}</strong>
+            M365 SSO: <strong className="text-[#FFFFFB] font-semibold">{sessionState.user.email}</strong>
           </span>
-          <span className="px-2 py-0.5 rounded-md bg-[#131a26] border border-[#313f59] text-[10px] font-semibold text-blue-300 whitespace-nowrap">
+          <span className="px-2 py-0.5 rounded-md bg-[#232B45] border border-[#80989B]/60 text-[10px] font-semibold text-[#5EC4D4] whitespace-nowrap">
             {sessionState.user.role}
           </span>
           {lic && (
             <span
               className={`px-2.5 py-0.5 rounded-md text-[10px] font-semibold border tabular-nums whitespace-nowrap ${
                 lic.overLimit
-                  ? 'bg-rose-950/60 border-rose-500/40 text-rose-200'
+                  ? 'bg-[#F87171]/15 border-[#F87171]/60 text-[#FCA5A5]'
                   : lic.atLimit
-                  ? 'bg-amber-950/60 border-amber-500/40 text-amber-200'
-                  : 'bg-[#131a26] border-[#232d3f] text-slate-300'
+                  ? 'bg-[#FBBF24]/15 border-[#FBBF24]/60 text-[#FCD34D]'
+                  : 'bg-[#232B45] border-[#3D4F69] text-[#E6ECEE]'
               }`}
             >
               {lic.planName}: {lic.licensesUsed}/{lic.licensesTotal} seats ({lic.subscriptionStatus})
@@ -193,7 +193,7 @@ export const SsoRoot: React.FC = () => {
             <button
               type="button"
               onClick={() => openCrossAppWindow('signatures')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold text-[11px] cursor-pointer transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#2792C3] hover:bg-[#33A6B8] text-[#17184B] font-bold text-[11px] cursor-pointer transition-colors whitespace-nowrap"
             >
               Open Signatures Window <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
             </button>
@@ -201,7 +201,7 @@ export const SsoRoot: React.FC = () => {
             <button
               type="button"
               onClick={() => openCrossAppWindow('admin')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#131a26] hover:bg-[#192233] hover:border-blue-500/50 border border-[#313f59] text-slate-200 font-semibold text-[11px] cursor-pointer transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#232B45] hover:bg-[#36455E] hover:border-[#33A6B8] border border-[#80989B]/70 text-[#FFFFFB] font-semibold text-[11px] cursor-pointer transition-colors whitespace-nowrap"
             >
               Open Admin Window <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
             </button>
@@ -209,7 +209,7 @@ export const SsoRoot: React.FC = () => {
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-slate-400 hover:text-white hover:bg-[#131a26] cursor-pointer transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[#98AEB1] hover:text-[#FFFFFB] hover:bg-[#232B45] cursor-pointer transition-colors whitespace-nowrap"
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> Sign out
           </button>
@@ -222,8 +222,8 @@ export const SsoRoot: React.FC = () => {
           role="status"
           className={`px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-3 border-b ${
             lic.overLimit || lic.subscriptionStatus === 'Expired'
-              ? 'bg-rose-950/50 border-rose-500/40 text-rose-200'
-              : 'bg-amber-950/45 border-amber-500/35 text-amber-200'
+              ? 'bg-[#2B374B] border-[#F87171]/60 text-[#FCA5A5]'
+              : 'bg-[#2B374B] border-[#FBBF24]/60 text-[#FCD34D]'
           }`}
         >
           <div className="flex items-center gap-2 font-medium min-w-0">

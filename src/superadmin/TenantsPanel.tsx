@@ -182,10 +182,10 @@ export function TenantsPanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 zt-card p-4">
-        <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="h-4 w-4 text-[#64748b] absolute left-3 top-2.5 pointer-events-none" aria-hidden="true" />
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 zt-card p-4">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 w-full sm:w-auto sm:flex-1 min-w-0">
+          <div className="relative w-full sm:flex-1 sm:min-w-[220px] sm:max-w-sm">
+            <Search className="h-4 w-4 text-[#98AEB1] absolute left-3 top-2.5 pointer-events-none" aria-hidden="true" />
             <input
               type="text"
               value={search}
@@ -195,16 +195,16 @@ export function TenantsPanel({
               className="zt-input w-full pl-9 pr-3 py-2 text-xs"
             />
           </div>
-          <div className="flex items-center gap-1 rounded-lg bg-[#080b11] p-1 border border-[#232d3f]">
+          <div className="flex items-center justify-between sm:justify-start gap-1 rounded-lg bg-[#141742] p-1 border border-[#3D4F69] w-full sm:w-auto overflow-x-auto">
             {(['all', 'active', 'trial', 'blocked'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => setFilter(tab)}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize transition cursor-pointer ${
+                className={`flex-1 sm:flex-initial px-2.5 py-1 rounded-md text-xs font-medium capitalize transition cursor-pointer ${
                   filter === tab
-                    ? 'bg-[#2563eb] text-white'
-                    : 'text-[#94a3b8] hover:text-[#e2e8f0]'
+                    ? 'bg-[#2792C3] text-[#17184B] font-semibold'
+                    : 'text-[#98AEB1] hover:text-[#FFFFFB]'
                 }`}
               >
                 {tab}
@@ -216,7 +216,7 @@ export function TenantsPanel({
         <button
           type="button"
           onClick={() => setShowCreate(true)}
-          className="zt-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
+          className="zt-btn-primary inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs w-full sm:w-auto shrink-0"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           Provision Tenant
@@ -236,10 +236,10 @@ export function TenantsPanel({
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#232d3f] text-xs">
+            <tbody className="divide-y divide-[#3D4F69] text-xs">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-[#64748b]">
+                  <td colSpan={6} className="py-10 text-center text-[#98AEB1]">
                     No tenants match your current search/filter criteria.
                   </td>
                 </tr>
@@ -247,46 +247,46 @@ export function TenantsPanel({
                 filtered.map((t) => {
                   const overLimit = t.licenseSummary.overLimit;
                   return (
-                    <tr key={t.id} className="hover:bg-[#192233]/60 transition-colors">
+                    <tr key={t.id} className="hover:bg-[#36455E]/60 transition-colors">
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2.5">
-                          <div className="h-8 w-8 rounded-lg bg-[#192233] border border-[#313f59] flex items-center justify-center text-[#60a5fa] shrink-0">
+                          <div className="h-8 w-8 rounded-lg bg-[#232B45] border border-[#3D4F69] flex items-center justify-center text-[#5EC4D4] shrink-0">
                             <Building2 className="h-4 w-4" aria-hidden="true" />
                           </div>
                           <div>
-                            <div className="font-semibold text-[#f8fafc] flex items-center gap-2 flex-wrap">
+                            <div className="font-semibold text-[#FFFFFB] flex items-center gap-2 flex-wrap">
                               {t.name}
                               {t.oauthConnected && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#34D399]/15 text-[#6EE7B7] border border-[#34D399]/35 whitespace-nowrap">
                                   M365 Connected
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-[#94a3b8]">
+                            <div className="text-[11px] text-[#98AEB1]">
                               {t.primaryDomain} &bull; {t.region}
                             </div>
-                            <div className="text-[10px] text-[#64748b] font-mono">{t.id}</div>
+                            <div className="text-[10px] text-[#98AEB1]/80 font-mono">{t.id}</div>
                           </div>
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
-                        <div className="font-medium text-[#e2e8f0]">{t.plan}</div>
-                        <div className="text-[11px] text-[#94a3b8]">
+                        <div className="font-medium text-[#E6ECEE]">{t.plan}</div>
+                        <div className="text-[11px] text-[#98AEB1]">
                           {t.subscriptionStatus} &bull; {t.signatureMode.toUpperCase()}
                         </div>
                       </td>
                       <td className="py-3.5 px-4 tabular-nums">
                         <div
                           className={`font-semibold ${
-                            overLimit ? 'text-red-400' : 'text-[#e2e8f0]'
+                            overLimit ? 'text-[#FCA5A5]' : 'text-[#E6ECEE]'
                           }`}
                         >
                           {t.licensesUsed} / {t.licensesTotal}
                         </div>
-                        <div className="w-24 h-1.5 bg-[#080b11] border border-[#232d3f] rounded-full mt-1 overflow-hidden">
+                        <div className="w-24 h-1.5 bg-[#141742] border border-[#3D4F69] rounded-full mt-1 overflow-hidden">
                           <div
                             className={`h-full rounded-full ${
-                              overLimit ? 'bg-red-500' : 'bg-[#2563eb]'
+                              overLimit ? 'bg-[#F87171]' : 'bg-[#2792C3]'
                             }`}
                             style={{
                               width: `${Math.min(100, t.licenseSummary.utilizationPercent)}%`,
@@ -295,28 +295,28 @@ export function TenantsPanel({
                         </div>
                       </td>
                       <td className="py-3.5 px-4 tabular-nums">
-                        <div className="font-semibold text-emerald-400">
+                        <div className="font-semibold text-[#6EE7B7]">
                           {formatMvr(t.totalPaidMvr)}
                         </div>
-                        <div className="text-[11px] text-[#94a3b8]">
+                        <div className="text-[11px] text-[#98AEB1]">
                           {t.orderCount} order{t.orderCount === 1 ? '' : 's'}
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
                         {t.isBlocked ? (
                           <div className="space-y-1">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 border border-red-500/40 px-2.5 py-0.5 text-[11px] font-semibold text-red-300 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#F87171]/15 border border-[#F87171]/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#FCA5A5] whitespace-nowrap">
                               <ShieldAlert className="h-3 w-3" aria-hidden="true" />
                               Blocked
                             </span>
                             {t.blockedReason && (
-                              <div className="text-[10px] text-red-300/80 max-w-[180px] truncate">
+                              <div className="text-[10px] text-[#FCA5A5]/90 max-w-[180px] truncate">
                                 {t.blockedReason}
                               </div>
                             )}
                           </div>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#34D399]/15 border border-[#34D399]/35 px-2.5 py-0.5 text-[11px] font-semibold text-[#6EE7B7] whitespace-nowrap">
                             <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                             Enabled
                           </span>
@@ -328,7 +328,7 @@ export function TenantsPanel({
                             type="button"
                             onClick={() => onOpenChargeModal(t)}
                             title="Charge / Assign Subscription"
-                            className="inline-flex items-center gap-1 rounded-md border border-[#3b82f6]/40 bg-[#2563eb]/15 hover:bg-[#2563eb]/30 px-2.5 py-1.5 text-[11px] font-medium text-[#93c5fd] transition cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-md border border-[#2792C3]/50 bg-[#2792C3]/15 hover:bg-[#2792C3]/25 px-2.5 py-1.5 text-[11px] font-medium text-[#5EC4D4] transition cursor-pointer"
                           >
                             <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
                             Bill
@@ -347,7 +347,7 @@ export function TenantsPanel({
                               type="button"
                               disabled={busyId === t.id}
                               onClick={() => void handleEnableTenant(t)}
-                              className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/30 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-300 transition cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#34D399]/40 bg-[#34D399]/15 hover:bg-[#34D399]/25 px-2.5 py-1.5 text-[11px] font-semibold text-[#6EE7B7] transition cursor-pointer"
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                               Enable
@@ -360,7 +360,7 @@ export function TenantsPanel({
                                 setBlockingTenant(t);
                                 setBlockReason('');
                               }}
-                              className="inline-flex items-center gap-1 rounded-md border border-red-500/40 bg-red-500/15 hover:bg-red-500/30 px-2.5 py-1.5 text-[11px] font-semibold text-red-300 transition cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#F87171]/40 bg-[#F87171]/15 hover:bg-[#F87171]/25 px-2.5 py-1.5 text-[11px] font-semibold text-[#FCA5A5] transition cursor-pointer"
                             >
                               <Ban className="h-3.5 w-3.5" aria-hidden="true" />
                               Block
@@ -384,12 +384,12 @@ export function TenantsPanel({
             onSubmit={handleCreateTenant}
             className="zt-card-elevated w-full max-w-lg rounded-2xl p-6 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-[#232d3f] pb-3">
-              <h3 className="text-base font-semibold text-[#f8fafc]">Provision New Tenant</h3>
+            <div className="flex items-center justify-between border-b border-[#3D4F69] pb-3">
+              <h3 className="text-base font-semibold text-[#FFFFFB]">Provision New Tenant</h3>
               <button
                 type="button"
                 onClick={() => setShowCreate(false)}
-                className="text-[#94a3b8] hover:text-white cursor-pointer"
+                className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer"
                 aria-label="Close modal"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -397,7 +397,7 @@ export function TenantsPanel({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
-                <label className="block text-[#94a3b8] mb-1">Organization Name</label>
+                <label className="block text-[#98AEB1] mb-1">Organization Name</label>
                 <input
                   required
                   value={newName}
@@ -407,7 +407,7 @@ export function TenantsPanel({
                 />
               </div>
               <div>
-                <label className="block text-[#94a3b8] mb-1">Primary Domain</label>
+                <label className="block text-[#98AEB1] mb-1">Primary Domain</label>
                 <input
                   required
                   value={newDomain}
@@ -417,7 +417,7 @@ export function TenantsPanel({
                 />
               </div>
               <div>
-                <label className="block text-[#94a3b8] mb-1">Billing Email</label>
+                <label className="block text-[#98AEB1] mb-1">Billing Email</label>
                 <input
                   type="email"
                   value={newEmail}
@@ -427,7 +427,7 @@ export function TenantsPanel({
                 />
               </div>
               <div>
-                <label className="block text-[#94a3b8] mb-1">Cloud Region</label>
+                <label className="block text-[#98AEB1] mb-1">Cloud Region</label>
                 <select
                   value={newRegion}
                   onChange={(e) => setNewRegion(e.target.value)}
@@ -441,7 +441,7 @@ export function TenantsPanel({
                 </select>
               </div>
               <div>
-                <label className="block text-[#94a3b8] mb-1">Subscription Plan</label>
+                <label className="block text-[#98AEB1] mb-1">Subscription Plan</label>
                 <select
                   value={newPlanId}
                   onChange={(e) => setNewPlanId(e.target.value)}
@@ -455,7 +455,7 @@ export function TenantsPanel({
                 </select>
               </div>
               <div>
-                <label className="block text-[#94a3b8] mb-1">Initial Seats</label>
+                <label className="block text-[#98AEB1] mb-1">Initial Seats</label>
                 <input
                   type="number"
                   min={1}
@@ -465,7 +465,7 @@ export function TenantsPanel({
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[#94a3b8] mb-1">Initial Subscription Status</label>
+                <label className="block text-[#98AEB1] mb-1">Initial Subscription Status</label>
                 <select
                   value={newStatus}
                   onChange={(e) => setNewStatus(e.target.value as Tenant['subscriptionStatus'])}
@@ -504,30 +504,30 @@ export function TenantsPanel({
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleBlockConfirm}
-            className="w-full max-w-md rounded-2xl border border-red-500/40 bg-[#192233] p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md rounded-2xl border border-[#F87171]/50 bg-[#2B374B] p-6 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-[#232d3f] pb-3">
-              <h3 className="text-base font-semibold text-red-300 flex items-center gap-2">
+            <div className="flex items-center justify-between border-b border-[#3D4F69] pb-3">
+              <h3 className="text-base font-semibold text-[#FCA5A5] flex items-center gap-2">
                 <Ban className="h-4 w-4" aria-hidden="true" />
                 Block Organization Access
               </h3>
               <button
                 type="button"
                 onClick={() => setBlockingTenant(null)}
-                className="text-[#94a3b8] hover:text-white cursor-pointer"
+                className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer"
                 aria-label="Close modal"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <p className="text-xs text-[#cbd5e1] leading-relaxed">
-              Blocking <span className="font-semibold text-[#f8fafc]">{blockingTenant.name}</span>{' '}
-              immediately rejects API calls (<code className="text-red-300 font-mono">403 TENANT_BLOCKED</code>),
+            <p className="text-xs text-[#E6ECEE] leading-relaxed">
+              Blocking <span className="font-semibold text-[#FFFFFB]">{blockingTenant.name}</span>{' '}
+              immediately rejects API calls (<code className="text-[#FCA5A5] font-mono">403 TENANT_BLOCKED</code>),
               blocks Microsoft 365 SSO sign-in, stops mail delivery, and halts Outlook Add-in
               signature insertion.
             </p>
             <div>
-              <label className="block text-xs text-[#94a3b8] mb-1">Suspension Reason</label>
+              <label className="block text-xs text-[#98AEB1] mb-1">Suspension Reason</label>
               <input
                 type="text"
                 value={blockReason}
@@ -547,7 +547,7 @@ export function TenantsPanel({
               <button
                 type="submit"
                 disabled={busyId === blockingTenant.id}
-                className="rounded-md bg-red-600 hover:bg-red-500 px-4 py-2 text-xs font-semibold text-white cursor-pointer transition-colors"
+                className="rounded-md bg-[#F87171] hover:bg-[#FCA5A5] px-4 py-2 text-xs font-semibold text-[#17184B] cursor-pointer transition-colors"
               >
                 Confirm Block
               </button>
@@ -561,17 +561,17 @@ export function TenantsPanel({
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex justify-end">
           <form
             onSubmit={handleSaveEdit}
-            className="w-full max-w-xl bg-[#0d121b] border-l border-[#313f59] h-full overflow-y-auto p-6 space-y-5 shadow-2xl"
+            className="w-full max-w-xl bg-[#12143D] border-l border-[#80989B] h-full overflow-y-auto p-6 space-y-5 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-[#232d3f] pb-4">
+            <div className="flex items-center justify-between border-b border-[#3D4F69] pb-4">
               <div>
-                <h3 className="text-base font-semibold text-[#f8fafc]">{editingTenant.name}</h3>
-                <p className="text-xs text-[#94a3b8] font-mono">{editingTenant.id}</p>
+                <h3 className="text-base font-semibold text-[#FFFFFB]">{editingTenant.name}</h3>
+                <p className="text-xs text-[#98AEB1] font-mono">{editingTenant.id}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingTenant(null)}
-                className="text-[#94a3b8] hover:text-white cursor-pointer"
+                className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer"
                 aria-label="Close tenant drawer"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -580,7 +580,7 @@ export function TenantsPanel({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
-                <label className="block text-[#94a3b8] mb-1">Organization Name</label>
+                <label className="block text-[#98AEB1] mb-1">Organization Name</label>
                 <input
                   value={editDraft.name || ''}
                   onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })}
@@ -588,7 +588,7 @@ export function TenantsPanel({
                 />
               </div>
               <div>
-                <label className="block text-[#94a3b8] mb-1">Primary Domain</label>
+                <label className="block text-[#98AEB1] mb-1">Primary Domain</label>
                 <input
                   value={editDraft.primaryDomain || ''}
                   onChange={(e) => setEditDraft({ ...editDraft, primaryDomain: e.target.value })}
@@ -596,7 +596,7 @@ export function TenantsPanel({
                 />
               </div>
               <div>
-                <label className="block text-[#94a3b8] mb-1">Entra Directory ID</label>
+                <label className="block text-[#98AEB1] mb-1">Entra Directory ID</label>
                 <input
                   value={editDraft.msTenantId || ''}
                   onChange={(e) => setEditDraft({ ...editDraft, msTenantId: e.target.value })}
@@ -605,7 +605,7 @@ export function TenantsPanel({
                 />
               </div>
               <div>
-                <label className="block text-[#94a3b8] mb-1">Billing Contact Email</label>
+                <label className="block text-[#98AEB1] mb-1">Billing Contact Email</label>
                 <input
                   value={editDraft.billingEmail || ''}
                   onChange={(e) => setEditDraft({ ...editDraft, billingEmail: e.target.value })}
@@ -613,7 +613,7 @@ export function TenantsPanel({
                 />
               </div>
               <div>
-                <label className="block text-[#94a3b8] mb-1">Subscription Status</label>
+                <label className="block text-[#98AEB1] mb-1">Subscription Status</label>
                 <select
                   value={editDraft.subscriptionStatus || 'Active'}
                   onChange={(e) =>
@@ -632,7 +632,7 @@ export function TenantsPanel({
                 </select>
               </div>
               <div>
-                <label className="block text-[#94a3b8] mb-1">Seat Limit</label>
+                <label className="block text-[#98AEB1] mb-1">Seat Limit</label>
                 <input
                   type="number"
                   min={1}
@@ -644,7 +644,7 @@ export function TenantsPanel({
                 />
               </div>
               <div>
-                <label className="block text-[#94a3b8] mb-1">Region</label>
+                <label className="block text-[#98AEB1] mb-1">Region</label>
                 <select
                   value={editDraft.region || REGIONS[0]}
                   onChange={(e) => setEditDraft({ ...editDraft, region: e.target.value })}
@@ -658,7 +658,7 @@ export function TenantsPanel({
                 </select>
               </div>
               <div>
-                <label className="block text-[#94a3b8] mb-1">Signature Mode</label>
+                <label className="block text-[#98AEB1] mb-1">Signature Mode</label>
                 <select
                   value={editDraft.signatureMode || 'combo'}
                   onChange={(e) =>
@@ -673,8 +673,8 @@ export function TenantsPanel({
               </div>
             </div>
 
-            <div className="border-t border-[#232d3f] pt-4 space-y-2.5 text-xs">
-              <div className="font-semibold text-[#e2e8f0]">Platform Feature Entitlements</div>
+            <div className="border-t border-[#3D4F69] pt-4 space-y-2.5 text-xs">
+              <div className="font-semibold text-[#E6ECEE]">Platform Feature Entitlements</div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {[
                   ['autoresponderEnabled', 'Autoresponders'],
@@ -683,23 +683,23 @@ export function TenantsPanel({
                 ].map(([key, label]) => (
                   <label
                     key={key}
-                    className="flex items-center gap-2 rounded-lg border border-[#232d3f] bg-[#131a26] px-3 py-2 cursor-pointer hover:border-[#313f59] transition-colors"
+                    className="flex items-center gap-2 rounded-lg border border-[#3D4F69] bg-[#232B45] px-3 py-2 cursor-pointer hover:border-[#80989B] transition-colors"
                   >
                     <input
                       type="checkbox"
                       checked={Boolean(editDraft[key as keyof Tenant])}
                       onChange={(e) => setEditDraft({ ...editDraft, [key]: e.target.checked })}
-                      className="accent-[#2563eb]"
+                      className="accent-[#2792C3]"
                     />
-                    <span className="text-[#cbd5e1]">{label}</span>
+                    <span className="text-[#E6ECEE]">{label}</span>
                   </label>
                 ))}
               </div>
             </div>
 
             {editDraft.outlookAddin && (
-              <div className="border-t border-[#232d3f] pt-4 space-y-2.5 text-xs">
-                <div className="font-semibold text-[#e2e8f0]">Outlook Add-in Controls</div>
+              <div className="border-t border-[#3D4F69] pt-4 space-y-2.5 text-xs">
+                <div className="font-semibold text-[#E6ECEE]">Outlook Add-in Controls</div>
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     ['mobileEnabled', 'iOS / Android Compose'],
@@ -709,7 +709,7 @@ export function TenantsPanel({
                   ].map(([key, label]) => (
                     <label
                       key={key}
-                      className="flex items-center gap-2 rounded-lg border border-[#232d3f] bg-[#131a26] px-3 py-2 cursor-pointer hover:border-[#313f59] transition-colors"
+                      className="flex items-center gap-2 rounded-lg border border-[#3D4F69] bg-[#232B45] px-3 py-2 cursor-pointer hover:border-[#80989B] transition-colors"
                     >
                       <input
                         type="checkbox"
@@ -725,16 +725,16 @@ export function TenantsPanel({
                             },
                           })
                         }
-                        className="accent-[#2563eb]"
+                        className="accent-[#2792C3]"
                       />
-                      <span className="text-[#cbd5e1]">{label}</span>
+                      <span className="text-[#E6ECEE]">{label}</span>
                     </label>
                   ))}
                 </div>
               </div>
             )}
 
-            <div className="flex justify-end gap-2 border-t border-[#232d3f] pt-4">
+            <div className="flex justify-end gap-2 border-t border-[#3D4F69] pt-4">
               <button
                 type="button"
                 onClick={() => setEditingTenant(null)}

@@ -94,7 +94,7 @@ export function SuperAdminApp() {
 
   if (checkingSession) {
     return (
-      <div className="min-h-screen bg-[#080b11] text-[#94a3b8] flex items-center justify-center text-sm">
+      <div className="min-h-screen bg-[#17184B] text-[#98AEB1] flex items-center justify-center text-sm">
         Connecting to ZedTwo Platform Control Plane...
       </div>
     );
@@ -121,24 +121,24 @@ export function SuperAdminApp() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#080b11] text-[#f8fafc] flex flex-col">
+    <div className="min-h-screen bg-[#17184B] text-[#FFFFFB] flex flex-col">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#232d3f] bg-[#0d121b]/95 backdrop-blur-md px-6 py-3">
+      <header className="sticky top-0 z-30 border-b border-[#3D4F69] bg-[#12143D]/95 backdrop-blur-md px-6 py-3">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-[#2563eb]/20 border border-[#3b82f6]/40 flex items-center justify-center text-[#60a5fa]">
+            <div className="h-9 w-9 rounded-lg bg-[#232B45] border border-[#33A6B8]/65 flex items-center justify-center text-[#5EC4D4]">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-bold text-[#f8fafc] text-sm tracking-tight">
+                <span className="font-bold text-[#FFFFFB] text-sm tracking-tight">
                   {(platformName.includes('Platform') ? platformName : `${platformName} Platform`)} Super Admin
                 </span>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#2563eb]/20 border border-[#3b82f6]/30 text-[#93c5fd] whitespace-nowrap">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#232B45] border border-[#33A6B8]/60 text-[#5EC4D4] whitespace-nowrap">
                   Control Plane
                 </span>
               </div>
-              <div className="text-[11px] text-[#94a3b8]">
+              <div className="text-[11px] text-[#98AEB1]">
                 Multi-tenant billing, subscription plans, tenant enforcement &amp; global policies
               </div>
             </div>
@@ -151,19 +151,19 @@ export function SuperAdminApp() {
               disabled={refreshing}
               className="zt-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
             >
-              <RefreshCw className={`h-3.5 w-3.5 text-[#60a5fa] ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <RefreshCw className={`h-3.5 w-3.5 text-[#5EC4D4] ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
               Refresh
             </button>
             <div className="hidden sm:block text-right">
-              <div className="text-xs font-semibold text-[#f8fafc]">{sessionAdmin.displayName}</div>
-              <div className="text-[10px] text-[#94a3b8]">
+              <div className="text-xs font-semibold text-[#FFFFFB]">{sessionAdmin.displayName}</div>
+              <div className="text-[10px] text-[#98AEB1]">
                 @{sessionAdmin.username} &bull; {sessionAdmin.role}
               </div>
             </div>
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#313f59] bg-[#131a26] hover:border-red-500/40 hover:text-red-300 px-3 py-1.5 text-xs text-[#cbd5e1] transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#80989B]/60 bg-[#2B374B] hover:border-[#F87171]/60 hover:text-[#FCA5A5] px-3 py-1.5 text-xs text-[#E6ECEE] transition cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               Sign out
@@ -181,10 +181,10 @@ export function SuperAdminApp() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs whitespace-nowrap transition cursor-pointer ${
                   active
-                    ? 'bg-[#2563eb] text-white shadow-sm'
-                    : 'text-[#94a3b8] hover:text-[#f8fafc] hover:bg-[#192233]'
+                    ? 'bg-[#2792C3] text-[#17184B] font-bold shadow-sm'
+                    : 'text-[#98AEB1] hover:text-[#FFFFFB] hover:bg-[#232B45] font-medium'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -192,7 +192,7 @@ export function SuperAdminApp() {
                 {tab.count !== undefined && (
                   <span
                     className={`text-[10px] px-1.5 py-0.2 rounded-full tabular-nums ${
-                      active ? 'bg-[#1d4ed8] text-white' : 'bg-[#192233] border border-[#232d3f] text-[#cbd5e1]'
+                      active ? 'bg-[#17184B]/20 text-[#17184B] font-bold' : 'bg-[#232B45] border border-[#3D4F69] text-[#E6ECEE]'
                     }`}
                   >
                     {tab.count}
@@ -210,8 +210,8 @@ export function SuperAdminApp() {
           <div
             className={`rounded-xl border px-4 py-3 text-xs font-medium shadow-2xl backdrop-blur-md ${
               toast.type === 'success'
-                ? 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200'
-                : 'bg-red-950/95 border-red-500/40 text-red-200'
+                ? 'bg-[#232B45]/95 border-[#34D399]/60 text-[#6EE7B7]'
+                : 'bg-[#232B45]/95 border-[#F87171]/60 text-[#FCA5A5]'
             }`}
           >
             {toast.message}
@@ -222,7 +222,7 @@ export function SuperAdminApp() {
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-6">
         {!overview ? (
-          <div className="zt-card p-10 text-center text-xs text-[#94a3b8]">
+          <div className="zt-card p-10 text-center text-xs text-[#98AEB1]">
             Loading platform overview...
           </div>
         ) : (
@@ -231,53 +231,53 @@ export function SuperAdminApp() {
               <div className="space-y-6">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="zt-card p-4">
-                    <div className="flex items-center justify-between text-xs text-[#94a3b8]">
+                    <div className="flex items-center justify-between text-xs text-[#98AEB1]">
                       <span>Tenants</span>
-                      <Building2 className="h-4 w-4 text-[#60a5fa]" aria-hidden="true" />
+                      <Building2 className="h-4 w-4 text-[#5EC4D4]" aria-hidden="true" />
                     </div>
-                    <div className="text-2xl font-bold text-[#f8fafc] mt-2 tabular-nums">
+                    <div className="text-2xl font-bold text-[#FFFFFB] mt-2 tabular-nums">
                       {overview.kpis.totalTenants}
                     </div>
-                    <div className="text-[11px] text-[#94a3b8] mt-1 tabular-nums">
+                    <div className="text-[11px] text-[#98AEB1] mt-1 tabular-nums">
                       {overview.kpis.activeTenants} Active &bull; {overview.kpis.blockedTenants}{' '}
                       Blocked
                     </div>
                   </div>
                   <div className="zt-card p-4">
-                    <div className="flex items-center justify-between text-xs text-[#94a3b8]">
+                    <div className="flex items-center justify-between text-xs text-[#98AEB1]">
                       <span>Paid Platform Revenue (MVR)</span>
-                      <Banknote className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                      <Banknote className="h-4 w-4 text-[#34D399]" aria-hidden="true" />
                     </div>
-                    <div className="text-2xl font-bold text-emerald-400 mt-2 tabular-nums">
+                    <div className="text-2xl font-bold text-[#6EE7B7] mt-2 tabular-nums">
                       {formatMvr(overview.kpis.paidRevenueMvr)}
                     </div>
-                    <div className="text-[11px] text-[#94a3b8] mt-1 tabular-nums">
+                    <div className="text-[11px] text-[#98AEB1] mt-1 tabular-nums">
                       Across {overview.kpis.totalOrders} billing orders
                     </div>
                   </div>
                   <div className="zt-card p-4">
-                    <div className="flex items-center justify-between text-xs text-[#94a3b8]">
+                    <div className="flex items-center justify-between text-xs text-[#98AEB1]">
                       <span>Seat Utilization</span>
-                      <Users className="h-4 w-4 text-[#60a5fa]" aria-hidden="true" />
+                      <Users className="h-4 w-4 text-[#5EC4D4]" aria-hidden="true" />
                     </div>
-                    <div className="text-2xl font-bold text-[#f8fafc] mt-2 tabular-nums">
+                    <div className="text-2xl font-bold text-[#FFFFFB] mt-2 tabular-nums">
                       {overview.kpis.totalSeatsUsed} / {overview.kpis.totalSeatsPurchased}
                     </div>
-                    <div className="text-[11px] text-[#94a3b8] mt-1">
+                    <div className="text-[11px] text-[#98AEB1] mt-1">
                       Licensed vs provisioned users
                     </div>
                   </div>
                   <div className="zt-card p-4">
-                    <div className="flex items-center justify-between text-xs text-[#94a3b8]">
+                    <div className="flex items-center justify-between text-xs text-[#98AEB1]">
                       <span>Live SSO Sessions</span>
-                      <Activity className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                      <Activity className="h-4 w-4 text-[#FBBF24]" aria-hidden="true" />
                     </div>
-                    <div className="text-2xl font-bold text-[#f8fafc] mt-2 tabular-nums">
+                    <div className="text-2xl font-bold text-[#FFFFFB] mt-2 tabular-nums">
                       {overview.kpis.activeUserSessions}
                     </div>
-                    <div className="text-[11px] text-[#94a3b8] mt-1">
+                    <div className="text-[11px] text-[#98AEB1] mt-1">
                       Self-serve signup:{' '}
-                      <span className="text-[#e2e8f0]">
+                      <span className="text-[#E6ECEE]">
                         {overview.settings.allowSelfServeSignup ? 'Open' : 'Paused'}
                       </span>
                     </div>
@@ -287,11 +287,11 @@ export function SuperAdminApp() {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div className="zt-card p-5 space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-semibold text-[#f8fafc]">Organizations Health</h3>
+                      <h3 className="text-sm font-semibold text-[#FFFFFB]">Organizations Health</h3>
                       <button
                         type="button"
                         onClick={() => setActiveTab('tenants')}
-                        className="text-xs text-[#60a5fa] hover:text-[#93c5fd] hover:underline cursor-pointer"
+                        className="text-xs text-[#5EC4D4] hover:text-[#FFFFFB] hover:underline cursor-pointer"
                       >
                         Manage Tenants &rarr;
                       </button>
@@ -300,27 +300,27 @@ export function SuperAdminApp() {
                       {overview.tenants.map((t) => (
                         <div
                           key={t.id}
-                          className="flex items-center justify-between rounded-lg border border-[#232d3f] bg-[#080b11] px-3.5 py-2.5 text-xs hover:border-[#313f59] transition-colors"
+                          className="flex items-center justify-between rounded-lg border border-[#3D4F69] bg-[#141742] px-3.5 py-2.5 text-xs hover:border-[#80989B] transition-colors"
                         >
                           <div>
-                            <div className="font-semibold text-[#f8fafc] flex items-center gap-2">
+                            <div className="font-semibold text-[#FFFFFB] flex items-center gap-2">
                               {t.name}
                               {t.isBlocked && (
-                                <span className="inline-flex items-center gap-1 text-[10px] text-red-300 bg-red-500/15 border border-red-500/30 px-1.5 py-0.5 rounded whitespace-nowrap">
+                                <span className="inline-flex items-center gap-1 text-[10px] text-[#FCA5A5] bg-[#232B45] border border-[#F87171]/60 px-1.5 py-0.5 rounded whitespace-nowrap">
                                   <Ban className="h-2.5 w-2.5" aria-hidden="true" />
                                   Blocked
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-[#94a3b8]">
+                            <div className="text-[11px] text-[#98AEB1]">
                               {t.primaryDomain} &bull; {t.plan} ({t.subscriptionStatus})
                             </div>
                           </div>
                           <div className="text-right tabular-nums">
-                            <div className="font-semibold text-[#e2e8f0]">
+                            <div className="font-semibold text-[#E6ECEE]">
                               {t.licensesUsed}/{t.licensesTotal} seats
                             </div>
-                            <div className="text-[11px] text-emerald-400 whitespace-nowrap">
+                            <div className="text-[11px] text-[#6EE7B7] whitespace-nowrap">
                               {formatMvr(t.totalPaidMvr)} paid
                             </div>
                           </div>
@@ -331,11 +331,11 @@ export function SuperAdminApp() {
 
                   <div className="zt-card p-5 space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-semibold text-[#f8fafc]">Recent Billing Transactions</h3>
+                      <h3 className="text-sm font-semibold text-[#FFFFFB]">Recent Billing Transactions</h3>
                       <button
                         type="button"
                         onClick={() => setActiveTab('billing')}
-                        className="text-xs text-[#60a5fa] hover:text-[#93c5fd] hover:underline cursor-pointer"
+                        className="text-xs text-[#5EC4D4] hover:text-[#FFFFFB] hover:underline cursor-pointer"
                       >
                         Full Ledger &rarr;
                       </button>
@@ -344,24 +344,24 @@ export function SuperAdminApp() {
                       {overview.orders.slice(0, 6).map((o) => (
                         <div
                           key={o.id}
-                          className="flex items-center justify-between rounded-lg border border-[#232d3f] bg-[#080b11] px-3.5 py-2.5 text-xs hover:border-[#313f59] transition-colors"
+                          className="flex items-center justify-between rounded-lg border border-[#3D4F69] bg-[#141742] px-3.5 py-2.5 text-xs hover:border-[#80989B] transition-colors"
                         >
                           <div>
-                            <div className="font-semibold text-[#f8fafc]">{o.tenantName}</div>
-                            <div className="text-[11px] text-[#94a3b8] tabular-nums">
+                            <div className="font-semibold text-[#FFFFFB]">{o.tenantName}</div>
+                            <div className="text-[11px] text-[#98AEB1] tabular-nums">
                               {o.planName} &bull; {o.seatsPurchased} seats ({o.billingCycle})
                             </div>
                           </div>
                           <div className="text-right tabular-nums">
-                            <div className="font-semibold text-emerald-400">
+                            <div className="font-semibold text-[#6EE7B7]">
                               {formatMvr(getOrderAmountMvr(o))}
                             </div>
-                            <div className="text-[10px] uppercase text-[#94a3b8]">{o.status}</div>
+                            <div className="text-[10px] uppercase text-[#98AEB1]">{o.status}</div>
                           </div>
                         </div>
                       ))}
                       {overview.orders.length === 0 && (
-                        <div className="text-xs text-[#64748b] py-8 text-center">
+                        <div className="text-xs text-[#98AEB1] py-8 text-center">
                           No orders recorded yet.
                         </div>
                       )}

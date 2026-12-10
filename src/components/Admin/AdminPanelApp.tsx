@@ -219,8 +219,8 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
           role={oauthBanner.type === 'error' ? 'alert' : 'status'}
           className={`px-4 py-3 rounded-xl border text-xs flex items-center justify-between gap-3 ${
             oauthBanner.type === 'success'
-              ? 'bg-emerald-950/50 border-emerald-500/35 text-emerald-200'
-              : 'bg-rose-950/55 border-rose-500/40 text-rose-200'
+              ? 'bg-[#232B45] border-[#34D399]/55 text-[#6EE7B7]'
+              : 'bg-[#232B45] border-[#F87171]/60 text-[#FCA5A5]'
           }`}
         >
           <span className="font-medium">{oauthBanner.text}</span>
@@ -228,7 +228,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
             type="button"
             onClick={() => setOauthBanner(null)}
             aria-label="Dismiss notification"
-            className="text-slate-400 hover:text-white cursor-pointer p-1 rounded"
+            className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer p-1 rounded"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -239,16 +239,16 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
         <div className="space-y-5">
           {tenants[0] && (
             <div className="zt-card overflow-hidden">
-              <div className="bg-[#0d121b] text-white px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-blue-500/40">
+              <div className="bg-[#12143D] text-[#FFFFFB] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-[#33A6B8]/50">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-blue-600/15 border border-blue-500/35 flex items-center justify-center text-blue-400 shrink-0">
+                  <div className="w-9 h-9 rounded-lg bg-[#232B45] border border-[#33A6B8]/60 flex items-center justify-center text-[#5EC4D4] shrink-0">
                     <Cloud className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <div>
-                    <div className="text-xs font-bold tracking-wide uppercase text-white">
+                    <div className="text-xs font-bold tracking-wide uppercase text-[#FFFFFB]">
                       Microsoft 365 OAuth &amp; Graph Directory Sync
                     </div>
-                    <div className="text-[11px] text-slate-300 mt-0.5">
+                    <div className="text-[11px] text-[#E6ECEE] mt-0.5">
                       {msStatus?.connected
                         ? `Connected as ${msStatus.accountName || msStatus.accountEmail} (${msStatus.accountEmail}) · ${msStatus.organizationName || msStatus.primaryDomain || 'Microsoft 365'}`
                         : msStatus?.configured
@@ -268,9 +268,9 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                   </a>
                   <a
                     href={api.getMicrosoftLoginUrl(tenants[0].id, '/?app=admin')}
-                    className="zt-btn-secondary border-blue-500/40"
+                    className="zt-btn-secondary border-[#33A6B8]/60"
                   >
-                    <Link2 className="w-3.5 h-3.5 text-blue-400" aria-hidden="true" />
+                    <Link2 className="w-3.5 h-3.5 text-[#5EC4D4]" aria-hidden="true" />
                     {msStatus?.connected ? 'Reconnect M365' : 'Connect Microsoft 365'}
                   </a>
                   <button
@@ -295,7 +295,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDisconnectMicrosoft(tenants[0].id)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-2 bg-transparent hover:bg-rose-950/60 border border-[#313f59] hover:border-rose-500/40 text-slate-300 hover:text-rose-300 text-xs font-semibold rounded-lg cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-2 bg-transparent hover:bg-[#232B45] border border-[#80989B]/60 hover:border-[#F87171]/60 text-[#E6ECEE] hover:text-[#FCA5A5] text-xs font-semibold rounded-lg cursor-pointer transition-colors"
                     >
                       <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                       Disconnect
@@ -303,56 +303,56 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                   )}
                 </div>
               </div>
-              <div className="px-4 py-2.5 bg-[#090d14] text-[11px] text-slate-300 flex flex-wrap items-center justify-between gap-3">
+              <div className="px-4 py-2.5 bg-[#232B45] text-[11px] text-[#E6ECEE] flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-4">
                   <span>
                     Status:{' '}
-                    <b className={msStatus?.connected ? 'text-emerald-400' : 'text-slate-200'}>
+                    <b className={msStatus?.connected ? 'text-[#34D399]' : 'text-[#FFFFFB]'}>
                       {msStatus?.connected ? 'Connected (Delegated + App Sync)' : msStatus?.canSyncAppOnly ? 'Ready (App-Only Sync Available)' : 'Not connected'}
                     </b>
                   </span>
                   {msStatus?.lastSyncAt && (
                     <span>
-                      Last Graph Sync: <b className="text-slate-200">{new Date(msStatus.lastSyncAt).toLocaleString()}</b> ({msStatus.lastSyncCount} users)
+                      Last Graph Sync: <b className="text-[#FFFFFB]">{new Date(msStatus.lastSyncAt).toLocaleString()}</b> ({msStatus.lastSyncCount} users)
                     </span>
                   )}
                   {msStatus?.canSendMail && (
-                    <span className="px-2 py-0.5 rounded-md bg-blue-600/20 border border-blue-500/35 text-blue-300 font-semibold">
+                    <span className="px-2 py-0.5 rounded-md bg-[#2792C3]/25 border border-[#33A6B8]/60 text-[#5EC4D4] font-semibold">
                       Mail.Send Active
                     </span>
                   )}
                 </div>
-                <label className="inline-flex items-center gap-1.5 cursor-pointer text-slate-300">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer text-[#E6ECEE]">
                   <input
                     type="checkbox"
                     checked={replaceDemoOnSync}
                     onChange={(e) => setReplaceDemoOnSync(e.target.checked)}
-                    className="accent-blue-600"
+                    className="accent-[#2792C3]"
                   />
                   Replace local sample users during sync
                 </label>
               </div>
               {(syncMsg || syncError || msStatus?.lastError || verifyReport || tenants[0]?.m365Provisioning?.addinVerifiedLive) && (
-                <div className="px-4 py-3 bg-[#131a26] border-t border-[#232d3f] text-xs space-y-2.5">
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
-                    <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
+                <div className="px-4 py-3 bg-[#2B374B] border-t border-[#3D4F69] text-xs space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#E6ECEE]">
+                    <span className="inline-flex items-center gap-1 text-[#34D399] font-semibold">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> Live Rule &amp; JS Auto-Sync Active (`no-store`)
                     </span>
                     {tenants[0]?.m365Provisioning?.addinVerifiedLive ? (
-                      <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
+                      <span className="inline-flex items-center gap-1 text-[#34D399] font-semibold">
                         <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> Client Add-in Heartbeat Active ({tenants[0].m365Provisioning.lastAddinSenderEmail}
                         {tenants[0].m365Provisioning.lastAddinPlatform ? ` · ${tenants[0].m365Provisioning.lastAddinPlatform}` : ''}
                         {tenants[0].m365Provisioning.deployedVersion ? ` · v${tenants[0].m365Provisioning.deployedVersion}` : ''})
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-amber-300">
-                        <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> Initial M365 Tenant Add-in Install: deploy once via Integrated Apps / AppSource / PS1 script; all rule edits auto-update afterward
+                      <span className="inline-flex items-center gap-1 text-[#FCD34D]">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#FBBF24]" aria-hidden="true" /> Initial M365 Tenant Add-in Install: deploy once via Integrated Apps / AppSource / PS1 script; all rule edits auto-update afterward
                       </span>
                     )}
                     {tenants[0]?.m365Provisioning?.deployedVersion &&
                       tenants[0].m365Provisioning.deployedVersion !== '1.0.5.0' && (
-                        <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> M365 Integrated Apps on v{tenants[0].m365Provisioning.deployedVersion} &mdash; update to v1.0.5.0 for Outlook on iOS
+                        <span className="inline-flex items-center gap-1 text-[#FCD34D] font-semibold">
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#FBBF24]" aria-hidden="true" /> M365 Integrated Apps on v{tenants[0].m365Provisioning.deployedVersion} &mdash; update to v1.0.5.0 for Outlook on iOS
                         </span>
                       )}
                   </div>
@@ -363,26 +363,26 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                           key={chk.id}
                           className={`px-3 py-2 rounded-lg border text-[11px] flex items-start gap-2 ${
                             chk.ok
-                              ? 'bg-emerald-950/40 border-emerald-500/35 text-emerald-200'
-                              : 'bg-amber-950/40 border-amber-500/35 text-amber-200'
+                              ? 'bg-[#232B45] border-[#34D399]/55 text-[#6EE7B7]'
+                              : 'bg-[#232B45] border-[#FBBF24]/55 text-[#FCD34D]'
                           }`}
                         >
                           {chk.ok ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 mt-0.5 shrink-0" aria-hidden="true" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#34D399] mt-0.5 shrink-0" aria-hidden="true" />
                           ) : (
-                            <AlertCircle className="w-3.5 h-3.5 text-amber-400 mt-0.5 shrink-0" aria-hidden="true" />
+                            <AlertCircle className="w-3.5 h-3.5 text-[#FBBF24] mt-0.5 shrink-0" aria-hidden="true" />
                           )}
                           <div>
                             <div className="font-semibold">{chk.label}</div>
-                            <div className="text-[10px] opacity-85">{chk.detail}</div>
+                            <div className="text-[10px] opacity-90">{chk.detail}</div>
                           </div>
                         </div>
                       ))}
                     </div>
                   )}
-                  {syncMsg && <div className="text-emerald-300 font-medium">{syncMsg}</div>}
+                  {syncMsg && <div className="text-[#6EE7B7] font-medium">{syncMsg}</div>}
                   {(syncError || msStatus?.lastError) && (
-                    <div className="text-rose-300 font-medium">{syncError || msStatus?.lastError}</div>
+                    <div className="text-[#FCA5A5] font-medium">{syncError || msStatus?.lastError}</div>
                   )}
                 </div>
               )}
@@ -393,9 +393,9 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
             <div className="flex flex-wrap items-center gap-2.5">
               <a
                 href={api.getMicrosoftOnboardUrl('/?app=admin')}
-                className="zt-btn-secondary border-blue-500/45 py-2.5 tracking-wide"
+                className="zt-btn-secondary border-[#33A6B8]/60 py-2.5 tracking-wide"
               >
-                <Sparkles className="w-4 h-4 text-blue-400" aria-hidden="true" />
+                <Sparkles className="w-4 h-4 text-[#5EC4D4]" aria-hidden="true" />
                 ONBOARD CLIENT VIA MICROSOFT 365
               </a>
               <button
@@ -409,7 +409,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
             </div>
 
             <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+              <Search className="w-4 h-4 text-[#98AEB1] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -434,19 +434,19 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                     <th className="py-3 px-4 w-12" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#232d3f]/75">
+                <tbody className="divide-y divide-[#3D4F69]/75">
                   {filteredTenants.map((tenant) => (
-                    <tr key={tenant.id} className="hover:bg-[#192233]/65 transition-colors">
-                      <td className="py-4 px-4 font-semibold text-white">
+                    <tr key={tenant.id} className="hover:bg-[#36455E]/65 transition-colors">
+                      <td className="py-4 px-4 font-semibold text-[#FFFFFB]">
                         <button
                           type="button"
                           onClick={() => openManageDrawer(tenant, 'mode')}
-                          className="hover:text-blue-400 cursor-pointer text-left transition-colors"
+                          className="hover:text-[#5EC4D4] cursor-pointer text-left transition-colors"
                         >
                           {tenant.name}
                         </button>
-                        <div className="text-[11px] font-normal text-slate-400 mt-0.5">
-                          <span className="font-mono text-slate-300">{tenant.primaryDomain}</span> &middot; Mode:{' '}
+                        <div className="text-[11px] font-normal text-[#98AEB1] mt-0.5">
+                          <span className="font-mono text-[#E6ECEE]">{tenant.primaryDomain}</span> &middot; Mode:{' '}
                           {tenant.signatureMode.toUpperCase()} &middot;{' '}
                           {tenant.m365Provisioning?.addinVerifiedLive
                             ? 'Live Add-in Verified'
@@ -458,63 +458,63 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         </div>
                       </td>
                       <td className="py-4 px-4">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold text-xs whitespace-nowrap">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#232B45] border border-[#34D399]/50 text-[#6EE7B7] font-semibold text-xs whitespace-nowrap">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#34D399] shrink-0" aria-hidden="true" />
                           OK
                         </span>
                       </td>
-                      <td className="py-4 px-4 text-slate-200">{tenant.plan}</td>
+                      <td className="py-4 px-4 text-[#E6ECEE]">{tenant.plan}</td>
                       <td className="py-4 px-4">
-                        <span className="text-emerald-300 font-medium text-xs whitespace-nowrap">
+                        <span className="text-[#6EE7B7] font-medium text-xs whitespace-nowrap">
                           {tenant.subscriptionStatus}
                         </span>
                       </td>
-                      <td className="py-4 px-4 text-slate-200 font-medium tabular-nums whitespace-nowrap">
+                      <td className="py-4 px-4 text-[#E6ECEE] font-medium tabular-nums whitespace-nowrap">
                         {tenant.licensesUsed} / {tenant.licensesTotal}
                       </td>
-                      <td className="py-4 px-4 text-slate-300 text-xs">{tenant.region}</td>
+                      <td className="py-4 px-4 text-[#E6ECEE] text-xs">{tenant.region}</td>
                       <td className="py-4 px-4 relative">
                         <button
                           type="button"
                           onClick={() => setRowMenuId(rowMenuId === tenant.id ? null : tenant.id)}
                           aria-label={`Actions for ${tenant.name}`}
                           aria-expanded={rowMenuId === tenant.id}
-                          className="p-1.5 rounded-lg hover:bg-[#192233] cursor-pointer text-slate-400 hover:text-white transition-colors"
+                          className="p-1.5 rounded-lg hover:bg-[#232B45] cursor-pointer text-[#98AEB1] hover:text-[#FFFFFB] transition-colors"
                         >
                           <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
                         </button>
                         {rowMenuId === tenant.id && (
                           <>
                             <div className="fixed inset-0 z-10" onClick={() => setRowMenuId(null)} />
-                            <div className="absolute right-4 top-11 w-64 bg-[#192233] border border-[#313f59] rounded-xl shadow-2xl py-1.5 z-20 text-xs">
+                            <div className="absolute right-4 top-11 w-64 bg-[#232B45] border border-[#80989B]/70 rounded-xl shadow-2xl py-1.5 z-20 text-xs">
                               <button
                                 type="button"
                                 onClick={() => {
                                   setRowMenuId(null);
                                   onNavigateApp('signatures');
                                 }}
-                                className="w-full text-left px-3.5 py-2 hover:bg-[#1f2a3e] text-slate-200 hover:text-white cursor-pointer"
+                                className="w-full text-left px-3.5 py-2 hover:bg-[#36455E] text-[#E6ECEE] hover:text-[#FFFFFB] cursor-pointer"
                               >
                                 Manage signatures &amp; auto replies
                               </button>
                               <button
                                 type="button"
                                 onClick={() => openManageDrawer(tenant, 'mode')}
-                                className="w-full text-left px-3.5 py-2 hover:bg-[#1f2a3e] text-slate-200 hover:text-white cursor-pointer"
+                                className="w-full text-left px-3.5 py-2 hover:bg-[#36455E] text-[#E6ECEE] hover:text-[#FFFFFB] cursor-pointer"
                               >
                                 Tenant &amp; subscription settings
                               </button>
                               <button
                                 type="button"
                                 onClick={() => openManageDrawer(tenant, 'entra')}
-                                className="w-full text-left px-3.5 py-2 hover:bg-[#1f2a3e] text-slate-200 hover:text-white cursor-pointer"
+                                className="w-full text-left px-3.5 py-2 hover:bg-[#36455E] text-[#E6ECEE] hover:text-[#FFFFFB] cursor-pointer"
                               >
                                 Microsoft 365 OAuth &amp; Directory Sync
                               </button>
                               <button
                                 type="button"
                                 onClick={() => openManageDrawer(tenant, 'smtp')}
-                                className="w-full text-left px-3.5 py-2 hover:bg-[#1f2a3e] text-slate-200 hover:text-white cursor-pointer"
+                                className="w-full text-left px-3.5 py-2 hover:bg-[#36455E] text-[#E6ECEE] hover:text-[#FFFFFB] cursor-pointer"
                               >
                                 Configure SMTP mail gateway
                               </button>
@@ -532,7 +532,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
           <button
             type="button"
             onClick={() => setAddTenantOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-dashed border-[#313f59] rounded-lg text-xs text-slate-400 hover:border-blue-500 hover:text-blue-400 cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-dashed border-[#80989B] rounded-lg text-xs text-[#E6ECEE] hover:border-[#33A6B8] hover:text-[#5EC4D4] cursor-pointer transition-colors"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Add tenant
           </button>
@@ -545,25 +545,25 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
 
       {activeNav === 'service-status' && (
         <div className="space-y-4">
-          <h2 className="text-lg font-bold text-white tracking-tight">Service status &amp; Regional Health</h2>
+          <h2 className="text-lg font-bold text-[#FFFFFB] tracking-tight">Service status &amp; Regional Health</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {regions.map((r) => (
               <div key={r.name} className="zt-card p-4 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
-                    <Activity className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+                  <div className="w-9 h-9 rounded-lg bg-[#232B45] border border-[#34D399]/50 flex items-center justify-center">
+                    <Activity className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
                   </div>
                   <div>
-                    <div className="font-semibold text-sm text-white">{r.name}</div>
-                    <div className="text-xs text-slate-400">Cloud Relay &amp; Signature Engine</div>
+                    <div className="font-semibold text-sm text-[#FFFFFB]">{r.name}</div>
+                    <div className="text-xs text-[#98AEB1]">Cloud Relay &amp; Signature Engine</div>
                   </div>
                 </div>
                 <div className="text-right">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#232B45] border border-[#34D399]/50 text-[#6EE7B7] text-xs font-semibold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" aria-hidden="true" />
                     {r.status}
                   </span>
-                  <div className="text-[11px] font-mono text-slate-400 mt-1 tabular-nums">{r.latencyMs} ms</div>
+                  <div className="text-[11px] font-mono text-[#98AEB1] mt-1 tabular-nums">{r.latencyMs} ms</div>
                 </div>
               </div>
             ))}
@@ -575,8 +575,8 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
         <div className="space-y-5">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-white tracking-tight">Account &amp; admins</h2>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <h2 className="text-lg font-bold text-[#FFFFFB] tracking-tight">Account &amp; admins</h2>
+              <p className="text-xs text-[#98AEB1] mt-0.5">
                 Delegate signature management, attribute updates, or full tenant administration.
               </p>
             </div>
@@ -632,13 +632,13 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                   <th className="py-3 px-4 w-16" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#232d3f]/75 text-xs">
+              <tbody className="divide-y divide-[#3D4F69]/75 text-xs">
                 {admins.map((a) => (
-                  <tr key={a.id} className="hover:bg-[#192233]/65">
-                    <td className="py-3 px-4 font-semibold text-white">{a.name}</td>
-                    <td className="py-3 px-4 font-mono text-slate-300">{a.email}</td>
+                  <tr key={a.id} className="hover:bg-[#36455E]/65">
+                    <td className="py-3 px-4 font-semibold text-[#FFFFFB]">{a.name}</td>
+                    <td className="py-3 px-4 font-mono text-[#E6ECEE]">{a.email}</td>
                     <td className="py-3 px-4">
-                      <span className="px-2.5 py-0.5 rounded-md bg-blue-600/15 border border-blue-500/35 text-blue-300 text-xs font-medium">
+                      <span className="px-2.5 py-0.5 rounded-md bg-[#232B45] border border-[#33A6B8]/55 text-[#5EC4D4] text-xs font-medium">
                         {a.role}
                       </span>
                     </td>
@@ -650,7 +650,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                             await api.deleteAdmin(a.id);
                             await onRefresh();
                           }}
-                          className="text-slate-400 hover:text-rose-400 cursor-pointer p-1 rounded"
+                          className="text-[#98AEB1] hover:text-[#FCA5A5] cursor-pointer p-1 rounded"
                           title="Remove admin"
                           aria-label={`Remove ${a.email}`}
                         >
@@ -668,7 +668,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
 
       {activeNav === 'apps' && (
         <div>
-          <h2 className="text-lg font-bold text-white tracking-tight mb-4">Connected ZedTwo Apps</h2>
+          <h2 className="text-lg font-bold text-[#FFFFFB] tracking-tight mb-4">Connected ZedTwo Apps</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[
               { id: 'signatures' as AppId, title: 'Signatures', desc: 'Rule management, WYSIWYG Ribbon Editor, and rule tester.' },
@@ -678,15 +678,15 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
               { id: 'addin' as AppId, title: 'Mail Client Add-in', desc: 'Download manifest.xml and preview client-side taskpane.' },
               { id: 'delivery' as AppId, title: 'Mail & Delivery Hub', desc: 'Copy formatted signatures, download HTML/EML, or send via SMTP.' },
             ].map((card) => (
-              <div key={card.id} className="zt-card p-5 flex flex-col justify-between hover:border-[#313f59] transition-colors">
+              <div key={card.id} className="zt-card p-5 flex flex-col justify-between hover:border-[#80989B] transition-colors">
                 <div>
-                  <div className="font-bold text-sm text-white">{card.title}</div>
-                  <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">{card.desc}</p>
+                  <div className="font-bold text-sm text-[#FFFFFB]">{card.title}</div>
+                  <p className="text-xs text-[#98AEB1] mt-1.5 leading-relaxed">{card.desc}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigateApp(card.id)}
-                  className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-blue-400 hover:text-blue-300 hover:underline cursor-pointer w-fit"
+                  className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#5EC4D4] hover:text-[#FFFFFB] hover:underline cursor-pointer w-fit"
                 >
                   Open app <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -701,19 +701,19 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
         <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="zt-card-elevated shadow-2xl w-full max-w-md p-6">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-base text-white">Add tenant</h3>
+              <h3 className="font-bold text-base text-[#FFFFFB]">Add tenant</h3>
               <button
                 type="button"
                 onClick={() => setAddTenantOpen(false)}
                 aria-label="Close Add tenant dialog"
-                className="text-slate-400 hover:text-white cursor-pointer p-1 rounded"
+                className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer p-1 rounded"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleCreateTenant} className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-semibold text-slate-300 mb-1">Organization / Tenant name</label>
+                <label className="block font-semibold text-[#E6ECEE] mb-1">Organization / Tenant name</label>
                 <input
                   value={newTenantName}
                   onChange={(e) => setNewTenantName(e.target.value)}
@@ -723,7 +723,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-300 mb-1">Primary email domain (for internal vs external rules)</label>
+                <label className="block font-semibold text-[#E6ECEE] mb-1">Primary email domain (for internal vs external rules)</label>
                 <input
                   value={newTenantDomain}
                   onChange={(e) => setNewTenantDomain(e.target.value)}
@@ -732,7 +732,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-300 mb-1">Processing Region</label>
+                <label className="block font-semibold text-[#E6ECEE] mb-1">Processing Region</label>
                 <select
                   value={newTenantRegion}
                   onChange={(e) => setNewTenantRegion(e.target.value)}
@@ -764,24 +764,24 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
       {/* Manage Tenant Slide-over Drawer */}
       {selectedTenant && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-xs z-50 flex justify-end">
-          <div className="bg-[#131a26] border-l border-[#232d3f] w-full max-w-4xl h-full shadow-2xl flex flex-col text-slate-100">
-            <div className="px-6 py-4 border-b border-[#232d3f] bg-[#0d121b] flex items-center justify-between">
-              <h3 className="text-base font-bold text-white">
+          <div className="bg-[#2B374B] border-l border-[#80989B]/60 w-full max-w-4xl h-full shadow-2xl flex flex-col text-[#FFFFFB]">
+            <div className="px-6 py-4 border-b border-[#3D4F69] bg-[#12143D] flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#FFFFFB]">
                 Manage tenant {selectedTenant.name}
               </h3>
               <button
                 type="button"
                 onClick={() => setSelectedTenant(null)}
                 aria-label="Close drawer"
-                className="text-slate-400 hover:text-white cursor-pointer p-1 rounded"
+                className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer p-1 rounded"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
             <div className="flex flex-1 min-h-0">
-              <div className="w-60 bg-[#0d121b] border-r border-[#232d3f] p-3 overflow-y-auto text-sm space-y-1 shrink-0">
-                <div className="px-3 py-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              <div className="w-60 bg-[#12143D] border-r border-[#3D4F69] p-3 overflow-y-auto text-sm space-y-1 shrink-0">
+                <div className="px-3 py-1.5 text-[11px] font-bold text-[#98AEB1] uppercase tracking-wider">
                   TENANT SETTINGS
                 </div>
                 {[
@@ -797,15 +797,15 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                     onClick={() => setDrawerTab(item.id as typeof drawerTab)}
                     className={`w-full text-left px-3 py-2 rounded-lg text-[13px] cursor-pointer border transition-colors ${
                       drawerTab === item.id
-                        ? 'bg-blue-600/20 border-blue-500/40 text-blue-300 font-semibold'
-                        : 'border-transparent text-slate-300 hover:bg-[#192233] hover:text-white'
+                        ? 'bg-[#2792C3]/22 border-[#33A6B8]/65 text-[#5EC4D4] font-semibold'
+                        : 'border-transparent text-[#E6ECEE] hover:bg-[#232B45] hover:text-[#FFFFFB]'
                     }`}
                   >
                     {item.label}
                   </button>
                 ))}
 
-                <div className="px-3 pt-4 pb-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <div className="px-3 pt-4 pb-1.5 text-[11px] font-bold text-[#98AEB1] uppercase tracking-wider">
                   FEATURE SETTINGS
                 </div>
                 {[
@@ -820,8 +820,8 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                     onClick={() => setDrawerTab(item.id as typeof drawerTab)}
                     className={`w-full text-left px-3 py-2 rounded-lg text-[13px] cursor-pointer border transition-colors ${
                       drawerTab === item.id
-                        ? 'bg-blue-600/20 border-blue-500/40 text-blue-300 font-semibold'
-                        : 'border-transparent text-slate-300 hover:bg-[#192233] hover:text-white'
+                        ? 'bg-[#2792C3]/22 border-[#33A6B8]/65 text-[#5EC4D4] font-semibold'
+                        : 'border-transparent text-[#E6ECEE] hover:bg-[#232B45] hover:text-[#FFFFFB]'
                     }`}
                   >
                     {item.label}
@@ -829,11 +829,11 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                 ))}
               </div>
 
-              <div className="flex-1 p-6 overflow-y-auto bg-[#080b11]/50">
+              <div className="flex-1 p-6 overflow-y-auto bg-[#17184B]/85">
                 {drawerTab === 'mode' && (
                   <div className="space-y-4">
-                    <h4 className="text-base font-bold text-white">Signature mode</h4>
-                    <p className="text-xs text-slate-400">
+                    <h4 className="text-base font-bold text-[#FFFFFB]">Signature mode</h4>
+                    <p className="text-xs text-[#98AEB1]">
                       The service can work in three different modes. Choose one that works best for your organization.
                     </p>
 
@@ -875,22 +875,24 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                             onClick={() => handlePatchTenant({ signatureMode: card.mode })}
                             className={`text-left border rounded-xl p-4 transition-all cursor-pointer ${
                               active
-                                ? 'border-blue-500 ring-2 ring-blue-500/30 bg-blue-950/30'
-                                : 'border-[#232d3f] bg-[#131a26] hover:border-[#313f59]'
+                                ? 'border-[#33A6B8] ring-2 ring-[#33A6B8]/40 bg-[#232B45]'
+                                : 'border-[#3D4F69] bg-[#2B374B] hover:border-[#80989B]'
                             }`}
                           >
-                            <div className="font-bold text-sm text-center text-white pb-2.5 border-b border-[#232d3f] mb-3">
+                            <div className="font-bold text-sm text-center text-[#FFFFFB] pb-2.5 border-b border-[#3D4F69] mb-3">
                               {card.title}
                             </div>
-                            <ul className="space-y-2 text-xs text-slate-300 list-disc pl-4">
+                            <ul className="space-y-2 text-xs text-[#E6ECEE] list-disc pl-4">
                               {card.bullets.map((b) => (
                                 <li key={b}>{b}</li>
                               ))}
                             </ul>
                             <div className="mt-4 text-center">
                               <span
-                                className={`inline-block text-[11px] font-semibold px-3 py-1 rounded-md ${
-                                  active ? 'bg-blue-600 text-white' : 'bg-[#192233] text-slate-300'
+                                className={`inline-block text-[11px] px-3 py-1 rounded-md ${
+                                  active
+                                    ? 'bg-[#2792C3] text-[#17184B] font-bold'
+                                    : 'bg-[#232B45] text-[#E6ECEE] font-semibold'
                                 }`}
                               >
                                 {active ? 'Active Mode' : 'Select Mode'}
@@ -907,20 +909,20 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                   <div className="space-y-4 max-w-xl">
                     <div className="flex items-center justify-between">
                       <div>
-                        <h4 className="text-base font-bold text-white flex items-center gap-2">
-                          <Server className="w-4 h-4 text-blue-400" aria-hidden="true" />
+                        <h4 className="text-base font-bold text-[#FFFFFB] flex items-center gap-2">
+                          <Server className="w-4 h-4 text-[#5EC4D4]" aria-hidden="true" />
                           SMTP &amp; Live Mail Delivery Gateway
                         </h4>
-                        <p className="text-xs text-slate-400 mt-0.5">
+                        <p className="text-xs text-[#98AEB1] mt-0.5">
                           Connect Gmail, Resend, Postmark, or any custom SMTP server to send real stamped emails directly from the studio.
                         </p>
                       </div>
-                      <label className="flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer">
+                      <label className="flex items-center gap-2 text-xs font-semibold text-[#FFFFFB] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={smtpDraft.enabled}
                           onChange={(e) => setSmtpDraft({ ...smtpDraft, enabled: e.target.checked })}
-                          className="accent-blue-600"
+                          className="accent-[#2792C3]"
                         />
                         Enable SMTP
                       </label>
@@ -928,7 +930,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
 
                     <div className="grid grid-cols-2 gap-3 text-xs">
                       <div>
-                        <label className="block font-semibold text-slate-300 mb-1">SMTP Host</label>
+                        <label className="block font-semibold text-[#E6ECEE] mb-1">SMTP Host</label>
                         <input
                           value={smtpDraft.host}
                           onChange={(e) => setSmtpDraft({ ...smtpDraft, host: e.target.value })}
@@ -937,7 +939,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-slate-300 mb-1">Port</label>
+                        <label className="block font-semibold text-[#E6ECEE] mb-1">Port</label>
                         <input
                           type="number"
                           value={smtpDraft.port}
@@ -946,7 +948,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-slate-300 mb-1">Username / Email</label>
+                        <label className="block font-semibold text-[#E6ECEE] mb-1">Username / Email</label>
                         <input
                           value={smtpDraft.user}
                           onChange={(e) => setSmtpDraft({ ...smtpDraft, user: e.target.value })}
@@ -954,7 +956,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-slate-300 mb-1">Password / App Password</label>
+                        <label className="block font-semibold text-[#E6ECEE] mb-1">Password / App Password</label>
                         <input
                           type="password"
                           value={smtpDraft.pass}
@@ -963,7 +965,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-slate-300 mb-1">Default From Name</label>
+                        <label className="block font-semibold text-[#E6ECEE] mb-1">Default From Name</label>
                         <input
                           value={smtpDraft.fromName}
                           onChange={(e) => setSmtpDraft({ ...smtpDraft, fromName: e.target.value })}
@@ -971,7 +973,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-slate-300 mb-1">Default From Email</label>
+                        <label className="block font-semibold text-[#E6ECEE] mb-1">Default From Email</label>
                         <input
                           value={smtpDraft.fromEmail}
                           onChange={(e) => setSmtpDraft({ ...smtpDraft, fromEmail: e.target.value })}
@@ -980,12 +982,12 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                       </div>
                     </div>
 
-                    <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs text-[#E6ECEE] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={smtpDraft.secure}
                         onChange={(e) => setSmtpDraft({ ...smtpDraft, secure: e.target.checked })}
-                        className="accent-blue-600"
+                        className="accent-[#2792C3]"
                       />
                       Use implicit SSL/TLS (port 465)
                     </label>
@@ -1008,7 +1010,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                           const res = await api.testSmtp(selectedTenant.id, smtpDraft);
                           setSmtpTestResult(res);
                         }}
-                        className="zt-btn-secondary border-blue-500/40 text-blue-300"
+                        className="zt-btn-secondary border-[#33A6B8]/60 text-[#5EC4D4]"
                       >
                         TEST CONNECTION
                       </button>
@@ -1018,8 +1020,8 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                       <div
                         className={`p-3 rounded-lg text-xs font-medium border ${
                           smtpTestResult.ok
-                            ? 'bg-emerald-950/45 text-emerald-200 border-emerald-500/35'
-                            : 'bg-rose-950/50 text-rose-200 border-rose-500/40'
+                            ? 'bg-[#232B45] text-[#6EE7B7] border-[#34D399]/55'
+                            : 'bg-[#232B45] text-[#FCA5A5] border-[#F87171]/60'
                         }`}
                       >
                         {smtpTestResult.message}
@@ -1030,15 +1032,15 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
 
                 {drawerTab === 'entra' && (
                   <div className="space-y-4">
-                    <h4 className="text-base font-bold text-white">Microsoft 365 Authorization &amp; Directory Cache</h4>
-                    <p className="text-xs text-slate-400">
+                    <h4 className="text-base font-bold text-[#FFFFFB]">Microsoft 365 Authorization &amp; Directory Cache</h4>
+                    <p className="text-xs text-[#98AEB1]">
                       Authenticate via Microsoft OAuth 2.0 (PKCE) to synchronize real directory users, group memberships, profile attributes, and organization domains directly from Microsoft Graph.
                     </p>
 
-                    <div className="p-4 rounded-xl border border-[#232d3f] bg-[#0d121b] text-white space-y-3">
+                    <div className="p-4 rounded-xl border border-[#3D4F69] bg-[#12143D] text-[#FFFFFB] space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <div className="text-xs font-bold uppercase tracking-wider text-blue-400">
+                          <div className="text-xs font-bold uppercase tracking-wider text-[#5EC4D4]">
                             OAuth 2.0 Connection
                           </div>
                           <div className="text-sm font-semibold mt-0.5">
@@ -1047,7 +1049,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                               : 'Not authenticated'}
                           </div>
                           {msStatus?.msTenantId && (
-                            <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+                            <div className="text-[11px] font-mono text-[#98AEB1] mt-0.5">
                               Directory ID: {msStatus.msTenantId}
                               {msStatus.organizationName ? ` · Org: ${msStatus.organizationName}` : ''}
                             </div>
@@ -1065,7 +1067,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                             <button
                               type="button"
                               onClick={() => handleDisconnectMicrosoft(selectedTenant.id)}
-                              className="zt-btn-secondary hover:border-rose-500/40 hover:text-rose-300"
+                              className="zt-btn-secondary hover:border-[#F87171]/60 hover:text-[#FCA5A5]"
                             >
                               <LogOut className="w-3.5 h-3.5" aria-hidden="true" /> Disconnect
                             </button>
@@ -1073,11 +1075,11 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         </div>
                       </div>
                       {msStatus?.connected && msStatus.scopes.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[#232d3f]">
+                        <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[#3D4F69]">
                           {msStatus.scopes.map((sc) => (
                             <span
                               key={sc}
-                              className="px-2 py-0.5 rounded bg-[#131a26] border border-[#313f59] text-[10px] font-mono text-slate-300"
+                              className="px-2 py-0.5 rounded bg-[#2B374B] border border-[#80989B]/60 text-[10px] font-mono text-[#E6ECEE]"
                             >
                               {sc}
                             </span>
@@ -1086,23 +1088,23 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                       )}
                     </div>
 
-                    <div className="p-4 rounded-xl border border-[#232d3f] bg-[#131a26] flex flex-wrap items-center justify-between gap-3">
-                      <div className="text-xs text-slate-300">
+                    <div className="p-4 rounded-xl border border-[#3D4F69] bg-[#2B374B] flex flex-wrap items-center justify-between gap-3">
+                      <div className="text-xs text-[#E6ECEE]">
                         <div>
                           Last sync:{' '}
-                          <span className="font-semibold text-white">
+                          <span className="font-semibold text-[#FFFFFB]">
                             {new Date(selectedTenant.lastEntraSyncAt).toLocaleString()}
                           </span>
                         </div>
-                        <div className="text-slate-400 mt-0.5">
-                          Primary domain for internal/external checks: <b className="font-mono text-slate-200">{selectedTenant.primaryDomain}</b>
+                        <div className="text-[#98AEB1] mt-0.5">
+                          Primary domain for internal/external checks: <b className="font-mono text-[#E6ECEE]">{selectedTenant.primaryDomain}</b>
                         </div>
-                        <label className="inline-flex items-center gap-1.5 mt-2 cursor-pointer text-slate-300">
+                        <label className="inline-flex items-center gap-1.5 mt-2 cursor-pointer text-[#E6ECEE]">
                           <input
                             type="checkbox"
                             checked={replaceDemoOnSync}
                             onChange={(e) => setReplaceDemoOnSync(e.target.checked)}
-                            className="accent-blue-600"
+                            className="accent-[#2792C3]"
                           />
                           Replace non-Entra sample users on sync
                         </label>
@@ -1112,9 +1114,9 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                           type="button"
                           disabled={syncing || provisioning}
                           onClick={() => handleProvisionAndVerify(selectedTenant.id)}
-                          className="zt-btn-secondary border-blue-500/40"
+                          className="zt-btn-secondary border-[#33A6B8]/60"
                         >
-                          <Sparkles className="w-3.5 h-3.5 text-blue-400" aria-hidden="true" />
+                          <Sparkles className="w-3.5 h-3.5 text-[#5EC4D4]" aria-hidden="true" />
                           {provisioning ? 'Provisioning...' : 'Auto-Configure & Verify'}
                         </button>
                         <button
@@ -1128,7 +1130,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         </button>
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-3 p-3.5 rounded-xl border border-[#232d3f] bg-[#131a26] text-xs">
+                    <div className="flex flex-wrap items-center gap-3 p-3.5 rounded-xl border border-[#3D4F69] bg-[#2B374B] text-xs">
                       <a
                         href={api.getPowershellDeployUrl(selectedTenant.id)}
                         download
@@ -1140,13 +1142,13 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         href="https://admin.cloud.microsoft/#/Settings/IntegratedApps"
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-blue-400 font-semibold hover:underline"
+                        className="inline-flex items-center gap-1 text-[#5EC4D4] font-semibold hover:underline"
                       >
                         Open M365 Integrated Apps <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                       </a>
                     </div>
-                    {syncMsg && <div className="text-xs text-emerald-300 font-medium">{syncMsg}</div>}
-                    {syncError && <div className="text-xs text-rose-300 font-medium">{syncError}</div>}
+                    {syncMsg && <div className="text-xs text-[#6EE7B7] font-medium">{syncMsg}</div>}
+                    {syncError && <div className="text-xs text-[#FCA5A5] font-medium">{syncError}</div>}
                     <div className="flex gap-4 pt-2">
                       <button
                         type="button"
@@ -1154,7 +1156,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                           setSelectedTenant(null);
                           onNavigateApp('attributes');
                         }}
-                        className="text-xs font-semibold text-blue-400 hover:underline cursor-pointer"
+                        className="text-xs font-semibold text-[#5EC4D4] hover:underline cursor-pointer"
                       >
                         Open Attributes manager &rarr;
                       </button>
@@ -1164,7 +1166,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                           setSelectedTenant(null);
                           onNavigateApp('user-info');
                         }}
-                        className="text-xs font-semibold text-blue-400 hover:underline cursor-pointer"
+                        className="text-xs font-semibold text-[#5EC4D4] hover:underline cursor-pointer"
                       >
                         Open My user info &rarr;
                       </button>
@@ -1174,7 +1176,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
 
                 {drawerTab === 'outlook_addin' && (
                   <div className="space-y-4">
-                    <h4 className="text-base font-bold text-white">Mail Client Add-in Settings</h4>
+                    <h4 className="text-base font-bold text-[#FFFFFB]">Mail Client Add-in Settings</h4>
                     <div className="space-y-2.5 text-xs">
                       {[
                         { key: 'mobileEnabled', label: 'Add ZedTwo signatures in iOS and Android mail apps' },
@@ -1187,7 +1189,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                       ].map((opt) => (
                         <label
                           key={opt.key}
-                          className="flex items-center gap-2.5 cursor-pointer text-slate-200 rounded-lg border border-[#232d3f] bg-[#131a26] px-3.5 py-2.5 hover:border-[#313f59]"
+                          className="flex items-center gap-2.5 cursor-pointer text-[#E6ECEE] rounded-lg border border-[#3D4F69] bg-[#2B374B] px-3.5 py-2.5 hover:border-[#80989B]"
                         >
                           <input
                             type="checkbox"
@@ -1202,7 +1204,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                                 },
                               })
                             }
-                            className="accent-blue-600"
+                            className="accent-[#2792C3]"
                           />
                           {opt.label}
                         </label>
@@ -1220,7 +1222,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         href="/outlook-addin/taskpane"
                         target="_blank"
                         rel="noreferrer"
-                        className="zt-btn-secondary border-blue-500/40 text-blue-300"
+                        className="zt-btn-secondary border-[#33A6B8]/60 text-[#5EC4D4]"
                       >
                         Open Add-in Taskpane
                       </a>
@@ -1230,18 +1232,18 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
 
                 {drawerTab === 'siu' && (
                   <div className="space-y-3 zt-card p-5">
-                    <h4 className="text-base font-bold text-white">Sent Items Update (SIU)</h4>
-                    <p className="text-xs text-slate-400">
+                    <h4 className="text-base font-bold text-[#FFFFFB]">Sent Items Update (SIU)</h4>
+                    <p className="text-xs text-[#98AEB1]">
                       Automatically mirrors cloud-stamped signatures back into each user&apos;s Sent Items log across desktop and mobile mail.
                     </p>
-                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer pt-1">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#E6ECEE] cursor-pointer pt-1">
                       <input
                         type="checkbox"
                         checked={selectedTenant.sentItemsUpdateEnabled}
                         onChange={(e) =>
                           handlePatchTenant({ sentItemsUpdateEnabled: e.target.checked })
                         }
-                        className="accent-blue-600"
+                        className="accent-[#2792C3]"
                       />
                       Enable Sent Items Update
                     </label>
@@ -1250,18 +1252,18 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
 
                 {drawerTab === 'autoresponder' && (
                   <div className="space-y-3 zt-card p-5">
-                    <h4 className="text-base font-bold text-white">Autoresponder</h4>
-                    <p className="text-xs text-slate-400">
+                    <h4 className="text-base font-bold text-[#FFFFFB]">Autoresponder</h4>
+                    <p className="text-xs text-[#98AEB1]">
                       Allow automatic out-of-office, support acknowledgement, and keyword-triggered replies in Signatures.
                     </p>
-                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer pt-1">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#E6ECEE] cursor-pointer pt-1">
                       <input
                         type="checkbox"
                         checked={selectedTenant.autoresponderEnabled}
                         onChange={(e) =>
                           handlePatchTenant({ autoresponderEnabled: e.target.checked })
                         }
-                        className="accent-blue-600"
+                        className="accent-[#2792C3]"
                       />
                       Enable Autoresponder rules
                     </label>
@@ -1270,16 +1272,16 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
 
                 {drawerTab === 'surveys' && (
                   <div className="space-y-3 zt-card p-5">
-                    <h4 className="text-base font-bold text-white">One-click CSAT surveys</h4>
-                    <p className="text-xs text-slate-400">
+                    <h4 className="text-base font-bold text-[#FFFFFB]">One-click CSAT surveys</h4>
+                    <p className="text-xs text-[#98AEB1]">
                       Unlock one-click customer satisfaction surveys inside the Signature Template Editor and ZedTwo Insights.
                     </p>
-                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer pt-1">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#E6ECEE] cursor-pointer pt-1">
                       <input
                         type="checkbox"
                         checked={selectedTenant.surveysEnabled}
                         onChange={(e) => handlePatchTenant({ surveysEnabled: e.target.checked })}
-                        className="accent-blue-600"
+                        className="accent-[#2792C3]"
                       />
                       Unlock One-click surveys
                     </label>
@@ -1288,10 +1290,10 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
 
                 {(drawerTab === 'subscription' || drawerTab === 'licenses') && (
                   <div className="space-y-4">
-                    <h4 className="text-base font-bold text-white">Subscription &amp; License Limit Settings</h4>
-                    <div className="p-4 rounded-xl border border-[#232d3f] bg-[#131a26] flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="text-slate-300 tabular-nums">
-                        <span className="font-bold text-white">
+                    <h4 className="text-base font-bold text-[#FFFFFB]">Subscription &amp; License Limit Settings</h4>
+                    <div className="p-4 rounded-xl border border-[#3D4F69] bg-[#2B374B] flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="text-[#E6ECEE] tabular-nums">
+                        <span className="font-bold text-[#FFFFFB]">
                           {selectedTenant.licensesUsed} / {selectedTenant.licensesTotal} seats used
                         </span>{' '}
                         ({selectedTenant.subscriptionStatus})
@@ -1309,7 +1311,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs max-w-lg">
                       <div>
-                        <label className="block font-semibold text-slate-300 mb-1">Tenant Name</label>
+                        <label className="block font-semibold text-[#E6ECEE] mb-1">Tenant Name</label>
                         <input
                           value={selectedTenant.name}
                           onChange={(e) => handlePatchTenant({ name: e.target.value })}
@@ -1317,7 +1319,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-slate-300 mb-1">Primary Domain</label>
+                        <label className="block font-semibold text-[#E6ECEE] mb-1">Primary Domain</label>
                         <input
                           value={selectedTenant.primaryDomain}
                           onChange={(e) => handlePatchTenant({ primaryDomain: e.target.value })}
@@ -1325,7 +1327,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-slate-300 mb-1">Total Licenses</label>
+                        <label className="block font-semibold text-[#E6ECEE] mb-1">Total Licenses</label>
                         <input
                           type="number"
                           min={1}
@@ -1338,7 +1340,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-slate-300 mb-1">Plan</label>
+                        <label className="block font-semibold text-[#E6ECEE] mb-1">Plan</label>
                         <input
                           value={selectedTenant.plan}
                           onChange={(e) => handlePatchTenant({ plan: e.target.value })}
@@ -1347,14 +1349,14 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                       </div>
                     </div>
                     {selectedTenant.licensesUsed > selectedTenant.licensesTotal ? (
-                      <div className="flex items-center gap-2 text-xs text-rose-200 bg-rose-950/50 border border-rose-500/40 rounded-lg p-3">
-                        <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" aria-hidden="true" />
+                      <div className="flex items-center gap-2 text-xs text-[#FCA5A5] bg-[#232B45] border border-[#F87171]/60 rounded-lg p-3">
+                        <AlertCircle className="w-4 h-4 shrink-0 text-[#F87171]" aria-hidden="true" />
                         Directory exceeds licensed seats ({selectedTenant.licensesUsed}/
                         {selectedTenant.licensesTotal}). Adding new users is blocked until seats are upgraded.
                       </div>
                     ) : (
-                      <div className="flex items-center gap-2 text-xs text-emerald-200 bg-emerald-950/45 border border-emerald-500/35 rounded-lg p-3">
-                        <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                      <div className="flex items-center gap-2 text-xs text-[#6EE7B7] bg-[#232B45] border border-[#34D399]/55 rounded-lg p-3">
+                        <ShieldCheck className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
                         Within licensed seat limit ({selectedTenant.licensesTotal - selectedTenant.licensesUsed} seats remaining).
                       </div>
                     )}

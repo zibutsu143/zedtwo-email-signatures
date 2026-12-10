@@ -49,26 +49,26 @@ export const TestRulesModal: React.FC<TestRulesModalProps> = ({ tenant, users, o
 
   return (
     <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-      <div className="bg-[#131a26] border border-[#313f59] rounded-xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col text-slate-100">
-        <div className="px-6 py-4 bg-[#0d121b] border-b border-[#232d3f] rounded-t-xl flex items-center justify-between">
-          <h3 className="text-base font-bold text-white">Test rules</h3>
+      <div className="bg-[#2B374B] border border-[#80989B]/70 rounded-xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col text-[#FFFFFB]">
+        <div className="px-6 py-4 bg-[#12143D] border-b border-[#3D4F69] rounded-t-xl flex items-center justify-between">
+          <h3 className="text-base font-bold text-[#FFFFFB]">Test rules</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close Test rules modal"
-            className="text-slate-400 hover:text-white cursor-pointer p-1 rounded"
+            className="text-[#98AEB1] hover:text-[#FFFFFB] cursor-pointer p-1 rounded"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         <div className="p-6 overflow-y-auto space-y-4 text-xs">
-          <p className="text-slate-400 leading-relaxed">
+          <p className="text-[#98AEB1] leading-relaxed">
             Create a test email to see if it triggers any rules. Pick a date and time if your rules run on the Scheduler. If your rules are triggered by keywords, type them in the email body or subject.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-[120px_1fr] gap-3 items-center">
-            <label className="font-semibold text-slate-300">Send on:</label>
+            <label className="font-semibold text-[#E6ECEE]">Send on:</label>
             <div className="flex flex-wrap items-center gap-2.5">
               <select
                 value={sendOnMode}
@@ -95,18 +95,18 @@ export const TestRulesModal: React.FC<TestRulesModalProps> = ({ tenant, users, o
                 <option value="outlook">Evaluate Client (add-in) rules</option>
                 <option value="all">Evaluate All signature rules</option>
               </select>
-              <label className="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 text-[#E6ECEE] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={isReply}
                   onChange={(e) => setIsReply(e.target.checked)}
-                  className="accent-blue-600"
+                  className="accent-[#2792C3]"
                 />
                 Simulate reply/forward
               </label>
             </div>
 
-            <label className="font-semibold text-slate-300">From:</label>
+            <label className="font-semibold text-[#E6ECEE]">From:</label>
             <div className="flex flex-col sm:flex-row gap-2">
               <input
                 value={fromEmail}
@@ -130,7 +130,7 @@ export const TestRulesModal: React.FC<TestRulesModalProps> = ({ tenant, users, o
               </select>
             </div>
 
-            <label className="font-semibold text-slate-300">To:</label>
+            <label className="font-semibold text-[#E6ECEE]">To:</label>
             <div className="flex flex-col sm:flex-row gap-2">
               <input
                 value={toEmail}
@@ -156,7 +156,7 @@ export const TestRulesModal: React.FC<TestRulesModalProps> = ({ tenant, users, o
               </select>
             </div>
 
-            <label className="font-semibold text-slate-300">Subject:</label>
+            <label className="font-semibold text-[#E6ECEE]">Subject:</label>
             <div>
               <input
                 maxLength={300}
@@ -165,10 +165,10 @@ export const TestRulesModal: React.FC<TestRulesModalProps> = ({ tenant, users, o
                 placeholder="Type email subject here"
                 className="zt-input py-1.5"
               />
-              <div className="text-right text-[11px] text-slate-500 mt-0.5 tabular-nums">{subject.length}/300</div>
+              <div className="text-right text-[11px] text-[#98AEB1] mt-0.5 tabular-nums">{subject.length}/300</div>
             </div>
 
-            <label className="font-semibold text-slate-300 self-start pt-1.5">Email message:</label>
+            <label className="font-semibold text-[#E6ECEE] self-start pt-1.5">Email message:</label>
             <div>
               <textarea
                 rows={4}
@@ -178,13 +178,13 @@ export const TestRulesModal: React.FC<TestRulesModalProps> = ({ tenant, users, o
                 placeholder="Type your message here if your rules are based on keywords."
                 className="zt-input py-2"
               />
-              <div className="text-right text-[11px] text-slate-500 mt-0.5 tabular-nums">{message.length}/6000</div>
+              <div className="text-right text-[11px] text-[#98AEB1] mt-0.5 tabular-nums">{message.length}/6000</div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-[#98AEB1]">
             <div className="flex items-center gap-2">
-              <Info className="w-4 h-4 text-blue-400 shrink-0" aria-hidden="true" />
+              <Info className="w-4 h-4 text-[#5EC4D4] shrink-0" aria-hidden="true" />
               <span>
                 Directory attributes cached &amp; synced (last update:{' '}
                 {tenant ? new Date(tenant.lastEntraSyncAt).toLocaleString() : 'just now'}).
@@ -201,10 +201,10 @@ export const TestRulesModal: React.FC<TestRulesModalProps> = ({ tenant, users, o
           </div>
 
           {result && (
-            <div className="border-t border-[#232d3f] pt-4 space-y-4">
+            <div className="border-t border-[#3D4F69] pt-4 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="border border-[#232d3f] rounded-xl p-3.5 bg-[#0d121b]">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+                <div className="border border-[#3D4F69] rounded-xl p-3.5 bg-[#12143D]">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#98AEB1] mb-2.5">
                     Rule Evaluation Trace
                   </div>
                   <div className="space-y-2">
@@ -213,22 +213,22 @@ export const TestRulesModal: React.FC<TestRulesModalProps> = ({ tenant, users, o
                         key={mr.ruleId}
                         className={`p-2.5 rounded-lg border text-xs ${
                           mr.matched
-                            ? 'bg-emerald-950/45 border-emerald-500/40 text-emerald-200'
-                            : 'bg-[#131a26] border-[#232d3f] text-slate-400'
+                            ? 'bg-[#232B45] border-[#34D399]/55 text-[#6EE7B7]'
+                            : 'bg-[#2B374B] border-[#3D4F69] text-[#98AEB1]'
                         }`}
                       >
                         <div className="flex items-center justify-between font-semibold">
                           <span className="flex items-center gap-1.5">
                             {mr.matched ? (
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#34D399] shrink-0" aria-hidden="true" />
                             ) : (
-                              <XCircle className="w-3.5 h-3.5 text-slate-500 shrink-0" aria-hidden="true" />
+                              <XCircle className="w-3.5 h-3.5 text-[#98AEB1] shrink-0" aria-hidden="true" />
                             )}
-                            <span className={mr.matched ? 'text-white' : 'text-slate-300'}>
+                            <span className={mr.matched ? 'text-[#FFFFFB]' : 'text-[#E6ECEE]'}>
                               {mr.ruleName}
                             </span>
                           </span>
-                          <span className="uppercase text-[10px] opacity-80 font-mono">{mr.kind}</span>
+                          <span className="uppercase text-[10px] opacity-85 font-mono">{mr.kind}</span>
                         </div>
                         <div className="mt-1 text-[11px] opacity-90">{mr.reasons.join(' • ')}</div>
                       </div>
@@ -237,10 +237,10 @@ export const TestRulesModal: React.FC<TestRulesModalProps> = ({ tenant, users, o
                 </div>
 
                 {/* Email paper viewport inside dark studio frame */}
-                <div className="border border-[#313f59] rounded-xl overflow-hidden bg-[#0d121b]">
-                  <div className="px-3.5 py-2.5 bg-[#0d121b] border-b border-[#232d3f] flex items-center justify-between gap-2">
+                <div className="border border-[#80989B]/70 rounded-xl overflow-hidden bg-[#12143D]">
+                  <div className="px-3.5 py-2.5 bg-[#12143D] border-b border-[#3D4F69] flex items-center justify-between gap-2">
                     <div
-                      className="text-xs font-bold text-white min-w-0 truncate"
+                      className="text-xs font-bold text-[#FFFFFB] min-w-0 truncate"
                       title={`Resulting Email Preview (${result.appliedRuleNames.join(', ') || 'No signature applied'})`}
                     >
                       Resulting Email Preview ({result.appliedRuleNames.join(', ') || 'No signature applied'})
@@ -250,7 +250,7 @@ export const TestRulesModal: React.FC<TestRulesModalProps> = ({ tenant, users, o
                         type="button"
                         onClick={() => setPreviewTab('html')}
                         className={`px-2.5 py-0.5 rounded-md whitespace-nowrap cursor-pointer ${
-                          previewTab === 'html' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-400 hover:text-white'
+                          previewTab === 'html' ? 'bg-[#2792C3] text-[#17184B] font-bold' : 'text-[#98AEB1] hover:text-[#FFFFFB]'
                         }`}
                       >
                         HTML
@@ -259,14 +259,14 @@ export const TestRulesModal: React.FC<TestRulesModalProps> = ({ tenant, users, o
                         type="button"
                         onClick={() => setPreviewTab('plain')}
                         className={`px-2.5 py-0.5 rounded-md whitespace-nowrap cursor-pointer ${
-                          previewTab === 'plain' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-400 hover:text-white'
+                          previewTab === 'plain' ? 'bg-[#2792C3] text-[#17184B] font-bold' : 'text-[#98AEB1] hover:text-[#FFFFFB]'
                         }`}
                       >
                         Plain text
                       </button>
                     </div>
                   </div>
-                  <div className="px-3.5 py-2 text-xs border-b border-[#232d3f] text-slate-300 bg-[#131a26]">
+                  <div className="px-3.5 py-2 text-xs border-b border-[#3D4F69] text-[#E6ECEE] bg-[#2B374B]">
                     <b>Subject:</b> {result.cleanedSubject}
                   </div>
                   {previewTab === 'html' ? (
@@ -275,7 +275,7 @@ export const TestRulesModal: React.FC<TestRulesModalProps> = ({ tenant, users, o
                       dangerouslySetInnerHTML={{ __html: result.finalHtml }}
                     />
                   ) : (
-                    <pre className="p-4 text-xs whitespace-pre-wrap font-mono text-slate-200 bg-[#090d14] max-h-72 overflow-y-auto">
+                    <pre className="p-4 text-xs whitespace-pre-wrap font-mono text-[#E6ECEE] bg-[#141742] max-h-72 overflow-y-auto">
                       {result.finalPlain}
                     </pre>
                   )}
