@@ -26,6 +26,7 @@ import type {
   TrackedLink,
 } from '../src/types/models.ts';
 import { buildInitialSeed } from './seedData.ts';
+import { normalizeOrderCurrency, PLATFORM_CURRENCY } from '../src/utils/currency.ts';
 import { buildDefaultSubscriptionPlans } from './services/billingService.ts';
 import {
   buildDefaultPlatformSettings,
@@ -522,7 +523,7 @@ export function listSubscriptionOrders(db: DatabaseSync, tenantId?: string): Sub
           .all(tenantId)
       : db.prepare('SELECT data FROM subscription_orders ORDER BY created_at DESC LIMIT 100').all()
   ) as { data: string }[];
-  return rows.map((r) => JSON.parse(r.data) as SubscriptionOrder);
+  return rows.map((r) => normalizeOrderCurrency(JSON.parse(r.data) as SubscriptionOrder));
 }
 
 export function saveSubscriptionOrder(
@@ -548,10 +549,12 @@ export async function ensureDefaultPlatformAdmin(db: DatabaseSync): Promise<void
 
 export async function listPlatformAdmins(db: DatabaseSync): Promise<PlatformAdminRecord[]> {
   await ensureDefaultPlatformAdmin(db);
-  const rows = db.prepare('SELECT data FROM platform_admins ORDER BY created_at ASC').all() as {
+  const rows = db.prepare('SELECT data FROM platform_admins').all() as {
     data: string;
   }[];
-  return rows.map((r) => JSON.parse(r.data) as PlatformAdminRecord);
+  return rows
+    .map((r) => JSON.parse(r.data) as PlatformAdminRecord)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 export async function getPlatformAdminByUsername(
@@ -613,7 +616,9 @@ export function getPlatformSettings(db: DatabaseSync): PlatformSettings {
   const row = db
     .prepare('SELECT data FROM platform_settings WHERE id = ?')
     .get('global') as { data: string } | undefined;
-  if (row) return JSON.parse(row.data) as PlatformSettings;
+  if (row) {
+    return { ...(JSON.parse(row.data) as PlatformSettings), billingCurrency: PLATFORM_CURRENCY };
+  }
   const defaults = buildDefaultPlatformSettings();
   db.prepare('INSERT OR IGNORE INTO platform_settings (id, data) VALUES (?, ?)').run(
     'global',

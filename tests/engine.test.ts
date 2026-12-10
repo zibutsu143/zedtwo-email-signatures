@@ -861,7 +861,8 @@ test('Subscription plans, self-serve signup checkout, license limit blocking, an
     });
     assert.equal(signupRes.status, 201);
     const signupJson = await signupRes.json();
-    assert.equal(signupJson.pricing.totalAmountUsd, 1.5);
+    assert.equal(signupJson.pricing.totalAmountMvr, 25);
+    assert.equal(signupJson.pricing.currency, 'MVR');
 
     // 3. Complete M365 onboard link with signupIntentId -> provisions tenant, activates subscription, and records order
     const onboardUrl = new URL(signupJson.m365OnboardUrl);
@@ -932,7 +933,8 @@ test('Subscription plans, self-serve signup checkout, license limit blocking, an
     assert.equal(overview.tenant.licensesTotal, 1);
     assert.equal(overview.tenant.plan, 'Starter');
     assert.equal(overview.orders.length, 1);
-    assert.equal(overview.orders[0].totalAmountUsd, 1.5);
+    assert.equal(overview.orders[0].totalAmountMvr, 25);
+    assert.equal(overview.orders[0].currency, 'MVR');
 
     const betaDirectory = await originalFetch(`${base}/api/directory/users`, {
       headers: { Cookie: betaCookie },
@@ -953,7 +955,7 @@ test('Subscription plans, self-serve signup checkout, license limit blocking, an
       headers: { 'Content-Type': 'application/json', Cookie: betaCookie },
       body: JSON.stringify({
         name: 'Custom Studio 20',
-        pricePerSeatMonthly: 2.0,
+        pricePerSeatMonthly: 35.0,
         annualDiscountPercent: 10,
         minSeats: 5,
         maxSeats: 200,
@@ -1275,7 +1277,7 @@ test('Super Admin panel: default admin/password login, isolation, plans, billing
       body: JSON.stringify({
         name: 'Enterprise Sovereign',
         tagline: 'Dedicated control tier',
-        pricePerSeatMonthly: 4.5,
+        pricePerSeatMonthly: 75,
         annualDiscountPercent: 25,
         minSeats: 10,
         maxSeats: 2500,
@@ -1288,7 +1290,7 @@ test('Super Admin panel: default admin/password login, isolation, plans, billing
     const createdPlan = ((await createPlanRes.json()) as { plan: { id: string; name: string } }).plan;
     assert.equal(createdPlan.name, 'Enterprise Sovereign');
 
-    // 5. Charge primary tenant billing order & update order status
+    // 5. Charge primary tenant billing order in MVR & update order status
     const primary = getPrimaryTenant(db);
     const chargeRes = await fetch(`${base}/api/superadmin/tenants/${primary.id}/billing/charge`, {
       method: 'POST',
@@ -1304,12 +1306,23 @@ test('Super Admin panel: default admin/password login, isolation, plans, billing
     assert.equal(chargeRes.status, 201);
     const chargeJson = (await chargeRes.json()) as {
       tenant: { licensesTotal: number; plan: string };
-      order: { id: string; status: string; totalAmountUsd: number };
+      order: { id: string; status: string; totalAmountMvr: number; currency: string };
     };
     assert.equal(chargeJson.tenant.licensesTotal, 20);
     assert.equal(chargeJson.tenant.plan, 'Enterprise Sovereign');
     assert.equal(chargeJson.order.status, 'paid');
-    assert.equal(chargeJson.order.totalAmountUsd, 90);
+    assert.equal(chargeJson.order.currency, 'MVR');
+    assert.equal(chargeJson.order.totalAmountMvr, 1500);
+
+    const overviewMvrRes = await fetch(`${base}/api/superadmin/overview`, {
+      headers: { Cookie: saCookie },
+    });
+    const overviewMvr = (await overviewMvrRes.json()) as {
+      kpis: { paidRevenueMvr: number };
+      settings: { billingCurrency: string };
+    };
+    assert.equal(overviewMvr.settings.billingCurrency, 'MVR');
+    assert.equal(overviewMvr.kpis.paidRevenueMvr, 1500);
 
     const patchOrderRes = await fetch(`${base}/api/superadmin/orders/${chargeJson.order.id}`, {
       method: 'PATCH',

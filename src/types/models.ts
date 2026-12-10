@@ -420,8 +420,9 @@ export interface SubscriptionOrder {
   billingCycle: 'monthly' | 'annual';
   seatsPurchased: number;
   unitPriceMonthly: number;
-  totalAmountUsd: number;
-  currency: 'USD';
+  totalAmountMvr: number;
+  totalAmountUsd?: number;
+  currency: 'MVR';
   status: 'paid' | 'trial' | 'pending' | 'failed' | 'refunded';
   paymentMethod: string;
   buyerEmail: string;
@@ -559,7 +560,7 @@ export interface PlatformSettings {
   defaultTrialDays: number;
   defaultTrialSeats: number;
   maxSeatsPerOrg: number;
-  billingCurrency: 'USD';
+  billingCurrency: 'MVR';
   allowSelfServeSignup: boolean;
   enforceBlockOnExpired: boolean;
   maintenanceBanner: string;

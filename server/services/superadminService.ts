@@ -80,7 +80,7 @@ export function buildDefaultPlatformSettings(): PlatformSettings {
     defaultTrialDays: 14,
     defaultTrialSeats: 10,
     maxSeatsPerOrg: 10000,
-    billingCurrency: 'USD',
+    billingCurrency: 'MVR',
     allowSelfServeSignup: true,
     enforceBlockOnExpired: false,
     maintenanceBanner: '',

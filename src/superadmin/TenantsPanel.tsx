@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { superadminApi, type EnrichedTenant } from './superadminApi.ts';
+import { formatMvr } from '../utils/currency.ts';
 import type { SignatureMode, SubscriptionPlan, Tenant } from '../types/models.ts';
 
 interface TenantsPanelProps {
@@ -294,7 +295,7 @@ export function TenantsPanel({
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="font-semibold text-emerald-400">
-                          ${t.totalPaidUsd.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          {formatMvr(t.totalPaidMvr)}
                         </div>
                         <div className="text-[11px] text-slate-400">
                           {t.orderCount} order{t.orderCount === 1 ? '' : 's'}

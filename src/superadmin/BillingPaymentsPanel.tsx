@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { CreditCard, DollarSign, Plus, Receipt, Search, X } from 'lucide-react';
+import { Banknote, CreditCard, Plus, Receipt, Search, X } from 'lucide-react';
 import { superadminApi, type EnrichedTenant } from './superadminApi.ts';
+import { formatMvr, getOrderAmountMvr } from '../utils/currency.ts';
 import type { SubscriptionOrder, SubscriptionPlan } from '../types/models.ts';
 
 interface BillingPaymentsPanelProps {
@@ -75,7 +76,7 @@ export function BillingPaymentsPanel({
       });
       onToast(
         'success',
-        `Recorded ${res.order.status} order ($${res.order.totalAmountUsd.toFixed(2)}) for ${res.tenant.name}.`
+        `Recorded ${res.order.status} order (${formatMvr(getOrderAmountMvr(res.order))}) for ${res.tenant.name}.`
       );
       onSetChargeModalTenant(null);
       await onRefresh();
@@ -113,24 +114,24 @@ export function BillingPaymentsPanel({
 
   const paidTotal = orders
     .filter((o) => o.status === 'paid')
-    .reduce((sum, o) => sum + (Number(o.totalAmountUsd) || 0), 0);
+    .reduce((sum, o) => sum + getOrderAmountMvr(o), 0);
   const pendingTotal = orders
     .filter((o) => o.status === 'pending')
-    .reduce((sum, o) => sum + (Number(o.totalAmountUsd) || 0), 0);
+    .reduce((sum, o) => sum + getOrderAmountMvr(o), 0);
   const refundedTotal = orders
     .filter((o) => o.status === 'refunded')
-    .reduce((sum, o) => sum + (Number(o.totalAmountUsd) || 0), 0);
+    .reduce((sum, o) => sum + getOrderAmountMvr(o), 0);
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="rounded-xl border border-slate-800 bg-[#121722] p-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Collected Paid Revenue</span>
-            <DollarSign className="h-4 w-4 text-emerald-400" />
+            <span>Collected Paid Revenue (MVR)</span>
+            <Banknote className="h-4 w-4 text-emerald-400" />
           </div>
           <div className="text-2xl font-bold text-white mt-2">
-            ${paidTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+            {formatMvr(paidTotal)}
           </div>
         </div>
         <div className="rounded-xl border border-slate-800 bg-[#121722] p-4">
@@ -139,7 +140,7 @@ export function BillingPaymentsPanel({
             <Receipt className="h-4 w-4 text-amber-400" />
           </div>
           <div className="text-2xl font-bold text-amber-300 mt-2">
-            ${pendingTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+            {formatMvr(pendingTotal)}
           </div>
         </div>
         <div className="rounded-xl border border-slate-800 bg-[#121722] p-4">
@@ -148,7 +149,7 @@ export function BillingPaymentsPanel({
             <CreditCard className="h-4 w-4 text-rose-400" />
           </div>
           <div className="text-2xl font-bold text-rose-300 mt-2">
-            ${refundedTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+            {formatMvr(refundedTotal)}
           </div>
         </div>
       </div>
@@ -198,7 +199,7 @@ export function BillingPaymentsPanel({
                 <th className="py-3 px-4">Tenant</th>
                 <th className="py-3 px-4">Plan & Cycle</th>
                 <th className="py-3 px-4">Seats</th>
-                <th className="py-3 px-4">Amount (USD)</th>
+                <th className="py-3 px-4">Amount (MVR)</th>
                 <th className="py-3 px-4">Payment Method</th>
                 <th className="py-3 px-4 text-right">Status Control</th>
               </tr>
@@ -229,7 +230,7 @@ export function BillingPaymentsPanel({
                     </td>
                     <td className="py-3 px-4 text-slate-200 font-medium">{o.seatsPurchased}</td>
                     <td className="py-3 px-4 font-semibold text-emerald-400">
-                      ${Number(o.totalAmountUsd).toFixed(2)}
+                      {formatMvr(getOrderAmountMvr(o))}
                     </td>
                     <td className="py-3 px-4 text-slate-300">{o.paymentMethod}</td>
                     <td className="py-3 px-4 text-right">
@@ -305,7 +306,7 @@ export function BillingPaymentsPanel({
                 >
                   {plans.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} (${p.pricePerSeatMonthly}/seat)
+                      {p.name} ({formatMvr(p.pricePerSeatMonthly)}/seat)
                     </option>
                   ))}
                 </select>

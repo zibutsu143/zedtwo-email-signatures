@@ -12,6 +12,7 @@ import type {
   SubscriptionPlan,
   Tenant,
 } from '../../src/types/models.ts';
+import { getOrderAmountMvr, PLATFORM_CURRENCY } from '../../src/utils/currency.ts';
 import {
   buildSubscriptionOrderRecord,
   computeTenantLicenseSummary,
@@ -182,25 +183,25 @@ export async function handleSuperadminOverview(adapters: SuperadminStorageAdapte
     const licenseSummary = computeTenantLicenseSummary(t, scopedUsers.length);
     const conn = connByTenant.get(t.id) ?? null;
     const tenantOrders = orders.filter((o) => o.tenantId === t.id);
-    const totalPaidUsd = tenantOrders
+    const totalPaidMvr = tenantOrders
       .filter((o) => o.status === 'paid')
-      .reduce((sum, o) => sum + (Number(o.totalAmountUsd) || 0), 0);
+      .reduce((sum, o) => sum + getOrderAmountMvr(o), 0);
     return {
       ...t,
       licensesUsed: scopedUsers.length,
       licenseSummary,
       ruleCount: scopedRules.length,
-      totalPaidUsd: Number(totalPaidUsd.toFixed(2)),
+      totalPaidMvr: Number(totalPaidMvr.toFixed(2)),
       orderCount: tenantOrders.length,
       oauthAccountEmail: conn?.accountEmail ?? null,
       oauthConnected: Boolean(conn?.accessToken || t.m365Provisioning?.oauthConnected),
     };
   });
 
-  const paidRevenueUsd = Number(
+  const paidRevenueMvr = Number(
     orders
       .filter((o) => o.status === 'paid')
-      .reduce((sum, o) => sum + (Number(o.totalAmountUsd) || 0), 0)
+      .reduce((sum, o) => sum + getOrderAmountMvr(o), 0)
       .toFixed(2)
   );
   const blockedCount = tenants.filter((t) => t.isBlocked).length;
@@ -215,7 +216,7 @@ export async function handleSuperadminOverview(adapters: SuperadminStorageAdapte
       blockedTenants: blockedCount,
       totalSeatsPurchased,
       totalSeatsUsed,
-      paidRevenueUsd,
+      paidRevenueMvr,
       totalOrders: orders.length,
       activeUserSessions: activeSessions.length,
     },
@@ -225,7 +226,7 @@ export async function handleSuperadminOverview(adapters: SuperadminStorageAdapte
     activeSessions,
     telemetry,
     admins: platformAdmins.map(toPublicPlatformAdmin),
-    settings,
+    settings: { ...settings, billingCurrency: PLATFORM_CURRENCY },
   };
 }
 

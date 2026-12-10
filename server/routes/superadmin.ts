@@ -226,7 +226,12 @@ superadminRouter.put('/superadmin/settings', async (req, res) => {
   const adapters = createExpressSuperadminAdapter();
   const current = await adapters.getPlatformSettings();
   const patch = (req.body ?? {}) as Partial<PlatformSettings>;
-  const saved = await adapters.savePlatformSettings({ ...current, ...patch, id: 'global' });
+  const saved = await adapters.savePlatformSettings({
+    ...current,
+    ...patch,
+    id: 'global',
+    billingCurrency: 'MVR',
+  });
   res.json({ settings: saved });
 });
 

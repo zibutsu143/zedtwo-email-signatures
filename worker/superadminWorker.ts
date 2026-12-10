@@ -249,7 +249,12 @@ app.put('/api/superadmin/settings', async (c) => {
   const adapters = createD1SuperadminAdapter(c.env.DB);
   const current = await adapters.getPlatformSettings();
   const patch = (await c.req.json().catch(() => ({}))) as Partial<PlatformSettings>;
-  const saved = await adapters.savePlatformSettings({ ...current, ...patch, id: 'global' });
+  const saved = await adapters.savePlatformSettings({
+    ...current,
+    ...patch,
+    id: 'global',
+    billingCurrency: 'MVR',
+  });
   return c.json({ settings: saved });
 });
 

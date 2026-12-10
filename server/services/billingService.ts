@@ -15,7 +15,7 @@ export function buildDefaultSubscriptionPlans(): SubscriptionPlan[] {
       tagline: 'Essential centralized signatures for growing teams',
       description:
         'Automated Microsoft 365 Outlook Add-in & cloud signatures with standard HTML templates.',
-      pricePerSeatMonthly: 1.5,
+      pricePerSeatMonthly: 25.0,
       annualDiscountPercent: 20,
       minSeats: 1,
       maxSeats: 25,
@@ -35,7 +35,7 @@ export function buildDefaultSubscriptionPlans(): SubscriptionPlan[] {
       tagline: 'Full signature, autoresponder & CSAT automation',
       description:
         'Everything in Starter plus Combo mode, one-click CSAT surveys, link analytics, and autoresponders.',
-      pricePerSeatMonthly: 2.75,
+      pricePerSeatMonthly: 42.0,
       annualDiscountPercent: 20,
       minSeats: 5,
       maxSeats: 250,
@@ -55,7 +55,7 @@ export function buildDefaultSubscriptionPlans(): SubscriptionPlan[] {
       tagline: 'Multi-tenant organization suite & custom attributes',
       description:
         'Unlimited signature rule workflows, multi-tenant management, custom attribute portals, and priority SLA.',
-      pricePerSeatMonthly: 4.0,
+      pricePerSeatMonthly: 62.0,
       annualDiscountPercent: 25,
       minSeats: 10,
       maxSeats: 10000,
@@ -80,11 +80,13 @@ export function calculateSubscriptionPrice(params: {
 }): {
   unitPriceMonthly: number;
   monthlySubtotal: number;
-  totalAmountUsd: number;
-  annualSavingsUsd: number;
+  totalAmountMvr: number;
+  annualSavingsMvr: number;
+  currency: 'MVR';
 } {
   const seats = Math.max(1, Math.floor(params.seats));
-  const baseUnit = Number(params.plan.pricePerSeatMonthly) || 1.5;
+  const rawPrice = Number(params.plan.pricePerSeatMonthly);
+  const baseUnit = Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : 25.0;
   const discountFactor =
     params.billingCycle === 'annual'
       ? Math.max(0, 1 - (params.plan.annualDiscountPercent || 0) / 100)
@@ -95,20 +97,22 @@ export function calculateSubscriptionPrice(params: {
     return {
       unitPriceMonthly,
       monthlySubtotal,
-      totalAmountUsd: 0,
-      annualSavingsUsd: 0,
+      totalAmountMvr: 0,
+      annualSavingsMvr: 0,
+      currency: 'MVR',
     };
   }
   const months = params.billingCycle === 'annual' ? 12 : 1;
-  const totalAmountUsd = Number((monthlySubtotal * months).toFixed(2));
+  const totalAmountMvr = Number((monthlySubtotal * months).toFixed(2));
   const fullAnnual = baseUnit * seats * 12;
-  const annualSavingsUsd =
-    params.billingCycle === 'annual' ? Number((fullAnnual - totalAmountUsd).toFixed(2)) : 0;
+  const annualSavingsMvr =
+    params.billingCycle === 'annual' ? Number((fullAnnual - totalAmountMvr).toFixed(2)) : 0;
   return {
     unitPriceMonthly,
     monthlySubtotal,
-    totalAmountUsd,
-    annualSavingsUsd,
+    totalAmountMvr,
+    annualSavingsMvr,
+    currency: 'MVR',
   };
 }
 
@@ -279,8 +283,8 @@ export function buildSubscriptionOrderRecord(params: {
     billingCycle: params.billingCycle,
     seatsPurchased: params.seats,
     unitPriceMonthly: pricing.unitPriceMonthly,
-    totalAmountUsd: pricing.totalAmountUsd,
-    currency: 'USD',
+    totalAmountMvr: pricing.totalAmountMvr,
+    currency: 'MVR',
     status: params.startAsTrial ? 'trial' : 'paid',
     paymentMethod: params.startAsTrial
       ? `${params.plan.trialDays || 14}-Day Free Trial`

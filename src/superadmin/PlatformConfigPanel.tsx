@@ -142,7 +142,8 @@ export function PlatformConfigPanel({
               Global Platform Policies & Onboarding Defaults
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Enforced across all tenant workers and self-serve M365 sign-ups.
+              Enforced across all tenant workers and self-serve M365 sign-ups &bull; Billing Currency:{' '}
+              <span className="text-blue-300 font-semibold">{formSettings.billingCurrency} (Maldivian Rufiyaa)</span>
             </p>
           </div>
           <button

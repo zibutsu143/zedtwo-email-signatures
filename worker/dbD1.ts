@@ -23,6 +23,7 @@ import type {
   TrackedLink,
 } from '../src/types/models.ts';
 import { buildInitialSeed } from '../server/seedData.ts';
+import { normalizeOrderCurrency, PLATFORM_CURRENCY } from '../src/utils/currency.ts';
 import { buildDefaultSubscriptionPlans } from '../server/services/billingService.ts';
 import {
   buildDefaultPlatformSettings,
@@ -643,7 +644,7 @@ export async function d1ListSubscriptionOrders(
     : await db
         .prepare('SELECT data FROM subscription_orders ORDER BY created_at DESC LIMIT 100')
         .all<{ data: string }>();
-  return results.map((r) => JSON.parse(r.data) as SubscriptionOrder);
+  return results.map((r) => normalizeOrderCurrency(JSON.parse(r.data) as SubscriptionOrder));
 }
 
 export async function d1SaveSubscriptionOrder(
@@ -757,7 +758,9 @@ export async function d1GetPlatformSettings(db: D1DatabaseLike): Promise<Platfor
     .prepare('SELECT data FROM platform_settings WHERE id = ?')
     .bind('global')
     .first<{ data: string }>();
-  if (row) return JSON.parse(row.data) as PlatformSettings;
+  if (row) {
+    return { ...(JSON.parse(row.data) as PlatformSettings), billingCurrency: PLATFORM_CURRENCY };
+  }
   const defaults = buildDefaultPlatformSettings();
   await db
     .prepare('INSERT OR IGNORE INTO platform_settings (id, data) VALUES (?, ?)')

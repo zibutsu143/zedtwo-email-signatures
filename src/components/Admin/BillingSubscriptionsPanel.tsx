@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { api } from '../../api/client.ts';
+import { formatMvr, getOrderAmountMvr } from '../../utils/currency.ts';
 import type {
   LicenseStatusSummary,
   SubscriptionOrder,
@@ -44,7 +45,7 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
   const [createPlanOpen, setCreatePlanOpen] = useState(false);
   const [newPlanName, setNewPlanName] = useState('');
   const [newPlanTagline, setNewPlanTagline] = useState('');
-  const [newPlanPrice, setNewPlanPrice] = useState(3.25);
+  const [newPlanPrice, setNewPlanPrice] = useState(50);
   const [newPlanAnnualDiscount, setNewPlanAnnualDiscount] = useState(20);
   const [newPlanMinSeats, setNewPlanMinSeats] = useState(5);
   const [newPlanMaxSeats, setNewPlanMaxSeats] = useState(500);
@@ -241,7 +242,7 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
               />
             </div>
             <div>
-              <label className="block font-semibold text-gray-700 mb-1">Monthly USD / Seat</label>
+              <label className="block font-semibold text-gray-700 mb-1">Monthly MVR / Seat</label>
               <input
                 type="number"
                 step="0.25"
@@ -467,7 +468,7 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
                       )}
                     </div>
                     <div className="mt-1 text-lg font-extrabold text-[#111827]">
-                      ${(plan.pricePerSeatMonthly * factor).toFixed(2)}
+                      {formatMvr(plan.pricePerSeatMonthly * factor)}
                       <span className="text-[11px] font-normal text-gray-500"> / seat / mo</span>
                     </div>
                     <div className="text-[11px] text-gray-500 mt-0.5">
@@ -577,17 +578,17 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
           <div className="p-3 rounded bg-gray-50 border border-gray-200 space-y-1 text-xs">
             <div className="flex justify-between text-gray-600">
               <span>Unit price</span>
-              <span>${pricing.unit.toFixed(2)} / seat / mo</span>
+              <span>{formatMvr(pricing.unit)} / seat / mo</span>
             </div>
             {pricing.savings > 0 && (
               <div className="flex justify-between text-emerald-700 font-medium">
                 <span>Annual discount saved</span>
-                <span>-${pricing.savings.toFixed(2)}</span>
+                <span>{formatMvr(-pricing.savings)}</span>
               </div>
             )}
             <div className="flex justify-between font-bold text-sm text-[#111827] pt-1 border-t border-gray-200">
               <span>Total due</span>
-              <span>${pricing.total.toFixed(2)}</span>
+              <span>{formatMvr(pricing.total)}</span>
             </div>
           </div>
 
@@ -633,7 +634,7 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
                     <div className="text-[11px] text-gray-500">{ord.billingCycle}</div>
                   </td>
                   <td className="py-2.5 px-4 font-semibold">{ord.seatsPurchased}</td>
-                  <td className="py-2.5 px-4 font-semibold">${ord.totalAmountUsd.toFixed(2)}</td>
+                  <td className="py-2.5 px-4 font-semibold">{formatMvr(getOrderAmountMvr(ord))}</td>
                   <td className="py-2.5 px-4">
                     <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold uppercase text-[10px]">
                       {ord.status}

@@ -105,7 +105,7 @@ export const api = {
     request<{
       intent: { id: string };
       plan: SubscriptionPlan;
-      pricing: { unitPriceMonthly: number; monthlySubtotal: number; totalAmountUsd: number; annualSavingsUsd: number };
+      pricing: { unitPriceMonthly: number; monthlySubtotal: number; totalAmountMvr: number; annualSavingsMvr: number; currency: 'MVR' };
       m365OnboardUrl: string;
     }>('/api/billing/signup-intent', {
       method: 'POST',

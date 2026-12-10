@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   Ban,
+  Banknote,
   Building2,
   CreditCard,
-  DollarSign,
   Layers,
   LayoutDashboard,
   LogOut,
@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react';
+import { formatMvr, getOrderAmountMvr } from '../utils/currency.ts';
 import {
   superadminApi,
   type EnrichedTenant,
@@ -244,11 +245,11 @@ export function SuperAdminApp() {
                   </div>
                   <div className="rounded-xl border border-slate-800 bg-[#121722] p-4">
                     <div className="flex items-center justify-between text-xs text-slate-400">
-                      <span>Paid Platform Revenue</span>
-                      <DollarSign className="h-4 w-4 text-emerald-400" />
+                      <span>Paid Platform Revenue (MVR)</span>
+                      <Banknote className="h-4 w-4 text-emerald-400" />
                     </div>
                     <div className="text-2xl font-bold text-emerald-400 mt-2">
-                      ${overview.kpis.paidRevenueUsd.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      {formatMvr(overview.kpis.paidRevenueMvr)}
                     </div>
                     <div className="text-[11px] text-slate-400 mt-1">
                       Across {overview.kpis.totalOrders} billing orders
@@ -320,7 +321,7 @@ export function SuperAdminApp() {
                               {t.licensesUsed}/{t.licensesTotal} seats
                             </div>
                             <div className="text-[11px] text-emerald-400">
-                              ${t.totalPaidUsd.toFixed(2)} paid
+                              {formatMvr(t.totalPaidMvr)} paid
                             </div>
                           </div>
                         </div>
@@ -353,7 +354,7 @@ export function SuperAdminApp() {
                           </div>
                           <div className="text-right">
                             <div className="font-semibold text-emerald-400">
-                              ${Number(o.totalAmountUsd).toFixed(2)}
+                              {formatMvr(getOrderAmountMvr(o))}
                             </div>
                             <div className="text-[10px] uppercase text-slate-400">{o.status}</div>
                           </div>

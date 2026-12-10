@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Check, Edit3, Eye, EyeOff, Layers, Plus, Trash2, X } from 'lucide-react';
 import { superadminApi } from './superadminApi.ts';
+import { formatMvr } from '../utils/currency.ts';
 import type { SubscriptionPlan } from '../types/models.ts';
 
 interface PlansPanelProps {
@@ -28,7 +29,7 @@ function emptyDraft(): PlanDraft {
     name: '',
     tagline: '',
     description: '',
-    pricePerSeatMonthly: 2.0,
+    pricePerSeatMonthly: 35.0,
     annualDiscountPercent: 20,
     minSeats: 5,
     maxSeats: 1000,
@@ -163,7 +164,7 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
 
               <div className="flex items-baseline gap-2 border-y border-slate-800/80 py-3">
                 <span className="text-2xl font-bold text-white">
-                  ${p.pricePerSeatMonthly.toFixed(2)}
+                  {formatMvr(p.pricePerSeatMonthly)}
                 </span>
                 <span className="text-xs text-slate-400">/ user / month</span>
                 {p.annualDiscountPercent > 0 && (
@@ -297,7 +298,7 @@ export function PlansPanel({ plans, onRefresh, onToast }: PlansPanelProps) {
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Monthly Price / Seat (USD)</label>
+                <label className="block text-slate-400 mb-1">Monthly Price / Seat (MVR)</label>
                 <input
                   type="number"
                   step="0.01"

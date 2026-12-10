@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { api } from '../../api/client.ts';
+import { formatMvr } from '../../utils/currency.ts';
 import type { AppId, AppOriginMap, SubscriptionPlan } from '../../types/models.ts';
 
 interface M365SsoAuthGateProps {
@@ -326,7 +327,7 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                           </div>
                           <p className="text-[11px] text-gray-400 mt-1">{plan.tagline}</p>
                           <div className="mt-3 flex items-baseline gap-1">
-                            <span className="text-2xl font-extrabold text-white">${unit}</span>
+                            <span className="text-2xl font-extrabold text-white">{formatMvr(unit)}</span>
                             <span className="text-[11px] text-gray-400">/ seat / mo</span>
                           </div>
                           <div className="text-[11px] text-gray-500 mt-0.5">
@@ -404,7 +405,7 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                     checked={startAsTrial}
                     onChange={(e) => setStartAsTrial(e.target.checked)}
                   />
-                  Start {selectedPlan?.trialDays || 14}-day free trial first ($0 due today)
+                  Start {selectedPlan?.trialDays || 14}-day free trial first (MVR 0 due today)
                 </label>
 
                 {!startAsTrial && (
@@ -426,17 +427,17 @@ export const M365SsoAuthGate: React.FC<M365SsoAuthGateProps> = ({
                     <span>
                       {selectedPlan?.name} ({seats} seats)
                     </span>
-                    <span>${pricing.unit.toFixed(2)}/seat</span>
+                    <span>{formatMvr(pricing.unit)}/seat</span>
                   </div>
                   {pricing.savings > 0 && (
                     <div className="flex justify-between text-emerald-400 text-[11px]">
                       <span>Annual billing savings</span>
-                      <span>-${pricing.savings.toFixed(2)}/yr</span>
+                      <span>{formatMvr(-pricing.savings)}/yr</span>
                     </div>
                   )}
                   <div className="flex justify-between font-bold text-white pt-1 border-t border-gray-800 text-sm">
                     <span>{startAsTrial ? 'Due Today (Trial)' : `Total (${billingCycle})`}</span>
-                    <span>${pricing.total.toFixed(2)}</span>
+                    <span>{formatMvr(pricing.total)}</span>
                   </div>
                 </div>
 

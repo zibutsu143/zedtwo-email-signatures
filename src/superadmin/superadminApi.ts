@@ -15,7 +15,7 @@ export interface EnrichedTenant extends Tenant {
   licensesUsed: number;
   licenseSummary: LicenseStatusSummary;
   ruleCount: number;
-  totalPaidUsd: number;
+  totalPaidMvr: number;
   orderCount: number;
   oauthAccountEmail: string | null;
   oauthConnected: boolean;
@@ -27,7 +27,7 @@ export interface SuperadminKpis {
   blockedTenants: number;
   totalSeatsPurchased: number;
   totalSeatsUsed: number;
-  paidRevenueUsd: number;
+  paidRevenueMvr: number;
   totalOrders: number;
   activeUserSessions: number;
 }
