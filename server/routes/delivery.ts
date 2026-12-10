@@ -327,6 +327,9 @@ deliveryRouter.post('/api/outlook-addin/compose-signature', async (req, res) => 
     subject?: string;
     isReply?: boolean;
     ruleIdOverride?: string;
+    clientPlatform?: string;
+    clientVersion?: string;
+    manifestVersion?: string;
   };
   const tenants = listTenants(db);
   const fromEmail = (body.fromEmail || '').trim().toLowerCase();
@@ -341,6 +344,9 @@ deliveryRouter.post('/api/outlook-addin/compose-signature', async (req, res) => 
       subject: body.subject,
       isReply: body.isReply,
       ruleIdOverride: body.ruleIdOverride,
+      clientPlatform: body.clientPlatform,
+      clientVersion: body.clientVersion,
+      manifestVersion: body.manifestVersion,
       baseUrl,
     },
     {
@@ -353,6 +359,9 @@ deliveryRouter.post('/api/outlook-addin/compose-signature', async (req, res) => 
   if (fromEmail) {
     await recordAddinComposeHeartbeat({
       fromEmail,
+      clientPlatform: body.clientPlatform,
+      clientVersion: body.clientVersion,
+      manifestVersion: body.manifestVersion,
       tenants,
       saveTenant: (t) => saveTenant(db, t),
     });

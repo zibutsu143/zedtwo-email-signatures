@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, ExternalLink, Laptop, MonitorSmartphone, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Download, ExternalLink, Laptop, MonitorSmartphone, ShieldCheck } from 'lucide-react';
 import type { Tenant } from '../../types/models.ts';
 
 interface OutlookAddinAppProps {
@@ -11,6 +11,10 @@ export const OutlookAddinApp: React.FC<OutlookAddinAppProps> = ({
   tenant,
   onGoToAdminSettings,
 }) => {
+  const latestVersion = '1.0.3.0';
+  const deployedVersion = tenant?.m365Provisioning?.deployedVersion;
+  const needsManifestUpdate = Boolean(deployedVersion && deployedVersion !== latestVersion);
+
   return (
     <div className="p-6 max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -26,7 +30,7 @@ export const OutlookAddinApp: React.FC<OutlookAddinAppProps> = ({
             download="zedtwo-mail-addin-manifest.xml"
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold rounded"
           >
-            <Download className="w-4 h-4" /> Download Manifest (.xml)
+            <Download className="w-4 h-4" /> Download Manifest v{latestVersion} (.xml)
           </a>
           <a
             href="/outlook-addin/taskpane"
@@ -38,6 +42,24 @@ export const OutlookAddinApp: React.FC<OutlookAddinAppProps> = ({
           </a>
         </div>
       </div>
+
+      {needsManifestUpdate && (
+        <div className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <div className="font-bold">
+              Microsoft 365 Integrated Apps is still running manifest v{deployedVersion} (Outlook on iOS requires v{latestVersion})
+            </div>
+            <p className="text-amber-900">
+              Outlook on Web and macOS already run with the existing manifest, whereas Outlook for iOS ignores add-ins deployed before{' '}
+              <code>&lt;MobileFormFactor&gt;</code> and the <code>Mailbox 1.5</code> baseline were added. Download{' '}
+              <b>Manifest v{latestVersion}</b> above and upload it under{' '}
+              <b>Microsoft 365 Admin Center &rarr; Settings &rarr; Integrated apps &rarr; ZedTwo Signatures Add-in &rarr; Update add-in</b>{' '}
+              (or run the Tenant PS1 script), then force-close and reopen Outlook on iOS.
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="border border-gray-200 rounded-lg p-4 bg-white space-y-2">
@@ -54,6 +76,12 @@ export const OutlookAddinApp: React.FC<OutlookAddinAppProps> = ({
             <li>Mode: <b>{tenant?.signatureMode.toUpperCase() || 'COMBO'}</b></li>
             <li>Mobile Add-in: <b>{tenant?.outlookAddin.mobileEnabled ? 'Enabled' : 'Disabled'}</b></li>
             <li>Disable Native Sigs: <b>{tenant?.outlookAddin.disableNativeSignatures ? 'Yes' : 'No'}</b></li>
+            {deployedVersion && (
+              <li>M365 Manifest: <b>v{deployedVersion}</b> {needsManifestUpdate ? `(update to v${latestVersion} for iOS)` : '(Latest)'}</li>
+            )}
+            {tenant?.m365Provisioning?.lastAddinPlatform && (
+              <li>Last Verified Client: <b>{tenant.m365Provisioning.lastAddinPlatform}</b></li>
+            )}
           </ul>
           <button
             onClick={onGoToAdminSettings}
@@ -64,10 +92,10 @@ export const OutlookAddinApp: React.FC<OutlookAddinAppProps> = ({
         </div>
         <div className="border border-gray-200 rounded-lg p-4 bg-white space-y-2">
           <MonitorSmartphone className="w-5 h-5 text-[#2563eb]" />
-          <div className="font-bold text-sm">Auto-Insert Setup &amp; Deployment (v1.0.2.0)</div>
+          <div className="font-bold text-sm">Auto-Insert Setup &amp; Deployment (v{latestVersion})</div>
           <ol className="text-xs text-gray-600 list-decimal pl-4 space-y-1">
             <li>Download <code>zedtwo-mail-addin-manifest.xml</code> (supports Desktop, Web &amp; iOS/Android <code>MobileFormFactor</code> with <code>OnNewMessageCompose</code>).</li>
-            <li>In Microsoft 365 Admin Center &rarr; <b>Settings &rarr; Integrated apps</b> (or Outlook Add-ins sideload for web), upload or update the app manifest.</li>
+            <li>In Microsoft 365 Admin Center &rarr; <b>Settings &rarr; Integrated apps</b> (or Outlook Add-ins sideload for web), upload or update the app manifest to v{latestVersion}.</li>
             <li>Ensure at least one <b>Client (add-in)</b> rule is published and tenant Signature Mode is <b>Combo</b> or <b>Client</b>.</li>
           </ol>
         </div>

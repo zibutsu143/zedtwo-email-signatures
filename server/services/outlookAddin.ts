@@ -8,6 +8,8 @@ import { htmlToPlainText } from '../engine/htmlToPlainText.ts';
 import { resolvePlaceholders } from '../engine/placeholderEngine.ts';
 import { evaluateRules } from '../engine/ruleEngine.ts';
 
+export const OUTLOOK_ADDIN_MANIFEST_VERSION = '1.0.3.0';
+
 const ADDIN_ICON_PNG_BASE64: Record<'16' | '32' | '80', string> = {
   '16': 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAIklEQVR4nGPg5hP5TwlmABGqya/JwqMGjBowagC1DaAEAwAdPSW3i5RAjgAAAABJRU5ErkJggg==',
   '32': 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAOklEQVR4nO3OoQ0AIBAEwfckKFqgMsqnCAhVHGLErp5qfZxk9TbXjgQAAAAAAAAAAAAAAAAA8A8g2QWmZyqg3k9AUAAAAABJRU5ErkJggg==',
@@ -51,7 +53,7 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
   xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0"
   xsi:type="MailApp">
   <Id>8e2f6e1a-5d22-4f9c-b2c1-991a8f347701</Id>
-  <Version>1.0.2.0</Version>
+  <Version>${OUTLOOK_ADDIN_MANIFEST_VERSION}</Version>
   <ProviderName>${providerName}</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="ZedTwo Signatures Add-in" />
@@ -123,6 +125,7 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
               <LaunchEvents>
                 <LaunchEvent Type="OnNewMessageCompose" FunctionName="onNewMessageComposeHandler" />
                 <LaunchEvent Type="OnMessageRecipientsChanged" FunctionName="onRecipientsChangedHandler" />
+                <LaunchEvent Type="OnMessageFromChanged" FunctionName="onFromChangedHandler" />
               </LaunchEvents>
               <SourceLocation resid="WebViewRuntime.Url" />
             </ExtensionPoint>
@@ -133,6 +136,7 @@ export function generateOutlookManifestXml(baseUrl: string, tenant: Tenant): str
               <LaunchEvents>
                 <LaunchEvent Type="OnNewMessageCompose" FunctionName="onNewMessageComposeHandler" />
                 <LaunchEvent Type="OnMessageRecipientsChanged" FunctionName="onRecipientsChangedHandler" />
+                <LaunchEvent Type="OnMessageFromChanged" FunctionName="onFromChangedHandler" />
               </LaunchEvents>
               <SourceLocation resid="WebViewRuntime.Url" />
             </ExtensionPoint>
@@ -181,6 +185,7 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
   const cleanBase = baseUrl.replace(/\/$/, '');
   return `(function () {
   var BASE = ${JSON.stringify(cleanBase)};
+  var MANIFEST_VERSION = ${JSON.stringify(OUTLOOK_ADDIN_MANIFEST_VERSION)};
 
   function normalizeAddressList(rawList) {
     if (!Array.isArray(rawList)) return [];
@@ -192,6 +197,35 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
       else if (entry.emailAddress) out.push(entry.emailAddress);
     }
     return out;
+  }
+
+  function withTimeout(ms, fallbackValue, fn) {
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      fn.__resolve(fallbackValue);
+    }, ms);
+    return function (cb) {
+      fn.__resolve = function (val) {
+        clearTimeout(timer);
+        cb(val);
+      };
+      try {
+        fn(function (val) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          cb(val);
+        });
+      } catch (e) {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          cb(fallbackValue);
+        }
+      }
+    };
   }
 
   function getComposeRecipients(item, cb) {
@@ -265,6 +299,42 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
     }
   }
 
+  function collectComposeContext(item, cb) {
+    var fallbackEmail =
+      (Office.context &&
+        Office.context.mailbox &&
+        Office.context.mailbox.userProfile &&
+        Office.context.mailbox.userProfile.emailAddress) ||
+      '';
+    var state = { fromEmail: fallbackEmail, toEmails: [], isReply: false };
+    var remaining = 3;
+    function oneDone() {
+      remaining -= 1;
+      if (remaining <= 0) cb(state);
+    }
+
+    withTimeout(1200, fallbackEmail, function (done) {
+      getSenderEmail(item, done);
+    })(function (val) {
+      state.fromEmail = val || fallbackEmail;
+      oneDone();
+    });
+
+    withTimeout(1200, [], function (done) {
+      getComposeRecipients(item, done);
+    })(function (val) {
+      state.toEmails = Array.isArray(val) ? val : [];
+      oneDone();
+    });
+
+    withTimeout(1200, false, function (done) {
+      getIsReply(item, done);
+    })(function (val) {
+      state.isReply = Boolean(val);
+      oneDone();
+    });
+  }
+
   function postJson(url, payload, cb) {
     try {
       var xhr = new XMLHttpRequest();
@@ -291,75 +361,133 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
     }
   }
 
+  function getClientDiagnostics() {
+    var diag = (typeof Office !== 'undefined' && Office.context && Office.context.diagnostics) || {};
+    return {
+      clientPlatform: diag.platform || '',
+      clientVersion: diag.version || '',
+      manifestVersion: MANIFEST_VERSION,
+    };
+  }
+
+  function appendBodyFallback(item, html, done) {
+    if (!item.body || !item.body.getAsync || !item.body.setAsync) {
+      done();
+      return;
+    }
+    item.body.getAsync(Office.CoercionType.Html, function (bodyRes) {
+      var existing = (bodyRes && bodyRes.value) || '';
+      if (existing.indexOf('zedtwo-signature') !== -1) {
+        done();
+        return;
+      }
+      item.body.setAsync(
+        existing + '<br/>' + html,
+        { coercionType: Office.CoercionType.Html },
+        function () {
+          done();
+        }
+      );
+    });
+  }
+
+  function disableNativeIfNeeded(item, disableNative, next) {
+    if (!disableNative || typeof item.disableClientSignatureAsync !== 'function') {
+      next();
+      return;
+    }
+    var done = false;
+    var timer = setTimeout(function () {
+      if (done) return;
+      done = true;
+      next();
+    }, 1200);
+    try {
+      item.disableClientSignatureAsync(function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        next();
+      });
+    } catch (e) {
+      if (!done) {
+        done = true;
+        clearTimeout(timer);
+        next();
+      }
+    }
+  }
+
   function runSignatureHandler(event, allowBodyFallback) {
+    var completed = false;
+    function completeOnce() {
+      if (completed) return;
+      completed = true;
+      clearTimeout(safetyTimer);
+      if (event && event.completed) {
+        try {
+          event.completed();
+        } catch (e) {}
+      }
+    }
+    var safetyTimer = setTimeout(completeOnce, 4500);
+
     try {
       var item = Office.context && Office.context.mailbox && Office.context.mailbox.item;
       if (!item || !item.body) {
-        if (event && event.completed) event.completed();
+        completeOnce();
         return;
       }
 
-      getSenderEmail(item, function (fromEmail) {
-        getComposeRecipients(item, function (toEmails) {
-          getIsReply(item, function (isReply) {
-            postJson(
-              BASE + '/api/outlook-addin/compose-signature',
-              {
-                fromEmail: fromEmail,
-                toEmails: toEmails,
-                isReply: isReply,
-              },
-              function (err, data) {
-                if (err || !data) {
-                  if (event && event.completed) event.completed();
-                  return;
-                }
-                if (data.disableNative && item.disableClientSignatureAsync) {
-                  try {
-                    item.disableClientSignatureAsync(function () {});
-                  } catch (e) {}
-                }
-                if (data.insert && data.html && item.body.setSignatureAsync) {
-                  item.body.setSignatureAsync(
-                    data.html,
-                    { coercionType: Office.CoercionType.Html },
-                    function (sigRes) {
-                      if (
-                        allowBodyFallback &&
-                        sigRes &&
-                        sigRes.status === Office.AsyncResultStatus.Failed &&
-                        item.body.getAsync &&
-                        item.body.setAsync
-                      ) {
-                        item.body.getAsync(Office.CoercionType.Html, function (bodyRes) {
-                          var existing = (bodyRes && bodyRes.value) || '';
-                          if (existing.indexOf('zedtwo-signature') === -1) {
-                            item.body.setAsync(
-                              existing + '<br/>' + data.html,
-                              { coercionType: Office.CoercionType.Html },
-                              function () {
-                                if (event && event.completed) event.completed();
-                              }
-                            );
-                          } else if (event && event.completed) {
-                            event.completed();
-                          }
-                        });
-                      } else if (event && event.completed) {
-                        event.completed();
-                      }
-                    }
-                  );
-                } else {
-                  if (event && event.completed) event.completed();
-                }
+      var diag = getClientDiagnostics();
+      collectComposeContext(item, function (ctx) {
+        postJson(
+          BASE + '/api/outlook-addin/compose-signature',
+          {
+            fromEmail: ctx.fromEmail,
+            toEmails: ctx.toEmails,
+            isReply: ctx.isReply,
+            clientPlatform: diag.clientPlatform,
+            clientVersion: diag.clientVersion,
+            manifestVersion: diag.manifestVersion,
+          },
+          function (err, data) {
+            if (err || !data) {
+              completeOnce();
+              return;
+            }
+            disableNativeIfNeeded(item, data.disableNative, function () {
+              if (!data.insert || !data.html) {
+                completeOnce();
+                return;
               }
-            );
-          });
-        });
+              if (typeof item.body.setSignatureAsync === 'function') {
+                item.body.setSignatureAsync(
+                  data.html,
+                  { coercionType: Office.CoercionType.Html },
+                  function (sigRes) {
+                    if (
+                      allowBodyFallback &&
+                      sigRes &&
+                      sigRes.status === Office.AsyncResultStatus.Failed
+                    ) {
+                      appendBodyFallback(item, data.html, completeOnce);
+                    } else {
+                      completeOnce();
+                    }
+                  }
+                );
+              } else if (allowBodyFallback) {
+                appendBodyFallback(item, data.html, completeOnce);
+              } else {
+                completeOnce();
+              }
+            });
+          }
+        );
       });
     } catch (e) {
-      if (event && event.completed) event.completed();
+      completeOnce();
     }
   }
 
@@ -371,33 +499,47 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
     runSignatureHandler(event, false);
   }
 
-  var handlersRegistered = false;
+  function onFromChangedHandler(event) {
+    runSignatureHandler(event, true);
+  }
+
   function registerHandlers() {
-    if (handlersRegistered) return;
     if (typeof self !== 'undefined') {
       self.onNewMessageComposeHandler = onNewMessageComposeHandler;
       self.onRecipientsChangedHandler = onRecipientsChangedHandler;
+      self.onFromChangedHandler = onFromChangedHandler;
     }
     if (typeof window !== 'undefined') {
       window.onNewMessageComposeHandler = onNewMessageComposeHandler;
       window.onRecipientsChangedHandler = onRecipientsChangedHandler;
+      window.onFromChangedHandler = onFromChangedHandler;
     }
     if (typeof globalThis !== 'undefined') {
       globalThis.onNewMessageComposeHandler = onNewMessageComposeHandler;
       globalThis.onRecipientsChangedHandler = onRecipientsChangedHandler;
+      globalThis.onFromChangedHandler = onFromChangedHandler;
     }
     if (typeof Office !== 'undefined' && Office.actions && Office.actions.associate) {
-      handlersRegistered = true;
-      Office.actions.associate('onNewMessageComposeHandler', onNewMessageComposeHandler);
-      Office.actions.associate('onRecipientsChangedHandler', onRecipientsChangedHandler);
+      try {
+        Office.actions.associate('onNewMessageComposeHandler', onNewMessageComposeHandler);
+        Office.actions.associate('onRecipientsChangedHandler', onRecipientsChangedHandler);
+        Office.actions.associate('onFromChangedHandler', onFromChangedHandler);
+      } catch (e) {}
     }
   }
 
   registerHandlers();
-  if (typeof Office !== 'undefined' && Office.onReady) {
-    Office.onReady(function () {
-      registerHandlers();
-    });
+  if (typeof Office !== 'undefined') {
+    if (!Office.initialize) {
+      Office.initialize = function () {
+        registerHandlers();
+      };
+    }
+    if (Office.onReady) {
+      Office.onReady(function () {
+        registerHandlers();
+      });
+    }
   }
 })();
 `;
@@ -550,6 +692,9 @@ export interface ComposeSignatureRequest {
   subject?: string;
   isReply?: boolean;
   ruleIdOverride?: string;
+  clientPlatform?: string;
+  clientVersion?: string;
+  manifestVersion?: string;
   baseUrl?: string;
 }
 
@@ -638,6 +783,19 @@ export async function resolveClientComposeSignature(
   }
 ): Promise<ComposeSignatureResult> {
   const disableNative = Boolean(deps.tenant.outlookAddin?.disableNativeSignatures);
+  const platform = (req.clientPlatform || '').trim().toLowerCase();
+  if ((platform === 'ios' || platform === 'android') && deps.tenant.outlookAddin?.mobileEnabled === false) {
+    return {
+      insert: false,
+      disableNative,
+      ruleId: null,
+      ruleName: null,
+      html: '',
+      plainText: '',
+      matchedBy: 'none',
+      reason: 'Mobile add-in insertion is disabled in tenant settings.',
+    };
+  }
   if (deps.tenant.signatureMode === 'cloud' && !req.ruleIdOverride) {
     return {
       insert: false,
@@ -816,6 +974,9 @@ export async function resolveClientComposeSignature(
 
 export async function recordAddinComposeHeartbeat(params: {
   fromEmail: string;
+  clientPlatform?: string;
+  clientVersion?: string;
+  manifestVersion?: string;
   tenants: Tenant[];
   saveTenant: (t: Tenant) => Promise<unknown> | unknown;
 }): Promise<void> {
@@ -829,8 +990,20 @@ export async function recordAddinComposeHeartbeat(params: {
 
   const prev = target.m365Provisioning;
   const lastMs = prev?.lastAddinHeartbeatAt ? new Date(prev.lastAddinHeartbeatAt).getTime() : 0;
-  // Debounce frequent keystroke updates during OnMessageRecipientsChanged (60s window)
-  if (prev?.addinVerifiedLive && Date.now() - lastMs < 60_000 && prev.lastAddinSenderEmail === email) {
+  const nextPlatform = params.clientPlatform?.trim() || prev?.lastAddinPlatform || null;
+  const nextClientVersion = params.clientVersion?.trim() || prev?.lastAddinClientVersion || null;
+  const nextDeployedVersion = params.manifestVersion?.trim() || prev?.deployedVersion || OUTLOOK_ADDIN_MANIFEST_VERSION;
+  const changedPlatformOrVersion =
+    (Boolean(params.clientPlatform?.trim()) && params.clientPlatform?.trim() !== prev?.lastAddinPlatform) ||
+    (Boolean(params.manifestVersion?.trim()) && params.manifestVersion?.trim() !== prev?.deployedVersion);
+
+  // Debounce frequent keystroke updates during OnMessageRecipientsChanged (60s window) unless platform/version changed
+  if (
+    !changedPlatformOrVersion &&
+    prev?.addinVerifiedLive &&
+    Date.now() - lastMs < 60_000 &&
+    prev.lastAddinSenderEmail === email
+  ) {
     return;
   }
 
@@ -844,8 +1017,10 @@ export async function recordAddinComposeHeartbeat(params: {
       addinVerifiedLive: true,
       lastAddinHeartbeatAt: new Date().toISOString(),
       lastAddinSenderEmail: email,
+      lastAddinPlatform: nextPlatform,
+      lastAddinClientVersion: nextClientVersion,
       lastProvisionedAt: prev?.lastProvisionedAt ?? null,
-      deployedVersion: prev?.deployedVersion || '1.0.2.0',
+      deployedVersion: nextDeployedVersion,
     },
   });
 }

@@ -39,6 +39,8 @@ export interface M365ProvisioningState {
   addinVerifiedLive: boolean;
   lastAddinHeartbeatAt: string | null;
   lastAddinSenderEmail: string | null;
+  lastAddinPlatform?: string | null;
+  lastAddinClientVersion?: string | null;
   lastProvisionedAt: string | null;
   deployedVersion: string;
 }

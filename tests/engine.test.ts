@@ -174,9 +174,9 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
     assert.equal(manifestRes.status, 200);
     const xml = await manifestRes.text();
     assert.ok(xml.includes('<OfficeApp') && xml.includes('/outlook-addin/taskpane'));
-    assert.ok(xml.includes('<Version>1.0.2.0</Version>') && xml.includes('MinVersion="1.5"'));
+    assert.ok(xml.includes('<Version>1.0.3.0</Version>') && xml.includes('MinVersion="1.5"'));
     assert.ok(xml.includes('xsi:type="LaunchEvent"') && xml.includes('OnNewMessageCompose'));
-    assert.ok(xml.includes('OnMessageRecipientsChanged') && xml.includes('<Runtimes>'));
+    assert.ok(xml.includes('OnMessageRecipientsChanged') && xml.includes('OnMessageFromChanged') && xml.includes('<Runtimes>'));
     assert.ok(xml.includes('<MobileFormFactor>') && xml.includes('/outlook-addin/autorun.js'));
 
     const cmdHtmlRes = await fetch(`${base}/outlook-addin/commands.html`);
@@ -189,6 +189,8 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
     assert.equal(autorunJsRes.status, 200);
     const autorunJs = await autorunJsRes.text();
     assert.ok(autorunJs.includes("Office.actions.associate('onNewMessageComposeHandler'"));
+    assert.ok(autorunJs.includes("Office.actions.associate('onFromChangedHandler'"));
+    assert.ok(autorunJs.includes('disableNativeIfNeeded') && autorunJs.includes('appendBodyFallback'));
     assert.ok(autorunJs.includes('/api/outlook-addin/compose-signature'));
 
     const iconRes = await fetch(`${base}/outlook-addin/icon-80.png`);
@@ -207,6 +209,9 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
         fromEmail: 'david.johnson@northwind.io',
         toEmails: [],
         isReply: false,
+        clientPlatform: 'iOS',
+        clientVersion: '4.2401.0',
+        manifestVersion: '1.0.3.0',
       }),
     });
     assert.equal(composeSigRes.status, 200);
@@ -214,6 +219,9 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
     assert.equal(composeSig.insert, true);
     assert.equal(composeSig.disableNative, true);
     assert.ok(composeSig.html.includes('zedtwo-signature') && composeSig.html.includes('David Johnson'));
+    const tenantsAfterIos = await fetch(`${base}/api/tenants`).then((r) => r.json());
+    assert.equal(tenantsAfterIos.tenants[0].m365Provisioning.lastAddinPlatform, 'iOS');
+    assert.equal(tenantsAfterIos.tenants[0].m365Provisioning.deployedVersion, '1.0.3.0');
 
     const previewPaneRes = await fetch(`${base}/outlook-addin/taskpane?preview=1`);
     assert.equal(previewPaneRes.status, 200);

@@ -333,13 +333,21 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                     </span>
                     {tenants[0]?.m365Provisioning?.addinVerifiedLive ? (
                       <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Client Add-in Heartbeat Active ({tenants[0].m365Provisioning.lastAddinSenderEmail})
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Client Add-in Heartbeat Active ({tenants[0].m365Provisioning.lastAddinSenderEmail}
+                        {tenants[0].m365Provisioning.lastAddinPlatform ? ` · ${tenants[0].m365Provisioning.lastAddinPlatform}` : ''}
+                        {tenants[0].m365Provisioning.deployedVersion ? ` · v${tenants[0].m365Provisioning.deployedVersion}` : ''})
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-amber-700">
                         <AlertCircle className="w-3.5 h-3.5" /> Initial M365 Tenant Add-in Install: deploy once via Integrated Apps / AppSource / PS1 script; all rule edits auto-update afterward
                       </span>
                     )}
+                    {tenants[0]?.m365Provisioning?.deployedVersion &&
+                      tenants[0].m365Provisioning.deployedVersion !== '1.0.3.0' && (
+                        <span className="inline-flex items-center gap-1 text-amber-700 font-semibold">
+                          <AlertCircle className="w-3.5 h-3.5" /> M365 Integrated Apps on v{tenants[0].m365Provisioning.deployedVersion} &mdash; update to v1.0.3.0 for Outlook on iOS
+                        </span>
+                      )}
                   </div>
                   {verifyReport && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 pt-1">

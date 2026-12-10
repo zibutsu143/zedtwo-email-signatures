@@ -10,7 +10,7 @@ import type {
   SignatureTemplate,
   Tenant,
 } from '../../src/types/models.ts';
-import { resolveClientComposeSignature } from './outlookAddin.ts';
+import { OUTLOOK_ADDIN_MANIFEST_VERSION, resolveClientComposeSignature } from './outlookAddin.ts';
 
 export interface MicrosoftOAuthConfig {
   tenantId?: string;
@@ -665,8 +665,10 @@ export async function performMicrosoftDirectorySync(params: {
     addinVerifiedLive: Boolean(prevProv?.addinVerifiedLive),
     lastAddinHeartbeatAt: prevProv?.lastAddinHeartbeatAt ?? null,
     lastAddinSenderEmail: prevProv?.lastAddinSenderEmail ?? null,
+    lastAddinPlatform: prevProv?.lastAddinPlatform ?? null,
+    lastAddinClientVersion: prevProv?.lastAddinClientVersion ?? null,
     lastProvisionedAt: prevProv?.lastProvisionedAt ?? null,
-    deployedVersion: prevProv?.deployedVersion || '1.0.2.0',
+    deployedVersion: prevProv?.deployedVersion || OUTLOOK_ADDIN_MANIFEST_VERSION,
   };
 
   const updatedTenant: Tenant = {
@@ -998,8 +1000,10 @@ export async function provisionMicrosoft365Tenant(params: {
       addinVerifiedLive: Boolean(syncedTenant.m365Provisioning?.addinVerifiedLive),
       lastAddinHeartbeatAt: syncedTenant.m365Provisioning?.lastAddinHeartbeatAt ?? null,
       lastAddinSenderEmail: syncedTenant.m365Provisioning?.lastAddinSenderEmail ?? null,
+      lastAddinPlatform: syncedTenant.m365Provisioning?.lastAddinPlatform ?? null,
+      lastAddinClientVersion: syncedTenant.m365Provisioning?.lastAddinClientVersion ?? null,
       lastProvisionedAt: nowIso,
-      deployedVersion: '1.0.2.0',
+      deployedVersion: OUTLOOK_ADDIN_MANIFEST_VERSION,
     },
   };
   await params.adapters.saveTenant(updatedTenant);
@@ -1230,8 +1234,10 @@ export async function completeMicrosoftOAuthCallback(params: {
         addinVerifiedLive: false,
         lastAddinHeartbeatAt: null,
         lastAddinSenderEmail: null,
+        lastAddinPlatform: null,
+        lastAddinClientVersion: null,
         lastProvisionedAt: null,
-        deployedVersion: '1.0.2.0',
+        deployedVersion: OUTLOOK_ADDIN_MANIFEST_VERSION,
       },
     };
     await params.adapters.saveTenant(targetTenant);
@@ -1350,6 +1356,8 @@ export async function verifyMicrosoftTenantSetup(params: {
   const hasUsers = domainUsers.length > 0 || Boolean(params.tenant.m365Provisioning?.directorySynced);
   const hasClientRules = composeEval.insert;
   const hasHeartbeat = Boolean(params.tenant.m365Provisioning?.addinVerifiedLive);
+  const deployedVer = params.tenant.m365Provisioning?.deployedVersion || '';
+  const manifestUpToDate = !deployedVer || deployedVer === OUTLOOK_ADDIN_MANIFEST_VERSION;
 
   const checks: ProvisioningCheckItem[] = [
     {
@@ -1378,16 +1386,18 @@ export async function verifyMicrosoftTenantSetup(params: {
     },
     {
       id: 'auto_sync',
-      label: 'Live Signature & Rule Auto-Deployment',
-      ok: true,
-      detail: 'All rule, template, and runtime changes sync immediately on next compose (no XML re-upload needed).',
+      label: 'Manifest Mobile & Live Rule Sync',
+      ok: manifestUpToDate,
+      detail: manifestUpToDate
+        ? `Manifest v${OUTLOOK_ADDIN_MANIFEST_VERSION} (Desktop + Web + MobileFormFactor iOS/Android) active; rule edits sync live via no-store.`
+        : `M365 Integrated Apps is still on v${deployedVer}; upload manifest v${OUTLOOK_ADDIN_MANIFEST_VERSION} (or run PS1) so Outlook on iOS receives <MobileFormFactor>.`,
     },
     {
       id: 'addin_install',
       label: 'Outlook Add-in Client Activation Heartbeat',
       ok: hasHeartbeat,
       detail: hasHeartbeat
-        ? `Live activation recorded (${params.tenant.m365Provisioning?.lastAddinSenderEmail || sampleEmail} at ${params.tenant.m365Provisioning?.lastAddinHeartbeatAt})`
+        ? `Live activation recorded (${params.tenant.m365Provisioning?.lastAddinSenderEmail || sampleEmail}${params.tenant.m365Provisioning?.lastAddinPlatform ? ` on ${params.tenant.m365Provisioning.lastAddinPlatform}` : ''} at ${params.tenant.m365Provisioning?.lastAddinHeartbeatAt})`
         : 'Pending first Outlook compose event (deploy once via M365 Integrated Apps, AppSource, or the 1-command PowerShell script)',
     },
   ];
