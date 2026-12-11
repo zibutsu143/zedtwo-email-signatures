@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   BarChart3,
@@ -159,8 +159,11 @@ export const AppShell: React.FC<AppShellProps> = ({
   onChangeActiveUser,
   children,
 }) => {
+  const headerRef = useRef<HTMLElement>(null);
   const [launcherOpen, setLauncherOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 1024 : false
+  );
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(false);
@@ -173,15 +176,26 @@ export const AppShell: React.FC<AppShellProps> = ({
         setProfileOpen(false);
       }
     };
+    const onMouseDown = (e: MouseEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setLauncherOpen(false);
+        setWhatsNewOpen(false);
+        setProfileOpen(false);
+      }
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onMouseDown);
+    };
   }, []);
 
   const navItems = getDefaultNavItems(activeApp);
   const currentUser = users.find((u) => u.email.toLowerCase() === activeUserEmail.toLowerCase()) ?? users[0];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FBF8] text-[#0B0B0D]">
+    <div className="flex-1 min-h-0 flex flex-col bg-[#F8FBF8] text-[#0B0B0D]">
       {/* Top status bar when SMTP isn't configured yet */}
       {!bannerDismissed && tenant && !tenant.smtp.enabled && (
         <div className="bg-[#EBF3F5] text-[#1E293B] text-xs px-4 py-1.5 flex items-center justify-between border-b border-[#C2D5DC]">
@@ -219,7 +233,10 @@ export const AppShell: React.FC<AppShellProps> = ({
       )}
 
       {/* Top Washi Navigation Bar with Konjō (#192F60) indigo rule */}
-      <header className="h-[54px] bg-[#FFFFFF]/95 backdrop-blur-md text-[#0B0B0D] border-b-2 border-[#192F60] px-3 sm:px-4 flex items-center justify-between relative z-40 shrink-0 shadow-sm">
+      <header
+        ref={headerRef}
+        className="h-[54px] bg-[#FFFFFF] text-[#0B0B0D] border-b-2 border-[#192F60] px-3 sm:px-4 flex items-center justify-between gap-2 relative z-40 shrink-0 shadow-sm"
+      >
         <div className="flex items-center gap-3 min-w-0">
           {/* 9-dot App Launcher Button */}
           <div className="relative">
@@ -240,7 +257,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             {launcherOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setLauncherOpen(false)} />
-                <div className="absolute left-0 top-[46px] w-[316px] bg-[#FFFFFF]/98 backdrop-blur-xl text-[#0B0B0D] rounded-xl shadow-xl border border-[#53727D]/60 p-3.5 z-50">
+                <div className="absolute left-0 top-[46px] w-[316px] max-w-[calc(100vw-24px)] bg-[#FFFFFF] text-[#0B0B0D] rounded-xl shadow-xl border border-[#53727D]/60 p-3.5 z-50">
                   <div className="text-xs font-bold uppercase tracking-wider text-[#53727D] px-2 mb-2.5">
                     ZedTwo Suite
                   </div>
@@ -300,7 +317,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           </button>
 
           {tenant && (
-            <span className="hidden md:inline-flex items-center gap-1.5 ml-2 px-2.5 py-0.5 rounded-md bg-[#EBF3F5] text-xs text-[#0B0B0D] border border-[#C2D5DC] whitespace-nowrap shrink-0">
+            <span className="hidden xl:inline-flex items-center gap-1.5 ml-2 px-2.5 py-0.5 rounded-md bg-[#EBF3F5] text-xs text-[#0B0B0D] border border-[#C2D5DC] whitespace-nowrap shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-[#38A1DB]" aria-hidden="true" />
               <span className="font-medium">{tenant.name}</span>
               <span className="text-[#53727D]">&middot;</span>
@@ -310,11 +327,11 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
 
         {/* Right Controls */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => onSelectApp('delivery', 'quick-use')}
-            className="hidden sm:inline-flex zt-btn-primary py-1.5 whitespace-nowrap"
+            className="hidden lg:inline-flex zt-btn-primary py-1.5 whitespace-nowrap"
           >
             <Send className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             Use My Signature
@@ -367,7 +384,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             {profileOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setProfileOpen(false)} />
-                <div className="absolute right-0 top-[44px] w-76 bg-[#FFFFFF]/98 backdrop-blur-xl text-[#0B0B0D] rounded-xl shadow-xl border border-[#53727D]/60 p-3.5 z-50">
+                <div className="absolute right-0 top-[44px] w-76 max-w-[calc(100vw-24px)] bg-[#FFFFFF] text-[#0B0B0D] rounded-xl shadow-xl border border-[#53727D]/60 p-3.5 z-50">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-[#53727D] mb-2.5">
                     Active Identity (Preview &amp; My Info)
                   </div>
@@ -431,7 +448,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           {whatsNewOpen && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setWhatsNewOpen(false)} />
-              <div className="absolute right-4 top-[50px] w-80 bg-[#FFFFFF]/98 backdrop-blur-xl text-[#0B0B0D] rounded-xl shadow-xl border border-[#53727D]/60 p-4 z-50 text-xs space-y-2.5">
+              <div className="absolute right-3 sm:right-4 top-[50px] w-80 max-w-[calc(100vw-24px)] bg-[#FFFFFF] text-[#0B0B0D] rounded-xl shadow-xl border border-[#53727D]/60 p-4 z-50 text-xs space-y-2.5">
                 <div className="flex items-center justify-between">
                   <div className="font-bold text-sm text-[#0B0B0D]">What&apos;s New in ZedTwo</div>
                   <button
@@ -468,55 +485,81 @@ export const AppShell: React.FC<AppShellProps> = ({
       </header>
 
       {/* Main Layout: Kamenozoki Left Sidebar + Hakuji Main Stage */}
-      <div className="flex flex-1 min-h-0">
+      <div className="flex flex-1 min-h-0 relative">
+        {!sidebarCollapsed && (
+          <div
+            className="fixed inset-0 z-30 bg-[#0B0B0D]/30 md:hidden"
+            onClick={() => setSidebarCollapsed(true)}
+            aria-hidden="true"
+          />
+        )}
         <aside
           className={`${
-            sidebarCollapsed ? 'w-[58px]' : 'w-[228px]'
-          } bg-[#EBF3F5] border-r border-[#C2D5DC] flex flex-col justify-between relative transition-all duration-150 shrink-0`}
+            sidebarCollapsed
+              ? 'w-[56px] relative'
+              : 'w-[228px] fixed md:relative inset-y-0 left-0 z-40 md:z-auto shadow-2xl md:shadow-none'
+          } bg-[#EBF3F5] border-r border-[#C2D5DC] flex flex-col justify-between transition-all duration-150 shrink-0`}
         >
-          <button
-            type="button"
-            onClick={() => setSidebarCollapsed((c) => !c)}
-            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="w-5 h-10 bg-[#FFFFFF] border border-[#53727D]/70 border-l-0 rounded-r-lg flex items-center justify-center text-[#53727D] hover:text-[#192F60] hover:border-[#192F60] shadow-md absolute -right-5 top-1/2 -translate-y-1/2 z-20 cursor-pointer transition-colors"
-          >
-            {sidebarCollapsed ? (
-              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-            ) : (
-              <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            )}
-          </button>
+          <div>
+            <div
+              className={`border-b border-[#C2D5DC] px-2 py-2 flex items-center ${
+                sidebarCollapsed ? 'justify-center' : 'justify-between'
+              }`}
+            >
+              {!sidebarCollapsed && (
+                <span className="px-1.5 text-[10px] font-bold uppercase tracking-wider text-[#53727D]">
+                  Navigation
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed((c) => !c)}
+                aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                className="p-1.5 rounded-lg bg-[#FFFFFF] border border-[#C2D5DC] text-[#53727D] hover:text-[#192F60] hover:border-[#192F60] cursor-pointer transition-colors"
+              >
+                {sidebarCollapsed ? (
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+              </button>
+            </div>
 
-          <nav className="py-3 px-2 space-y-1" aria-label="Workspace Navigation">
-            {navItems.map((item) => {
-              const isActive = activeNav === item.id;
-              return (
-                <button
-                  type="button"
-                  key={item.id}
-                  onClick={() => {
-                    if (activeApp === 'admin' && item.id === 'signatures-link') {
-                      onSelectApp('signatures');
-                      return;
-                    }
-                    onSelectNav(item.id);
-                  }}
-                  title={item.label}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] transition-colors cursor-pointer ${
-                    isActive
-                      ? 'bg-[#192F60] text-[#F8FBF8] font-semibold border border-[#192F60] shadow-sm'
-                      : 'text-[#1E293B] hover:bg-[#DCE8EC] hover:text-[#0B0B0D] border border-transparent font-medium'
-                  }`}
-                >
-                  <span className={isActive ? 'text-[#F8FBF8] shrink-0' : 'text-[#53727D] shrink-0'}>
-                    {item.icon}
-                  </span>
-                  {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
-                </button>
-              );
-            })}
-          </nav>
+            <nav className="py-3 px-2 space-y-1" aria-label="Workspace Navigation">
+              {navItems.map((item) => {
+                const isActive = activeNav === item.id;
+                return (
+                  <button
+                    type="button"
+                    key={item.id}
+                    onClick={() => {
+                      if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                        setSidebarCollapsed(true);
+                      }
+                      if (activeApp === 'admin' && item.id === 'signatures-link') {
+                        onSelectApp('signatures');
+                        return;
+                      }
+                      onSelectNav(item.id);
+                    }}
+                    title={item.label}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[#192F60] text-[#F8FBF8] font-semibold border border-[#192F60] shadow-sm'
+                        : 'text-[#1E293B] hover:bg-[#DCE8EC] hover:text-[#0B0B0D] border border-transparent font-medium'
+                    }`}
+                  >
+                    <span className={isActive ? 'text-[#F8FBF8] shrink-0' : 'text-[#53727D] shrink-0'}>
+                      {item.icon}
+                    </span>
+                    {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
 
           {!sidebarCollapsed && (
             <div className="px-4 py-4 border-t border-[#C2D5DC] text-[11px] text-[#53727D] space-y-0.5 bg-[#EBF3F5]">

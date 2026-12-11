@@ -123,7 +123,7 @@ export function SuperAdminApp() {
   return (
     <div className="min-h-screen bg-[#F8FBF8] text-[#0B0B0D] flex flex-col">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#C2D5DC] bg-[#FFFFFF]/95 backdrop-blur-md px-6 py-3">
+      <header className="sm:sticky sm:top-0 z-30 border-b border-[#C2D5DC] bg-[#FFFFFF]/95 backdrop-blur-md px-4 sm:px-6 py-2.5 sm:py-3">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="h-9 w-9 rounded-lg bg-[#EBF3F5] border border-[#53727D]/45 flex items-center justify-center text-[#192F60]">
@@ -138,7 +138,7 @@ export function SuperAdminApp() {
                   Control Plane
                 </span>
               </div>
-              <div className="text-[11px] text-[#53727D]">
+              <div className="hidden sm:block text-[11px] text-[#53727D]">
                 Multi-tenant billing, subscription plans, tenant enforcement &amp; global policies
               </div>
             </div>
@@ -172,7 +172,7 @@ export function SuperAdminApp() {
         </div>
 
         {/* Nav Tabs */}
-        <div className="max-w-7xl mx-auto flex items-center gap-1 mt-3 overflow-x-auto">
+        <div className="max-w-7xl mx-auto flex items-center gap-1 sm:gap-1.5 mt-3 overflow-x-auto sm:overflow-visible sm:flex-wrap">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -181,7 +181,7 @@ export function SuperAdminApp() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs whitespace-nowrap transition cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 lg:gap-2 px-2.5 lg:px-3.5 py-1.5 sm:py-2 rounded-lg text-[11px] lg:text-xs whitespace-nowrap transition cursor-pointer ${
                   active
                     ? 'bg-[#192F60] text-[#F8FBF8] font-bold shadow-sm'
                     : 'text-[#53727D] hover:text-[#0B0B0D] hover:bg-[#EBF3F5] font-medium'

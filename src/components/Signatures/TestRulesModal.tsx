@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Info, Play, X, XCircle } from 'lucide-react';
 import { api } from '../../api/client.ts';
 import type { DirectoryUser, SimulationResult, Tenant } from '../../types/models.ts';
@@ -21,6 +21,14 @@ export const TestRulesModal: React.FC<TestRulesModalProps> = ({ tenant, users, o
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<SimulationResult | null>(null);
   const [previewTab, setPreviewTab] = useState<'html' | 'plain'>('html');
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const handleTestNow = async () => {
     setRunning(true);
@@ -171,12 +179,12 @@ export const TestRulesModal: React.FC<TestRulesModalProps> = ({ tenant, users, o
             <label className="font-semibold text-[#1E293B] self-start pt-1.5">Email message:</label>
             <div>
               <textarea
-                rows={4}
+                rows={5}
                 maxLength={6000}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="Type your message here if your rules are based on keywords."
-                className="zt-input py-2"
+                className="zt-input py-2 leading-relaxed"
               />
               <div className="text-right text-[11px] text-[#53727D] mt-0.5 tabular-nums">{message.length}/6000</div>
             </div>

@@ -180,7 +180,7 @@ export function BillingPaymentsPanel({
             <option value="all">All Statuses</option>
             {ORDER_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s.toUpperCase()}
+                {s.charAt(0).toUpperCase() + s.slice(1)}
               </option>
             ))}
           </select>
@@ -256,7 +256,7 @@ export function BillingPaymentsPanel({
                       >
                         {ORDER_STATUSES.map((st) => (
                           <option key={st} value={st}>
-                            {st}
+                            {st.charAt(0).toUpperCase() + st.slice(1)}
                           </option>
                         ))}
                       </select>

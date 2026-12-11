@@ -87,6 +87,17 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
       return prev;
     });
   }, [rules]);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setCreateMenuOpen(false);
+        setMoreMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const [draggedRuleId, setDraggedRuleId] = useState<string | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<Record<RuleKind, boolean>>({
     cloud: true,
@@ -117,12 +128,19 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
   const renderThumbHtml = (html: string) => {
     if (!html) return '<div style="color:#9ca3af;font-size:11px;padding:12px;">No design yet</div>';
     if (!sampleUser) return html;
+    const fullName = sampleUser.displayName || `${sampleUser.firstName} ${sampleUser.lastName}`.trim();
+    const initials = `${sampleUser.firstName?.[0] || ''}${sampleUser.lastName?.[0] || ''}`.toUpperCase();
     return html
+      .replaceAll('{Display name}', fullName)
+      .replaceAll('{Full name}', fullName)
+      .replaceAll('{Initials}', initials)
       .replaceAll('{First name}', sampleUser.firstName)
       .replaceAll('{Last name}', sampleUser.lastName)
       .replaceAll('{Title}', sampleUser.title)
       .replaceAll('{Department}', sampleUser.department)
       .replaceAll('{Company}', sampleUser.company)
+      .replaceAll('{Office}', sampleUser.office)
+      .replaceAll('{Fax}', sampleUser.fax)
       .replaceAll('{Mobile}', sampleUser.mobile)
       .replaceAll('{Phone}', sampleUser.phone)
       .replaceAll('{E-mail}', sampleUser.email)
@@ -327,7 +345,10 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
           <div className="relative">
             <button
               type="button"
-              onClick={() => setCreateMenuOpen((v) => !v)}
+              onClick={() => {
+                setCreateMenuOpen((v) => !v);
+                setMoreMenuOpen(false);
+              }}
               aria-expanded={createMenuOpen}
               className="zt-btn-primary py-2.5"
             >
@@ -336,7 +357,7 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
             {createMenuOpen && (
               <>
                 <div className="fixed inset-0 z-20" onClick={() => setCreateMenuOpen(false)} />
-                <div className="absolute left-0 top-11 w-80 bg-[#FFFFFF]/98 backdrop-blur-xl border border-[#53727D]/70 rounded-xl shadow-xl py-1.5 z-30">
+                <div className="absolute left-0 top-11 w-[min(20rem,calc(100vw-5.75rem))] bg-[#FFFFFF] border border-[#53727D]/70 rounded-xl shadow-xl py-1.5 z-30">
                   <button
                     type="button"
                     onClick={() => handleCreateRule('cloud')}
@@ -405,7 +426,10 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
           <div className="relative">
             <button
               type="button"
-              onClick={() => setMoreMenuOpen((v) => !v)}
+              onClick={() => {
+                setMoreMenuOpen((v) => !v);
+                setCreateMenuOpen(false);
+              }}
               aria-expanded={moreMenuOpen}
               aria-label="Import or Export rules"
               className="zt-btn-secondary px-3 py-2.5"
@@ -416,7 +440,7 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
             {moreMenuOpen && (
               <>
                 <div className="fixed inset-0 z-20" onClick={() => setMoreMenuOpen(false)} />
-                <div className="absolute left-0 top-11 w-52 bg-[#FFFFFF]/98 backdrop-blur-xl border border-[#53727D]/70 rounded-xl shadow-xl py-1.5 z-30 text-xs">
+                <div className="absolute right-0 sm:left-0 sm:right-auto top-11 w-52 max-w-[calc(100vw-2rem)] bg-[#FFFFFF] border border-[#53727D]/70 rounded-xl shadow-xl py-1.5 z-30 text-xs">
                   <label className="flex items-center gap-2 px-3.5 py-2 hover:bg-[#EBF3F5] text-[#0B0B0D] cursor-pointer">
                     <Upload className="w-3.5 h-3.5 text-[#155E8A]" aria-hidden="true" /> Import rule(s)
                     <input type="file" accept=".json" className="hidden" onChange={handleImportFile} />
@@ -443,6 +467,8 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
 
         <div className="flex items-center gap-2.5 w-full sm:w-auto">
           <select
+            id="rules-density"
+            name="density"
             value={density}
             onChange={(e) => setDensity(e.target.value as ViewDensity)}
             aria-label="Row density"
@@ -457,6 +483,8 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
           <div className="relative flex-1 sm:w-60">
             <Search className="w-4 h-4 text-[#53727D] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
+              id="rules-search"
+              name="rulesSearch"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search rules..."
@@ -584,7 +612,7 @@ export const RulesManagerApp: React.FC<RulesManagerAppProps> = ({
                 setExpandedGroups((prev) => ({ ...prev, [group.kind]: !prev[group.kind] }))
               }
               aria-expanded={isOpen}
-              className="w-full flex items-center gap-2.5 px-4 py-3 bg-[#EBF3F5] border-b border-[#C2D5DC] text-left cursor-pointer hover:bg-[#DCE8EC] transition-colors"
+              className="w-full flex items-center gap-2.5 px-4 py-3 bg-[#EBF3F5] border-b border-[#C2D5DC] text-left cursor-pointer hover:bg-[#FFFFFF] transition-colors"
             >
               {isOpen ? (
                 <ChevronDown className="w-4 h-4 text-[#53727D]" aria-hidden="true" />

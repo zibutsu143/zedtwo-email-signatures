@@ -55,7 +55,12 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
   const [newTenantName, setNewTenantName] = useState('');
   const [newTenantDomain, setNewTenantDomain] = useState('');
   const [newTenantRegion, setNewTenantRegion] = useState('US East (Virginia)');
-  const [rowMenuId, setRowMenuId] = useState<string | null>(null);
+  const [rowMenu, setRowMenu] = useState<{
+    tenant: Tenant;
+    top?: number;
+    bottom?: number;
+    right: number;
+  } | null>(null);
   const [smtpDraft, setSmtpDraft] = useState<Tenant['smtp'] | null>(null);
   const [smtpTestResult, setSmtpTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
@@ -134,12 +139,31 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
     }
   }, [tenants]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setRowMenu(null);
+        setAddTenantOpen(false);
+        setSelectedTenant(null);
+      }
+    };
+    const closeMenu = () => setRowMenu(null);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', closeMenu);
+    window.addEventListener('scroll', closeMenu, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', closeMenu);
+      window.removeEventListener('scroll', closeMenu, true);
+    };
+  }, []);
+
   const openManageDrawer = (tenant: Tenant, tab: typeof drawerTab = 'mode') => {
     setSelectedTenant(tenant);
     setSmtpDraft(tenant.smtp);
     setSmtpTestResult(null);
     setDrawerTab(tab);
-    setRowMenuId(null);
+    setRowMenu(null);
   };
 
   const handleCreateTenant = async (e: React.FormEvent) => {
@@ -322,8 +346,10 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                     </span>
                   )}
                 </div>
-                <label className="inline-flex items-center gap-1.5 cursor-pointer text-[#1E293B]">
+                <label htmlFor="admin-replace-demo" className="inline-flex items-center gap-1.5 cursor-pointer text-[#1E293B]">
                   <input
+                    id="admin-replace-demo"
+                    name="replaceDemoOnSync"
                     type="checkbox"
                     checked={replaceDemoOnSync}
                     onChange={(e) => setReplaceDemoOnSync(e.target.checked)}
@@ -335,8 +361,9 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
               {(syncMsg || syncError || msStatus?.lastError || verifyReport || tenants[0]?.m365Provisioning?.addinVerifiedLive) && (
                 <div className="px-4 py-3 bg-[#F8FBF8] border-t border-[#C2D5DC] text-xs space-y-2.5">
                   <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#1E293B]">
-                    <span className="inline-flex items-center gap-1 text-[#166534] font-semibold">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> Live Rule &amp; JS Auto-Sync Active (`no-store`)
+                    <span className="inline-flex flex-wrap items-center gap-1 text-[#166534] font-semibold">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> Live Rule &amp; JS Auto-Sync Active (
+                      <code className="font-mono text-[10px] px-1 py-0.5 rounded bg-[#FFFFFF] border border-[#15803D]/30 whitespace-nowrap">no-store</code>)
                     </span>
                     {tenants[0]?.m365Provisioning?.addinVerifiedLive ? (
                       <span className="inline-flex items-center gap-1 text-[#166534] font-semibold">
@@ -411,6 +438,8 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
             <div className="relative w-full sm:w-72">
               <Search className="w-4 h-4 text-[#53727D] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
+                id="admin-tenant-search"
+                name="adminTenantSearch"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search tenants..."
@@ -420,8 +449,8 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
             </div>
           </div>
 
-          <div className="zt-table-wrap overflow-visible">
-            <div className="overflow-x-auto overflow-y-visible">
+          <div className="zt-table-wrap overflow-hidden">
+            <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="zt-table-head">
@@ -458,14 +487,29 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         </div>
                       </td>
                       <td className="py-4 px-4">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#DCFCE7] border border-[#15803D]/40 text-[#166534] font-semibold text-xs whitespace-nowrap">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#166534] shrink-0" aria-hidden="true" />
-                          OK
-                        </span>
+                        {tenant.isBlocked ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FEE2E2] border border-[#B91C1C]/40 text-[#991B1B] font-semibold text-xs whitespace-nowrap">
+                            <AlertCircle className="w-3.5 h-3.5 text-[#991B1B] shrink-0" aria-hidden="true" />
+                            Blocked
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#DCFCE7] border border-[#15803D]/40 text-[#166534] font-semibold text-xs whitespace-nowrap">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#166534] shrink-0" aria-hidden="true" />
+                            OK
+                          </span>
+                        )}
                       </td>
                       <td className="py-4 px-4 text-[#1E293B]">{tenant.plan}</td>
                       <td className="py-4 px-4">
-                        <span className="text-[#166534] font-medium text-xs whitespace-nowrap">
+                        <span
+                          className={`font-medium text-xs whitespace-nowrap ${
+                            tenant.subscriptionStatus === 'Expired' || tenant.subscriptionStatus === 'Canceled'
+                              ? 'text-[#991B1B]'
+                              : tenant.subscriptionStatus.startsWith('Trial') || tenant.subscriptionStatus === 'Past Due'
+                              ? 'text-[#92400E]'
+                              : 'text-[#166534]'
+                          }`}
+                        >
                           {tenant.subscriptionStatus}
                         </span>
                       </td>
@@ -473,54 +517,30 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                         {tenant.licensesUsed} / {tenant.licensesTotal}
                       </td>
                       <td className="py-4 px-4 text-[#1E293B] text-xs">{tenant.region}</td>
-                      <td className="py-4 px-4 relative">
+                      <td className="py-4 px-4 text-right">
                         <button
                           type="button"
-                          onClick={() => setRowMenuId(rowMenuId === tenant.id ? null : tenant.id)}
+                          onClick={(e) => {
+                            if (rowMenu?.tenant.id === tenant.id) {
+                              setRowMenu(null);
+                              return;
+                            }
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const openUpward = window.innerHeight - rect.bottom < 200;
+                            setRowMenu({
+                              tenant,
+                              ...(openUpward
+                                ? { bottom: window.innerHeight - rect.top + 6 }
+                                : { top: rect.bottom + 6 }),
+                              right: Math.max(12, window.innerWidth - rect.right),
+                            });
+                          }}
                           aria-label={`Actions for ${tenant.name}`}
-                          aria-expanded={rowMenuId === tenant.id}
+                          aria-expanded={rowMenu?.tenant.id === tenant.id}
                           className="p-1.5 rounded-lg hover:bg-[#EBF3F5] cursor-pointer text-[#53727D] hover:text-[#0B0B0D] transition-colors"
                         >
                           <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
                         </button>
-                        {rowMenuId === tenant.id && (
-                          <>
-                            <div className="fixed inset-0 z-10" onClick={() => setRowMenuId(null)} />
-                            <div className="absolute right-4 top-11 w-64 bg-[#FFFFFF] border border-[#53727D]/70 rounded-xl shadow-xl py-1.5 z-20 text-xs">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setRowMenuId(null);
-                                  onNavigateApp('signatures');
-                                }}
-                                className="w-full text-left px-3.5 py-2 hover:bg-[#EBF3F5] text-[#1E293B] hover:text-[#0B0B0D] cursor-pointer"
-                              >
-                                Manage signatures &amp; auto replies
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openManageDrawer(tenant, 'mode')}
-                                className="w-full text-left px-3.5 py-2 hover:bg-[#EBF3F5] text-[#1E293B] hover:text-[#0B0B0D] cursor-pointer"
-                              >
-                                Tenant &amp; subscription settings
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openManageDrawer(tenant, 'entra')}
-                                className="w-full text-left px-3.5 py-2 hover:bg-[#EBF3F5] text-[#1E293B] hover:text-[#0B0B0D] cursor-pointer"
-                              >
-                                Microsoft 365 OAuth &amp; Directory Sync
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openManageDrawer(tenant, 'smtp')}
-                                className="w-full text-left px-3.5 py-2 hover:bg-[#EBF3F5] text-[#1E293B] hover:text-[#0B0B0D] cursor-pointer"
-                              >
-                                Configure SMTP mail gateway
-                              </button>
-                            </div>
-                          </>
-                        )}
                       </td>
                     </tr>
                   ))}
@@ -536,6 +556,48 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Add tenant
           </button>
+
+          {rowMenu && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setRowMenu(null)} />
+              <div
+                style={{ top: rowMenu.top, bottom: rowMenu.bottom, right: rowMenu.right }}
+                className="fixed z-50 w-64 max-w-[calc(100vw-24px)] bg-[#FFFFFF] border border-[#53727D]/70 rounded-xl shadow-xl py-1.5 text-xs"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRowMenu(null);
+                    onNavigateApp('signatures');
+                  }}
+                  className="w-full text-left px-3.5 py-2 hover:bg-[#EBF3F5] text-[#1E293B] hover:text-[#0B0B0D] cursor-pointer"
+                >
+                  Manage signatures &amp; auto replies
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openManageDrawer(rowMenu.tenant, 'mode')}
+                  className="w-full text-left px-3.5 py-2 hover:bg-[#EBF3F5] text-[#1E293B] hover:text-[#0B0B0D] cursor-pointer"
+                >
+                  Tenant &amp; subscription settings
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openManageDrawer(rowMenu.tenant, 'entra')}
+                  className="w-full text-left px-3.5 py-2 hover:bg-[#EBF3F5] text-[#1E293B] hover:text-[#0B0B0D] cursor-pointer"
+                >
+                  Microsoft 365 OAuth &amp; Directory Sync
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openManageDrawer(rowMenu.tenant, 'smtp')}
+                  className="w-full text-left px-3.5 py-2 hover:bg-[#EBF3F5] text-[#1E293B] hover:text-[#0B0B0D] cursor-pointer"
+                >
+                  Configure SMTP mail gateway
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
 
@@ -594,12 +656,18 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
             className="zt-card p-3.5 flex flex-wrap gap-2.5"
           >
             <input
+              id="admin-invite-name"
+              name="inviteName"
+              aria-label="Full name"
               value={inviteName}
               onChange={(e) => setInviteName(e.target.value)}
               placeholder="Full name"
               className="zt-input py-2 text-xs w-full sm:w-48"
             />
             <input
+              id="admin-invite-email"
+              name="inviteEmail"
+              aria-label="Admin email address"
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
               placeholder="Admin email address"
@@ -608,6 +676,9 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
               className="zt-input py-2 text-xs flex-1 min-w-[200px]"
             />
             <select
+              id="admin-invite-role"
+              name="inviteRole"
+              aria-label="Admin role"
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value as AdminMember['role'])}
               className="zt-input py-2 text-xs w-full sm:w-48"
@@ -622,7 +693,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
             </button>
           </form>
 
-          <div className="zt-table-wrap">
+          <div className="zt-table-wrap overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="zt-table-head">
                 <tr>
@@ -713,8 +784,10 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
             </div>
             <form onSubmit={handleCreateTenant} className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-semibold text-[#1E293B] mb-1">Organization / Tenant name</label>
+                <label htmlFor="admin-add-tenant-name" className="block font-semibold text-[#1E293B] mb-1">Organization / Tenant name</label>
                 <input
+                  id="admin-add-tenant-name"
+                  name="newTenantName"
                   value={newTenantName}
                   onChange={(e) => setNewTenantName(e.target.value)}
                   placeholder="e.g. Acme Corp"
@@ -723,8 +796,10 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                 />
               </div>
               <div>
-                <label className="block font-semibold text-[#1E293B] mb-1">Primary email domain (for internal vs external rules)</label>
+                <label htmlFor="admin-add-tenant-domain" className="block font-semibold text-[#1E293B] mb-1">Primary email domain (for internal vs external rules)</label>
                 <input
+                  id="admin-add-tenant-domain"
+                  name="newTenantDomain"
                   value={newTenantDomain}
                   onChange={(e) => setNewTenantDomain(e.target.value)}
                   placeholder="e.g. acme-corp.example"
@@ -732,8 +807,10 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                 />
               </div>
               <div>
-                <label className="block font-semibold text-[#1E293B] mb-1">Processing Region</label>
+                <label htmlFor="admin-add-tenant-region" className="block font-semibold text-[#1E293B] mb-1">Processing Region</label>
                 <select
+                  id="admin-add-tenant-region"
+                  name="newTenantRegion"
                   value={newTenantRegion}
                   onChange={(e) => setNewTenantRegion(e.target.value)}
                   className="zt-input"
@@ -779,9 +856,9 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
               </button>
             </div>
 
-            <div className="flex flex-1 min-h-0">
-              <div className="w-60 bg-[#EBF3F5] border-r border-[#C2D5DC] p-3 overflow-y-auto text-sm space-y-1 shrink-0">
-                <div className="px-3 py-1.5 text-[11px] font-bold text-[#53727D] uppercase tracking-wider">
+            <div className="flex flex-col md:flex-row flex-1 min-h-0">
+              <div className="w-full md:w-60 bg-[#EBF3F5] border-b md:border-b-0 md:border-r border-[#C2D5DC] p-2.5 md:p-3 overflow-x-auto md:overflow-y-auto text-sm flex md:flex-col gap-1 shrink-0">
+                <div className="hidden md:block px-3 py-1.5 text-[11px] font-bold text-[#53727D] uppercase tracking-wider">
                   TENANT SETTINGS
                 </div>
                 {[
@@ -795,7 +872,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                     type="button"
                     key={item.id}
                     onClick={() => setDrawerTab(item.id as typeof drawerTab)}
-                    className={`w-full text-left px-3 py-2 rounded-lg text-[13px] cursor-pointer border transition-colors ${
+                    className={`md:w-full text-left px-3 py-2 rounded-lg text-[13px] cursor-pointer border transition-colors whitespace-nowrap shrink-0 ${
                       drawerTab === item.id
                         ? 'bg-[#192F60] border-[#192F60] text-[#F8FBF8] font-semibold'
                         : 'border-transparent text-[#1E293B] hover:bg-[#DCE8EC] hover:text-[#0B0B0D]'
@@ -805,7 +882,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                   </button>
                 ))}
 
-                <div className="px-3 pt-4 pb-1.5 text-[11px] font-bold text-[#53727D] uppercase tracking-wider">
+                <div className="hidden md:block px-3 pt-4 pb-1.5 text-[11px] font-bold text-[#53727D] uppercase tracking-wider">
                   FEATURE SETTINGS
                 </div>
                 {[
@@ -818,7 +895,7 @@ export const AdminPanelApp: React.FC<AdminPanelAppProps> = ({
                     type="button"
                     key={item.id}
                     onClick={() => setDrawerTab(item.id as typeof drawerTab)}
-                    className={`w-full text-left px-3 py-2 rounded-lg text-[13px] cursor-pointer border transition-colors ${
+                    className={`md:w-full text-left px-3 py-2 rounded-lg text-[13px] cursor-pointer border transition-colors whitespace-nowrap shrink-0 ${
                       drawerTab === item.id
                         ? 'bg-[#192F60] border-[#192F60] text-[#F8FBF8] font-semibold'
                         : 'border-transparent text-[#1E293B] hover:bg-[#DCE8EC] hover:text-[#0B0B0D]'

@@ -653,7 +653,15 @@ export const BillingSubscriptionsPanel: React.FC<BillingSubscriptionsPanelProps>
                       {formatMvr(getOrderAmountMvr(ord))}
                     </td>
                     <td className="py-3 px-4">
-                      <span className="px-2 py-0.5 rounded bg-[#DCFCE7] border border-[#15803D]/40 text-[#166534] font-semibold uppercase text-[10px]">
+                      <span
+                        className={`px-2 py-0.5 rounded border font-semibold uppercase text-[10px] ${
+                          ord.status === 'paid'
+                            ? 'bg-[#DCFCE7] border-[#15803D]/40 text-[#166534]'
+                            : ord.status === 'pending' || ord.status === 'trial'
+                            ? 'bg-[#FEF3C7] border-[#B45309]/40 text-[#92400E]'
+                            : 'bg-[#FEE2E2] border-[#B91C1C]/40 text-[#991B1B]'
+                        }`}
+                      >
                         {ord.status}
                       </span>
                     </td>

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   Ban,
   Building2,
@@ -180,6 +180,18 @@ export function TenantsPanel({
     }
   }
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowCreate(false);
+        setBlockingTenant(null);
+        setEditingTenant(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 zt-card p-4">
@@ -248,7 +260,19 @@ export function TenantsPanel({
               ) : (
                 filtered.map((t) => {
                   const overLimit = t.licenseSummary.overLimit;
-                  return (
+                  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowCreate(false);
+        setBlockingTenant(null);
+        setEditingTenant(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  return (
                     <tr key={t.id} className="hover:bg-[#EBF3F5]/70 transition-colors">
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2.5">
@@ -617,7 +641,7 @@ export function TenantsPanel({
                   className="zt-input w-full px-3 py-2"
                 />
               </div>
-              <div>
+              <div className="sm:col-span-2">
                 <label htmlFor="tp-edit-ms-id" className="block text-[#53727D] mb-1">Entra Directory ID</label>
                 <input
                   id="tp-edit-ms-id"

@@ -100,9 +100,38 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
 
   // Dialog states
   const [templatesOpen, setTemplatesOpen] = useState(!initialHtml);
-  const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
-  const [placeholderMenuOpen, setPlaceholderMenuOpen] = useState(false);
-  const [codeTwoMenuOpen, setCodeTwoMenuOpen] = useState(false);
+  const [ribbonMenu, setRibbonMenu] = useState<{
+    kind: 'template' | 'placeholder' | 'customAttrs';
+    top: number;
+    left: number;
+  } | null>(null);
+  const toggleRibbonMenu = (
+    kind: 'template' | 'placeholder' | 'customAttrs',
+    btnEl: HTMLElement,
+    widthPx: number
+  ) => {
+    setRibbonMenu((prev) => {
+      if (prev?.kind === kind) return null;
+      const rect = btnEl.getBoundingClientRect();
+      return {
+        kind,
+        top: Math.min(rect.bottom + 6, window.innerHeight - 280),
+        left: Math.max(12, Math.min(rect.left, window.innerWidth - widthPx - 12)),
+      };
+    });
+  };
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setRibbonMenu(null);
+    };
+    const closeMenu = () => setRibbonMenu(null);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', closeMenu);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', closeMenu);
+    };
+  }, []);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [picOpen, setPicOpen] = useState(false);
@@ -413,8 +442,8 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
   const customCodeTwoAttrs = attributes.filter((a) => a.source === 'codetwo');
 
   return (
-    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-50 flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-[#F8FBF8] border border-[#53727D]/70 w-full h-full max-w-[1380px] max-h-[94vh] rounded-xl shadow-2xl flex flex-col overflow-hidden text-[#0B0B0D]">
+    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[60] flex items-center justify-center p-2 sm:p-4">
+      <div className="bg-[#F8FBF8] border border-[#53727D]/70 w-full h-full max-w-[1440px] max-h-[94vh] rounded-xl shadow-2xl flex flex-col overflow-hidden text-[#0B0B0D]">
         {/* Top Washi Ribbon Titlebar */}
         <div className="h-11 bg-[#FFFFFF] border-b border-[#C2D5DC] text-[#0B0B0D] px-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
@@ -485,7 +514,10 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
           ).map((t) => (
             <button
               key={t.id}
-              onClick={() => setActiveTab(t.id)}
+              onClick={() => {
+                setActiveTab(t.id);
+                setRibbonMenu(null);
+              }}
               className={`py-2.5 px-1 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === t.id
                   ? 'border-[#192F60] font-semibold text-[#192F60]'
@@ -498,15 +530,16 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
         </div>
 
         {/* Ribbon Toolbar Groups */}
-        <div className="bg-[#EBF3F5] border-b border-[#C2D5DC] px-3 py-2 flex items-stretch gap-3 overflow-x-auto shrink-0 text-[11px] text-[#1E293B]">
+        <div className="bg-[#EBF3F5] border-b border-[#C2D5DC] px-2.5 py-1.5 flex items-stretch gap-1.5 overflow-x-auto shrink-0 text-[11px] text-[#1E293B]">
           {activeTab === 'main' && (
             <>
               {/* Template Group */}
-              <div className="flex flex-col justify-between pr-3 border-r border-[#C2D5DC] relative">
-                <div className="flex items-center gap-1">
+              <div className="flex flex-col justify-between pr-1.5 border-r border-[#C2D5DC] relative">
+                <div className="flex items-center gap-0.5">
                   <button
-                    onClick={() => setTemplateMenuOpen((v) => !v)}
-                    className="flex flex-col items-center px-2.5 py-1 rounded-md hover:bg-[#DCE8EC] hover:text-[#0B0B0D] cursor-pointer transition-colors"
+                    onClick={(e) => toggleRibbonMenu('template', e.currentTarget, 224)}
+                    aria-expanded={ribbonMenu?.kind === 'template'}
+                    className="flex flex-col items-center px-1.5 py-1 rounded-md hover:bg-[#DCE8EC] hover:text-[#0B0B0D] cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <LayoutGrid className="w-5 h-5 text-[#155E8A] mb-0.5" aria-hidden="true" />
                     <span>Templates &#9662;</span>
@@ -516,7 +549,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
               </div>
 
               {/* Format Group */}
-              <div className="flex flex-col justify-between pr-3 border-r border-[#C2D5DC]">
+              <div className="flex flex-col justify-between pr-1.5 border-r border-[#C2D5DC]">
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => setFormatMode('html')}
@@ -558,7 +591,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
               </div>
 
               {/* View Group */}
-              <div className="flex flex-col justify-between pr-3 border-r border-[#C2D5DC]">
+              <div className="flex flex-col justify-between pr-2 border-r border-[#C2D5DC]">
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => setPreviewOpen(true)}
@@ -590,7 +623,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
               </div>
 
               {/* Font Group */}
-              <div className="flex flex-col justify-between pr-3 border-r border-[#C2D5DC]">
+              <div className="flex flex-col justify-between pr-2 border-r border-[#C2D5DC]">
                 <div className="space-y-1">
                   <div className="flex items-center gap-1">
                     <select
@@ -676,7 +709,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
               </div>
 
               {/* Alignment Group */}
-              <div className="flex flex-col justify-between pr-3 border-r border-[#C2D5DC]">
+              <div className="flex flex-col justify-between pr-2 border-r border-[#C2D5DC]">
                 <div className="grid grid-cols-2 gap-0.5">
                   <button onClick={() => execFormat('justifyLeft')} className="p-1 rounded hover:bg-[#DCE8EC] cursor-pointer" title="Align left" aria-label="Align left">
                     <AlignLeft className="w-3.5 h-3.5" aria-hidden="true" />
@@ -696,79 +729,75 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
 
               {/* Insert Group */}
               <div className="flex flex-col justify-between">
-                <div className="flex items-center gap-0.5">
+                <div className="flex items-center gap-0">
                   <button
                     onClick={() => setTableModalOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-1 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <Table className="w-4 h-4 mb-0.5 text-[#1E293B]" aria-hidden="true" />
                     <span>Table</span>
                   </button>
                   <button
                     onClick={() => setPicOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-1 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <ImageIcon className="w-4 h-4 text-[#155E8A] mb-0.5" aria-hidden="true" />
                     <span>Picture</span>
                   </button>
                   <button
                     onClick={() => setLinkOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-1 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <Link2 className="w-4 h-4 text-[#155E8A] mb-0.5" aria-hidden="true" />
                     <span>Link</span>
                   </button>
                   <button
                     onClick={() => setSocialOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-1 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <Share2 className="w-4 h-4 text-[#155E8A] mb-0.5" aria-hidden="true" />
                     <span>Social link</span>
                   </button>
                   <button
                     onClick={() => setMeetingOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-1 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <Calendar className="w-4 h-4 text-[#1E293B] mb-0.5" aria-hidden="true" />
                     <span>Meeting link</span>
                   </button>
                   <button
                     onClick={() => setSurveyOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-1 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <SmilePlus className="w-4 h-4 text-[#155E8A] mb-0.5" aria-hidden="true" />
                     <span>One-click survey</span>
                   </button>
                   <button
-                    onClick={() => {
-                      setPlaceholderMenuOpen((v) => !v);
-                      setCodeTwoMenuOpen(false);
-                    }}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
+                    onClick={(e) => toggleRibbonMenu('placeholder', e.currentTarget, 288)}
+                    aria-expanded={ribbonMenu?.kind === 'placeholder'}
+                    className="flex flex-col items-center px-1 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <UserCircle2 className="w-4 h-4 text-[#155E8A] mb-0.5" aria-hidden="true" />
                     <span>Placeholder &#9662;</span>
                   </button>
                   <button
-                    onClick={() => {
-                      setCodeTwoMenuOpen((v) => !v);
-                      setPlaceholderMenuOpen(false);
-                    }}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
+                    onClick={(e) => toggleRibbonMenu('customAttrs', e.currentTarget, 320)}
+                    aria-expanded={ribbonMenu?.kind === 'customAttrs'}
+                    className="flex flex-col items-center px-1 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <span className="font-mono font-bold text-xs text-[#192F60] leading-4">{'{Z2}'}</span>
                     <span>ZedTwo attribs</span>
                   </button>
                   <button
                     onClick={() => setCondOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-1 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <span className="font-mono font-bold text-xs text-[#1E293B] leading-4">{'{*}'}</span>
                     <span>Conditional</span>
                   </button>
                   <button
                     onClick={wrapSelectionWithRT}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-1 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors whitespace-nowrap"
                     title="Wrap selected text with {RT}...{/RT} so empty placeholders remove the whole label"
                   >
                     <span className="font-mono font-bold text-xs text-[#B91C1C] leading-4">{'{x}'}</span>
@@ -776,7 +805,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                   </button>
                   <button
                     onClick={() => setSnippetOpen(true)}
-                    className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
+                    className="flex flex-col items-center px-1 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <Code2 className="w-4 h-4 text-[#155E8A] mb-0.5" aria-hidden="true" />
                     <span>HTML snippet</span>
@@ -1065,14 +1094,17 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
           )}
         </div>
 
-        {/* Dropdown Menus anchored cleanly */}
-        {templateMenuOpen && (
+        {/* Dropdown Menus anchored dynamically below trigger button */}
+        {ribbonMenu?.kind === 'template' && (
           <>
-            <div className="fixed inset-0 z-30" onClick={() => setTemplateMenuOpen(false)} />
-            <div className="absolute left-6 top-36 w-56 bg-[#FFFFFF] border border-[#53727D]/70 rounded-lg shadow-xl py-1.5 z-40 text-xs text-[#0B0B0D]">
+            <div className="fixed inset-0 z-[65]" onClick={() => setRibbonMenu(null)} />
+            <div
+              style={{ top: ribbonMenu.top, left: ribbonMenu.left }}
+              className="fixed w-56 max-w-[calc(100vw-24px)] bg-[#FFFFFF] border border-[#53727D]/70 rounded-lg shadow-xl py-1.5 z-[70] text-xs text-[#0B0B0D]"
+            >
               <button
                 onClick={() => {
-                  setTemplateMenuOpen(false);
+                  setRibbonMenu(null);
                   setTemplatesOpen(true);
                 }}
                 className="w-full text-left px-3 py-2 hover:bg-[#EBF3F5] cursor-pointer"
@@ -1081,7 +1113,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
               </button>
               <button
                 onClick={() => {
-                  setTemplateMenuOpen(false);
+                  setRibbonMenu(null);
                   setSaveTplPrompt(true);
                 }}
                 className="w-full text-left px-3 py-2 hover:bg-[#EBF3F5] cursor-pointer"
@@ -1100,13 +1132,13 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                       const txt = await f.text();
                       setCanvasHtmlImperative(txt);
                     }
-                    setTemplateMenuOpen(false);
+                    setRibbonMenu(null);
                   }}
                 />
               </label>
               <button
                 onClick={() => {
-                  setTemplateMenuOpen(false);
+                  setRibbonMenu(null);
                   downloadTextFile(
                     `${draftRule.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.html`,
                     canvasRef.current?.innerHTML || htmlState,
@@ -1121,10 +1153,13 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
           </>
         )}
 
-        {placeholderMenuOpen && (
+        {ribbonMenu?.kind === 'placeholder' && (
           <>
-            <div className="fixed inset-0 z-30" onClick={() => setPlaceholderMenuOpen(false)} />
-            <div className="absolute right-44 top-36 w-72 max-h-80 overflow-y-auto bg-[#FFFFFF] border border-[#53727D]/70 rounded-lg shadow-xl p-2 z-40 text-xs text-[#0B0B0D]">
+            <div className="fixed inset-0 z-[65]" onClick={() => setRibbonMenu(null)} />
+            <div
+              style={{ top: ribbonMenu.top, left: ribbonMenu.left }}
+              className="fixed w-72 max-w-[calc(100vw-24px)] max-h-80 overflow-y-auto bg-[#FFFFFF] border border-[#53727D]/70 rounded-lg shadow-xl p-2 z-[70] text-xs text-[#0B0B0D]"
+            >
               <div className="font-bold text-[#53727D] uppercase text-[10px] px-2 py-1">
                 Message Sender (Directory)
               </div>
@@ -1133,7 +1168,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                   <button
                     key={p}
                     onClick={() => {
-                      setPlaceholderMenuOpen(false);
+                      setRibbonMenu(null);
                       restoreSelectionAndInsertHtml(`{${p}}`);
                     }}
                     className="text-left px-2 py-1 hover:bg-[#EBF3F5] text-[#1E293B] hover:text-[#192F60] rounded cursor-pointer truncate"
@@ -1156,7 +1191,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                 <button
                   key={p}
                   onClick={() => {
-                    setPlaceholderMenuOpen(false);
+                    setRibbonMenu(null);
                     restoreSelectionAndInsertHtml(`{${p}}`);
                   }}
                   className="w-full text-left px-2 py-1 hover:bg-[#EBF3F5] text-[#1E293B] hover:text-[#192F60] rounded cursor-pointer"
@@ -1168,10 +1203,13 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
           </>
         )}
 
-        {codeTwoMenuOpen && (
+        {ribbonMenu?.kind === 'customAttrs' && (
           <>
-            <div className="fixed inset-0 z-30" onClick={() => setCodeTwoMenuOpen(false)} />
-            <div className="absolute right-24 top-36 w-64 bg-[#FFFFFF] border border-[#53727D]/70 rounded-lg shadow-xl p-2 z-40 text-xs space-y-1 text-[#0B0B0D]">
+            <div className="fixed inset-0 z-[65]" onClick={() => setRibbonMenu(null)} />
+            <div
+              style={{ top: ribbonMenu.top, left: ribbonMenu.left }}
+              className="fixed w-80 max-w-[calc(100vw-24px)] bg-[#FFFFFF] border border-[#53727D]/70 rounded-lg shadow-xl p-2 z-[70] text-xs space-y-1 text-[#0B0B0D]"
+            >
               <div className="font-bold text-[#192F60] text-[10px] uppercase px-2 py-1">
                 ZedTwo Custom Attributes
               </div>
@@ -1179,13 +1217,13 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                 <button
                   key={ca.key}
                   onClick={() => {
-                    setCodeTwoMenuOpen(false);
+                    setRibbonMenu(null);
                     restoreSelectionAndInsertHtml(ca.placeholderTag);
                   }}
-                  className="w-full text-left px-2 py-1.5 hover:bg-[#EBF3F5] rounded cursor-pointer flex justify-between"
+                  className="w-full text-left px-2 py-1.5 hover:bg-[#EBF3F5] rounded cursor-pointer flex items-center justify-between gap-3"
                 >
-                  <span>{ca.label}</span>
-                  <span className="font-mono text-[#155E8A]">{ca.placeholderTag}</span>
+                  <span className="truncate">{ca.label}</span>
+                  <span className="font-mono text-[11px] text-[#155E8A] shrink-0">{ca.placeholderTag}</span>
                 </button>
               ))}
             </div>
@@ -1356,7 +1394,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
       )}
 
       {tableModalOpen && (
-        <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[80] flex items-center justify-center p-4">
           <div className="zt-card-elevated shadow-2xl w-80 p-5 space-y-3 text-xs text-[#0B0B0D]">
             <h4 className="font-bold text-sm text-[#0B0B0D]">Insert table</h4>
             <div className="grid grid-cols-2 gap-3">
@@ -1412,7 +1450,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
       )}
 
       {snippetOpen && (
-        <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[80] flex items-center justify-center p-4">
           <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-3 text-xs text-[#0B0B0D]">
             <h4 className="font-bold text-sm text-[#0B0B0D]">Insert HTML snippet</h4>
             <textarea
@@ -1442,7 +1480,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
       )}
 
       {saveTplPrompt && (
-        <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[80] flex items-center justify-center p-4">
           <div className="zt-card-elevated shadow-2xl w-96 p-5 space-y-3 text-xs text-[#0B0B0D]">
             <h4 className="font-bold text-sm text-[#0B0B0D]">Save as custom template</h4>
             <input

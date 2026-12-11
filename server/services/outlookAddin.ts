@@ -651,13 +651,16 @@ export function renderOutlookTaskpaneHtml(baseUrl: string, isPreview = false): s
     .brand { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; color: #0B0B0D; white-space: nowrap; }
     .brand-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 999px; background: #38A1DB; box-shadow: 0 0 6px rgba(56,161,219,0.55); }
     .badge { font-size: 10.5px; font-weight: 600; color: #192F60; background: #EBF3F5; border: 1px solid #38A1DB; padding: 3px 8px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
-    .wrap { padding: 14px; }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 14px; box-sizing: border-box; }
     .card { background: #EBF3F5; border: 1px solid #C2D5DC; border-radius: 10px; padding: 14px; margin-bottom: 12px; }
     label { display: block; font-size: 11px; font-weight: 600; color: #1E293B; margin-bottom: 5px; }
     select, input, button { font-family: inherit; }
     select, input { width: 100%; padding: 8px 10px; background: #FFFFFF; color: #0B0B0D; border: 1px solid #53727D; border-radius: 7px; font-size: 13px; box-sizing: border-box; margin-bottom: 12px; }
+    select { appearance: none; -webkit-appearance: none; padding: 8px 34px 8px 10px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23192F60' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 14px; }
     select:focus, input:focus, button:focus-visible { outline: 2px solid #192F60; outline-offset: 1px; }
-    .preview { border: 1px solid #53727D; padding: 12px; border-radius: 8px; background: #ffffff; color: #111827; overflow-x: auto; font-size: 13px; }
+    .preview { border: 1px solid #53727D; padding: 12px; border-radius: 8px; background: #ffffff; color: #111827; overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; box-sizing: border-box; font-size: 13px; }
+    .preview table { max-width: 100%; }
+    .preview td, .preview p, .preview div { overflow-wrap: anywhere; word-break: break-word; }
     .btn { background: #192F60; color: #F8FBF8; border: 1px solid #192F60; border-radius: 7px; padding: 10px 12px; font-weight: 700; cursor: pointer; width: 100%; font-size: 13px; transition: background 0.15s; }
     .btn:hover { background: #234182; }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }

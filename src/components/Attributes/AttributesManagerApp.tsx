@@ -465,8 +465,8 @@ export const AttributesManagerApp: React.FC<AttributesManagerAppProps> = ({
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
-            <div className="p-5 overflow-y-auto grid grid-cols-2 gap-3 text-sm">
-              <div className="col-span-2 flex items-center gap-4 pb-3 border-b border-[#C2D5DC]">
+            <div className="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div className="sm:col-span-2 flex items-center gap-4 pb-3 border-b border-[#C2D5DC]">
                 <img
                   src={editingUser.photoUrl}
                   alt={editingUser.displayName}

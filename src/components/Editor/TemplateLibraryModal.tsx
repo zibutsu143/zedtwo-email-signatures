@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { MoreHorizontal, Trash2, X } from 'lucide-react';
 import { api } from '../../api/client.ts';
 import type { DirectoryUser, SignatureTemplate } from '../../types/models.ts';
@@ -114,6 +114,17 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
     Object.fromEntries(QUICK_TOGGLES.map((k) => [k, true]))
   );
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setCatOpen(false);
+        setMenuOpenId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const visibleTemplates = useMemo(() => {
     if (selectedCategories.length === 0) return templates;
     return templates.filter(
@@ -135,7 +146,7 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
   }, [customizingTpl, toggles]);
 
   return (
-    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[60] flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
       <div className="bg-[#F8FBF8] border border-[#53727D]/70 rounded-xl shadow-2xl w-full max-w-6xl h-[86vh] flex flex-col text-[#0B0B0D]">
         {/* Header */}
         <div className="px-6 py-4 bg-[#FFFFFF] border-b border-[#C2D5DC] rounded-t-xl flex items-center justify-between">
@@ -160,7 +171,10 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
           <div className="relative">
             <button
               type="button"
-              onClick={() => setCatOpen((v) => !v)}
+              onClick={() => {
+                setCatOpen((v) => !v);
+                setMenuOpenId(null);
+              }}
               aria-expanded={catOpen}
               className="zt-btn-secondary py-1.5"
             >
@@ -219,6 +233,7 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
                   aria-label={`More actions for ${tpl.name}`}
                   onClick={(e) => {
                     e.stopPropagation();
+                    setCatOpen(false);
                     setMenuOpenId(menuOpenId === tpl.id ? null : tpl.id);
                   }}
                   className="text-[#53727D] hover:text-[#0B0B0D] p-1 cursor-pointer rounded"
@@ -226,31 +241,34 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
                   <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
                 </button>
                 {menuOpenId === tpl.id && (
-                  <div className="absolute right-2 top-8 w-36 bg-[#FFFFFF] border border-[#53727D]/70 rounded-lg shadow-xl py-1 z-20 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpenId(null);
-                        onSelectHtml(tpl.html, tpl.plainText);
-                      }}
-                      className="w-full text-left px-3 py-1.5 hover:bg-[#EBF3F5] text-[#1E293B] cursor-pointer"
-                    >
-                      Open directly
-                    </button>
-                    {!tpl.isBuiltIn && (
+                  <>
+                    <div className="fixed inset-0 z-10" onClick={() => setMenuOpenId(null)} />
+                    <div className="absolute right-2 top-8 w-36 bg-[#FFFFFF] border border-[#53727D]/70 rounded-lg shadow-xl py-1 z-20 text-xs">
                       <button
                         type="button"
-                        onClick={async () => {
+                        onClick={() => {
                           setMenuOpenId(null);
-                          await api.deleteTemplate(tpl.id);
-                          await onRefreshTemplates();
+                          onSelectHtml(tpl.html, tpl.plainText);
                         }}
-                        className="w-full text-left px-3 py-1.5 hover:bg-[#FEE2E2] text-[#991B1B] flex items-center gap-1.5 cursor-pointer"
+                        className="w-full text-left px-3 py-1.5 hover:bg-[#EBF3F5] text-[#1E293B] cursor-pointer"
                       >
-                        <Trash2 className="w-3 h-3" aria-hidden="true" /> Delete
+                        Open directly
                       </button>
-                    )}
-                  </div>
+                      {!tpl.isBuiltIn && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setMenuOpenId(null);
+                            await api.deleteTemplate(tpl.id);
+                            await onRefreshTemplates();
+                          }}
+                          className="w-full text-left px-3 py-1.5 hover:bg-[#FEE2E2] text-[#991B1B] flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" aria-hidden="true" /> Delete
+                        </button>
+                      )}
+                    </div>
+                  </>
                 )}
               </div>
 
@@ -277,7 +295,7 @@ export const TemplateLibraryModal: React.FC<TemplateLibraryModalProps> = ({
 
       {/* Quick Customization Modal */}
       {customizingTpl && (
-        <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[80] flex items-center justify-center p-4">
           <div className="bg-[#F8FBF8] border border-[#53727D]/70 rounded-xl shadow-2xl w-full max-w-4xl flex flex-col max-h-[88vh] text-[#0B0B0D]">
             <div className="px-6 py-4 bg-[#FFFFFF] border-b border-[#C2D5DC] rounded-t-xl flex items-center justify-between">
               <h3 className="text-base font-bold text-[#0B0B0D]">Quick customization</h3>

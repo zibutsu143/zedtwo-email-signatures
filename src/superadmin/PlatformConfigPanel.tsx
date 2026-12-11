@@ -497,7 +497,8 @@ export function PlatformConfigPanel({
                   <div className="flex items-center justify-between">
                     <span className="font-semibold font-mono text-[#155E8A]">{ev.stage}</span>
                     <span className="text-[10px] text-[#53727D] tabular-nums">
-                      {ev.platform} &bull; {new Date(ev.createdAt).toLocaleTimeString()}
+                      {ev.platform ? `${ev.platform} • ` : ''}
+                      {new Date(ev.createdAt).toLocaleTimeString()}
                     </span>
                   </div>
                   <div className="text-[11px] text-[#1E293B] truncate mt-0.5">{ev.detail}</div>

@@ -268,7 +268,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-40 flex justify-end">
+    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-50 flex justify-end">
       <div className="bg-[#F8FBF8] border-l border-[#53727D]/70 w-full max-w-4xl h-full shadow-2xl flex flex-col text-[#0B0B0D]">
         {/* Header */}
         <div className="px-6 py-4 bg-[#FFFFFF] border-b border-[#C2D5DC] flex items-center justify-between">
@@ -293,8 +293,8 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
         </div>
 
         {/* Left vertical step tabs + body */}
-        <div className="flex flex-1 min-h-0">
-          <div className="w-52 bg-[#EBF3F5] border-r border-[#C2D5DC] p-2.5 shrink-0 space-y-1">
+        <div className="flex flex-col md:flex-row flex-1 min-h-0">
+          <div className="w-full md:w-52 bg-[#EBF3F5] border-b md:border-b-0 md:border-r border-[#C2D5DC] p-2.5 shrink-0 flex md:flex-col gap-1 overflow-x-auto">
             {steps.map((s) => {
               const active = activeStep === s.key;
               return (
@@ -302,7 +302,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                   type="button"
                   key={s.key}
                   onClick={() => setActiveStep(s.key)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs transition-colors cursor-pointer border ${
+                  className={`md:w-full flex items-center gap-2.5 md:gap-3 px-3 py-2 md:py-2.5 rounded-lg text-xs transition-colors cursor-pointer border whitespace-nowrap shrink-0 ${
                     active
                       ? 'bg-[#192F60] border-[#192F60] text-[#F8FBF8] font-semibold'
                       : 'border-transparent text-[#1E293B] hover:bg-[#DCE8EC] hover:text-[#0B0B0D]'
@@ -980,7 +980,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
 
       {/* Add Condition Modal */}
       {condTarget && (
-        <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[60] flex items-center justify-center p-4">
           <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-3.5 text-xs text-[#0B0B0D]">
             <div className="flex items-center justify-between">
               <h4 className="font-bold text-sm text-[#0B0B0D]">Add {condTarget.scope === 'senders' ? 'Sender' : 'Recipient'} Condition</h4>
@@ -1020,9 +1020,10 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                 <label className="block font-semibold text-[#1E293B] mb-1">Pick user or enter comma-separated emails</label>
                 <select
                   value=""
-                  onChange={(e) =>
-                    setCondValues((v) => (v ? `${v}, ${e.target.value}` : e.target.value))
-                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val) setCondValues((v) => (v ? `${v}, ${val}` : val));
+                  }}
                   className="zt-input py-1.5 mb-2"
                 >
                   <option value="">Add user...</option>
@@ -1046,9 +1047,10 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
                 <label className="block font-semibold text-[#1E293B] mb-1">Group name</label>
                 <select
                   value=""
-                  onChange={(e) =>
-                    setCondValues((v) => (v ? `${v}, ${e.target.value}` : e.target.value))
-                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val) setCondValues((v) => (v ? `${v}, ${val}` : val));
+                  }}
                   className="zt-input py-1.5 mb-2"
                 >
                   <option value="">Pick group...</option>
@@ -1126,7 +1128,7 @@ export const RuleWizardDrawer: React.FC<RuleWizardDrawerProps> = ({
 
       {/* Add Keyword Modal */}
       {kwBucket && (
-        <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[60] flex items-center justify-center p-4">
           <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-3.5 text-xs text-[#0B0B0D]">
             <div className="flex items-center justify-between">
               <h4 className="font-bold text-sm text-[#0B0B0D]">Add Keyword Phrase</h4>

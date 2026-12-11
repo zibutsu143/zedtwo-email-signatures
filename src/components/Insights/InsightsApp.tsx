@@ -42,6 +42,7 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
   const [insights, setInsights] = useState<Awaited<ReturnType<typeof api.getInsights>> | null>(null);
   const [wizardSurvey, setWizardSurvey] = useState<Partial<Survey> | null>(null);
   const [notifSaved, setNotifSaved] = useState(false);
+  const [notifRecipientsText, setNotifRecipientsText] = useState('');
 
   useEffect(() => {
     if (!selectedSurveyId && surveys[0]) {
@@ -60,6 +61,10 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
   }, [selectedSurveyId, days, surveys]);
 
   const activeSurvey = surveys.find((s) => s.id === selectedSurveyId) ?? surveys[0];
+
+  useEffect(() => {
+    setNotifRecipientsText(activeSurvey?.notifications.recipients.join(', ') || '');
+  }, [activeSurvey?.id, activeSurvey?.notifications.recipients]);
 
   if (activeNav === 'link-clicks') {
     return (
@@ -652,25 +657,40 @@ export const InsightsApp: React.FC<InsightsAppProps> = ({
               </select>
             </div>
             <div>
-              <label className="block font-semibold text-[#1E293B] mb-1">
+              <label htmlFor="insights-notif-recipients" className="block font-semibold text-[#1E293B] mb-1">
                 Recipient emails (up to 5, comma-separated)
               </label>
-              <input
-                value={activeSurvey.notifications.recipients.join(', ')}
-                onChange={async (e) => {
-                  const list = e.target.value
-                    .split(',')
-                    .map((x) => x.trim())
-                    .filter(Boolean)
-                    .slice(0, 5);
-                  await api.updateSurvey(activeSurvey.id, {
-                    notifications: { ...activeSurvey.notifications, recipients: list },
-                  });
-                  setNotifSaved(true);
-                  await onRefresh();
-                }}
-                className="zt-input w-full"
-              />
+              <div className="flex gap-2">
+                <input
+                  id="insights-notif-recipients"
+                  name="notifRecipients"
+                  value={notifRecipientsText}
+                  onChange={(e) => {
+                    setNotifRecipientsText(e.target.value);
+                    setNotifSaved(false);
+                  }}
+                  placeholder="alerts@company.com, lead@company.com"
+                  className="zt-input flex-1"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const list = notifRecipientsText
+                      .split(',')
+                      .map((x) => x.trim())
+                      .filter(Boolean)
+                      .slice(0, 5);
+                    await api.updateSurvey(activeSurvey.id, {
+                      notifications: { ...activeSurvey.notifications, recipients: list },
+                    });
+                    setNotifSaved(true);
+                    await onRefresh();
+                  }}
+                  className="zt-btn-secondary shrink-0 px-3"
+                >
+                  Save Recipients
+                </button>
+              </div>
             </div>
             <label className="flex items-center gap-2 cursor-pointer text-[#1E293B]">
               <input

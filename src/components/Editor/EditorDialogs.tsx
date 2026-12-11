@@ -32,7 +32,7 @@ export const EmailPreviewModal: React.FC<{
   }, [senderEmail, html, plainText]);
 
   return (
-    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[80] flex items-center justify-center p-4">
       <div className="bg-[#F8FBF8] border border-[#53727D]/70 rounded-xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col text-[#0B0B0D]">
         <div className="px-6 py-4 bg-[#FFFFFF] border-b border-[#C2D5DC] rounded-t-xl flex items-center justify-between">
           <h3 className="text-base font-bold text-[#0B0B0D]">Email preview</h3>
@@ -141,7 +141,7 @@ export const HtmlSourceModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[80] flex items-center justify-center p-4">
       <div className="bg-[#F8FBF8] border border-[#53727D]/70 rounded-xl shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden text-[#0B0B0D]">
         <div className="bg-[#FFFFFF] border-b border-[#C2D5DC] text-[#0B0B0D] px-4 py-3 flex items-center justify-between">
           <span className="text-sm font-bold">HTML source code editor</span>
@@ -232,7 +232,7 @@ export const InsertPictureModal: React.FC<{
   const src = sourceType === 'embedded' ? dataUri : onlineUrl;
 
   return (
-    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[80] flex items-center justify-center p-4">
       <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-4 text-xs text-[#0B0B0D]">
         <div className="flex items-center justify-between">
           <h4 className="font-bold text-base text-[#0B0B0D]">Insert picture</h4>
@@ -386,7 +386,7 @@ export const InsertLinkModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[80] flex items-center justify-center p-4">
       <div className="zt-card-elevated shadow-2xl w-full max-w-lg p-5 space-y-3.5 text-xs text-[#0B0B0D]">
         <div className="flex items-center justify-between">
           <h4 className="font-bold text-base text-[#0B0B0D]">Insert link</h4>
@@ -523,7 +523,7 @@ export const InsertSocialModal: React.FC<{
   const [label, setLabel] = useState('LinkedIn');
 
   return (
-    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[80] flex items-center justify-center p-4">
       <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-3.5 text-xs text-[#0B0B0D]">
         <div className="flex items-center justify-between">
           <h4 className="font-bold text-base text-[#0B0B0D]">Insert social link</h4>
@@ -597,7 +597,7 @@ export const InsertMeetingModal: React.FC<{
   const [label, setLabel] = useState('Book a meeting with me');
 
   return (
-    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[80] flex items-center justify-center p-4">
       <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-3.5 text-xs text-[#0B0B0D]">
         <div className="flex items-center justify-between">
           <h4 className="font-bold text-base text-[#0B0B0D]">Insert meeting link</h4>
@@ -704,7 +704,7 @@ export const InsertSurveyModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[80] flex items-center justify-center p-4">
       <div className="zt-card-elevated shadow-2xl w-full max-w-md p-5 space-y-3.5 text-xs text-[#0B0B0D]">
         <div className="flex items-center justify-between">
           <h4 className="font-bold text-base text-[#0B0B0D]">Insert one-click survey</h4>
@@ -792,7 +792,7 @@ export const ConditionalManagerModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-[#0B0B0D]/45 backdrop-blur-xs z-[80] flex items-center justify-center p-4">
       <div className="bg-[#F8FBF8] border border-[#53727D]/70 rounded-xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col text-[#0B0B0D]">
         <div className="px-6 py-4 bg-[#FFFFFF] border-b border-[#C2D5DC] rounded-t-xl flex items-center justify-between">
           <div>
@@ -806,8 +806,8 @@ export const ConditionalManagerModal: React.FC<{
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 flex overflow-hidden">
-          <div className="w-56 border-r border-[#C2D5DC] p-3 space-y-2 overflow-y-auto bg-[#EBF3F5] text-xs shrink-0">
+        <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
+          <div className="w-full md:w-56 border-b md:border-b-0 md:border-r border-[#C2D5DC] p-3 space-y-2 overflow-y-auto max-h-44 md:max-h-none bg-[#EBF3F5] text-xs shrink-0">
             <div className="flex gap-1.5">
               <input
                 value={newName}
