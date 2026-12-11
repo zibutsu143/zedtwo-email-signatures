@@ -95,6 +95,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
 
   const [htmlState, setHtmlState] = useState(initialHtml || '');
   const [plainState, setPlainState] = useState(initialPlain || '');
+  const [plainManuallyEdited, setPlainManuallyEdited] = useState(false);
   const [history, setHistory] = useState<string[]>([initialHtml || '']);
   const [historyIdx, setHistoryIdx] = useState(0);
 
@@ -387,12 +388,21 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
 
     const nextRule = structuredClone(draftRule);
     if (activeSection === 'signature') {
+      let resolvedPlain = plainState;
+      if (!plainManuallyEdited && cleanDomHtml !== initialHtml) {
+        try {
+          const converted = await api.htmlToText(cleanDomHtml);
+          if (typeof converted.plainText === 'string') resolvedPlain = converted.plainText;
+        } catch {
+          resolvedPlain = cleanDomHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        }
+      }
       if (target === 'subsequent') {
         nextRule.design.subsequentHtml = cleanDomHtml;
-        nextRule.design.subsequentPlainText = plainState;
+        nextRule.design.subsequentPlainText = resolvedPlain;
       } else {
         nextRule.design.primaryHtml = cleanDomHtml;
-        nextRule.design.primaryPlainText = plainState;
+        nextRule.design.primaryPlainText = resolvedPlain;
       }
     } else if (activeSection === 'header') {
       nextRule.design.headerHtml = cleanDomHtml;
@@ -578,6 +588,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                       const cur = canvasRef.current?.innerHTML || htmlState;
                       const res = await api.htmlToText(cur);
                       setPlainState(res.plainText);
+                      setPlainManuallyEdited(true);
                       setFormatMode('plain');
                     }}
                     className="flex flex-col items-center px-2 py-1 rounded-md hover:bg-[#DCE8EC] cursor-pointer transition-colors"
@@ -1292,6 +1303,7 @@ export const SignatureEditorModal: React.FC<SignatureEditorModalProps> = ({
                 value={plainState}
                 onChange={(e) => {
                   const txt = e.target.value;
+                  setPlainManuallyEdited(true);
                   setPlainState(txt);
                   setDraftRule((p) => {
                     const n = structuredClone(p);

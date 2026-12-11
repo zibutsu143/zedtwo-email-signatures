@@ -219,7 +219,7 @@ export function renderOutlookCommandsHtml(baseUrl: string): string {
     })();
   </script>
   <script type="text/javascript" src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <script type="text/javascript" src="${cleanBase}/outlook-addin/autorun.js"></script>
+  <script type="text/javascript" src="${cleanBase}/outlook-addin/autorun.js?_v=${Date.now()}"></script>
 </head>
 <body></body>
 </html>`;
@@ -382,8 +382,10 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
   function postJson(url, payload, cb) {
     try {
       var xhr = new XMLHttpRequest();
-      xhr.open('POST', url, true);
+      var sep = url.indexOf('?') === -1 ? '?' : '&';
+      xhr.open('POST', url + sep + '_t=' + Date.now(), true);
       xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.setRequestHeader('Cache-Control', 'no-cache, no-store');
       xhr.onreadystatechange = function () {
         if (xhr.readyState !== 4) return;
         if (xhr.status >= 200 && xhr.status < 300) {
@@ -405,12 +407,29 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
     }
   }
 
-  function reportDiag(stage, detail) {
+  function reportDiag(stage, detail, onDone) {
+    var doneCalled = false;
+    function finish() {
+      if (doneCalled) return;
+      doneCalled = true;
+      if (typeof onDone === 'function') onDone();
+    }
     try {
       var diag = (typeof Office !== 'undefined' && Office.context && Office.context.diagnostics) || {};
+      var timer = typeof onDone === 'function' ? setTimeout(finish, 250) : null;
       var xhr = new XMLHttpRequest();
-      xhr.open('POST', BASE + '/api/outlook-addin/telemetry', true);
+      xhr.open('POST', BASE + '/api/outlook-addin/telemetry?_t=' + Date.now(), true);
       xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState === 4) {
+          if (timer) clearTimeout(timer);
+          finish();
+        }
+      };
+      xhr.onerror = function () {
+        if (timer) clearTimeout(timer);
+        finish();
+      };
       xhr.send(
         JSON.stringify({
           stage: stage,
@@ -418,7 +437,9 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
           detail: detail || '',
         })
       );
-    } catch (e) {}
+    } catch (e) {
+      finish();
+    }
   }
 
   function getClientDiagnostics() {
@@ -432,20 +453,28 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
 
   function appendBodyFallback(item, html, done) {
     if (!item.body || !item.body.getAsync || !item.body.setAsync) {
-      done();
+      reportDiag('body_fallback_skipped', 'missing body.getAsync/setAsync', done);
       return;
     }
     item.body.getAsync(Office.CoercionType.Html, function (bodyRes) {
       var existing = (bodyRes && bodyRes.value) || '';
-      if (existing.indexOf('zedtwo-signature') !== -1) {
-        done();
-        return;
+      var markerRe = /<!--zedtwo-sig-start-->[\\s\\S]*?<!--zedtwo-sig-end-->/gi;
+      var divRe = /<div[^>]*class=["'][^"']*zedtwo-signature[^"']*["'][^>]*>[\\s\\S]*$/i;
+      var nextBody = '';
+      if (markerRe.test(existing)) {
+        nextBody = existing.replace(markerRe, html);
+      } else if (divRe.test(existing)) {
+        nextBody = existing.replace(divRe, html);
+      } else {
+        nextBody = existing + '<br/>' + html;
       }
       item.body.setAsync(
-        existing + '<br/>' + html,
+        nextBody,
         { coercionType: Office.CoercionType.Html },
-        function () {
-          done();
+        function (setRes) {
+          var status = (setRes && setRes.status) || 'done';
+          var errMsg = (setRes && setRes.error && setRes.error.message) || '';
+          reportDiag('body_fallback_applied', 'status=' + status + (errMsg ? ' err=' + errMsg : ''), done);
         }
       );
     });
@@ -453,27 +482,27 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
 
   function disableNativeIfNeeded(item, disableNative, next) {
     if (!disableNative || typeof item.disableClientSignatureAsync !== 'function') {
-      next();
+      next('unsupported');
       return;
     }
     var done = false;
     var timer = setTimeout(function () {
       if (done) return;
       done = true;
-      next();
-    }, 1200);
+      next('timeout');
+    }, 600);
     try {
-      item.disableClientSignatureAsync(function () {
+      item.disableClientSignatureAsync(function (res) {
         if (done) return;
         done = true;
         clearTimeout(timer);
-        next();
+        next((res && res.status) || 'ok');
       });
     } catch (e) {
       if (!done) {
         done = true;
         clearTimeout(timer);
-        next();
+        next('exception');
       }
     }
   }
@@ -490,7 +519,9 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
         } catch (e) {}
       }
     }
-    var safetyTimer = setTimeout(completeOnce, 4500);
+    var safetyTimer = setTimeout(function () {
+      reportDiag('handler_timeout', 'safety timer 6500ms reached', completeOnce);
+    }, 6500);
 
     try {
       var item = Office.context && Office.context.mailbox && Office.context.mailbox.item;
@@ -514,37 +545,56 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
           },
           function (err, data) {
             if (err || !data) {
-              reportDiag('compose_fetch_error', err ? String(err.message || err) : 'empty');
-              completeOnce();
+              reportDiag('compose_fetch_error', err ? String(err.message || err) : 'empty', completeOnce);
               return;
             }
-            disableNativeIfNeeded(item, data.disableNative, function () {
+            disableNativeIfNeeded(item, data.disableNative, function (disableStatus) {
               if (!data.insert || !data.html) {
-                reportDiag('compose_skip', data.reason || 'insert=false');
-                completeOnce();
+                reportDiag('compose_skip', data.reason || 'insert=false', completeOnce);
                 return;
               }
+              var revTag = 'rev=' + (data.ruleEditedAt || '') + ' len=' + data.html.length + ' disable=' + disableStatus;
               if (typeof item.body.setSignatureAsync === 'function') {
+                var sigSettled = false;
+                var sigTimer = setTimeout(function () {
+                  if (sigSettled) return;
+                  sigSettled = true;
+                  reportDiag('setSignature_failed_fallback', 'timeout 2500ms ' + revTag, function () {
+                    if (allowBodyFallback) {
+                      appendBodyFallback(item, data.html, completeOnce);
+                    } else {
+                      completeOnce();
+                    }
+                  });
+                }, 2500);
                 item.body.setSignatureAsync(
                   data.html,
                   { coercionType: Office.CoercionType.Html },
                   function (sigRes) {
+                    if (sigSettled) return;
+                    sigSettled = true;
+                    clearTimeout(sigTimer);
                     if (
-                      allowBodyFallback &&
                       sigRes &&
                       sigRes.status === Office.AsyncResultStatus.Failed
                     ) {
-                      reportDiag('setSignature_failed_fallback', (sigRes.error && sigRes.error.message) || 'failed');
-                      appendBodyFallback(item, data.html, completeOnce);
+                      var errMsg = (sigRes.error && sigRes.error.message) || 'failed';
+                      reportDiag('setSignature_failed_fallback', errMsg + ' ' + revTag, function () {
+                        if (allowBodyFallback) {
+                          appendBodyFallback(item, data.html, completeOnce);
+                        } else {
+                          completeOnce();
+                        }
+                      });
                     } else {
-                      reportDiag('signature_applied', (sigRes && sigRes.status) || 'done');
-                      completeOnce();
+                      reportDiag('signature_applied', 'status=' + ((sigRes && sigRes.status) || 'done') + ' ' + revTag, completeOnce);
                     }
                   }
                 );
               } else if (allowBodyFallback) {
-                reportDiag('no_setSignatureAsync_fallback', 'calling setAsync');
-                appendBodyFallback(item, data.html, completeOnce);
+                reportDiag('no_setSignatureAsync_fallback', 'calling setAsync ' + revTag, function () {
+                  appendBodyFallback(item, data.html, completeOnce);
+                });
               } else {
                 completeOnce();
               }
@@ -553,8 +603,7 @@ export function renderOutlookAutorunJs(baseUrl: string): string {
         );
       });
     } catch (e) {
-      reportDiag('handler_exception', e ? String(e.message || e) : 'unknown');
-      completeOnce();
+      reportDiag('handler_exception', e ? String(e.message || e) : 'unknown', completeOnce);
     }
   }
 
@@ -818,10 +867,17 @@ export interface ComposeSignatureResult {
   disableNative: boolean;
   ruleId: string | null;
   ruleName: string | null;
+  ruleEditedAt?: string | null;
   html: string;
   plainText: string;
   matchedBy: 'override' | 'preferred' | 'rule_engine' | 'default_fallback' | 'none';
   reason?: string;
+}
+
+function wrapClientSignatureRevision(html: string): string {
+  if (!html) return '';
+  if (html.includes('<!--zedtwo-sig-start-->')) return html;
+  return `<!--zedtwo-sig-start-->${html}<!--zedtwo-sig-end-->`;
 }
 
 async function renderStandaloneRuleBlock(
@@ -996,7 +1052,8 @@ export async function resolveClientComposeSignature(
         disableNative,
         ruleId: rule.id,
         ruleName: rule.name,
-        html: rendered.html,
+        ruleEditedAt: rule.lastEditedAt ?? null,
+        html: wrapClientSignatureRevision(rendered.html),
         plainText: rendered.plainText,
         matchedBy: 'override',
       };
@@ -1021,7 +1078,8 @@ export async function resolveClientComposeSignature(
           disableNative,
           ruleId: pref.id,
           ruleName: pref.name,
-          html: rendered.html,
+          ruleEditedAt: pref.lastEditedAt ?? null,
+          html: wrapClientSignatureRevision(rendered.html),
           plainText: rendered.plainText,
           matchedBy: 'preferred',
         };
@@ -1049,12 +1107,14 @@ export async function resolveClientComposeSignature(
   );
 
   if (evaluation.appliedRuleIds.length > 0 && evaluation.finalHtml) {
+    const appliedRule = scopedRules.find((r) => r.id === evaluation.appliedRuleIds[0]);
     return {
       insert: true,
       disableNative,
       ruleId: evaluation.appliedRuleIds[0],
       ruleName: evaluation.appliedRuleNames[0] || null,
-      html: evaluation.finalHtml,
+      ruleEditedAt: appliedRule?.lastEditedAt ?? null,
+      html: wrapClientSignatureRevision(evaluation.finalHtml),
       plainText: evaluation.finalPlain,
       matchedBy: 'rule_engine',
     };
@@ -1083,7 +1143,8 @@ export async function resolveClientComposeSignature(
           disableNative,
           ruleId: defaultRule.id,
           ruleName: defaultRule.name,
-          html: rendered.html,
+          ruleEditedAt: defaultRule.lastEditedAt ?? null,
+          html: wrapClientSignatureRevision(rendered.html),
           plainText: rendered.plainText,
           matchedBy: 'default_fallback',
         };
@@ -1096,6 +1157,7 @@ export async function resolveClientComposeSignature(
     disableNative,
     ruleId: null,
     ruleName: null,
+    ruleEditedAt: null,
     html: '',
     plainText: '',
     matchedBy: 'none',

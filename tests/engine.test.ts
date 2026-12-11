@@ -227,7 +227,7 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
     assert.equal(cmdHtmlRes.status, 200);
     const cmdHtml = await cmdHtmlRes.text();
     assert.ok(cmdHtml.includes('appsforoffice.microsoft.com/lib/1/hosted/office.js'));
-    assert.ok(cmdHtml.includes('/outlook-addin/autorun.js'));
+    assert.ok(cmdHtml.includes('/outlook-addin/autorun.js?_v='));
 
     const autorunJsRes = await fetch(`${base}/outlook-addin/autorun.js`);
     assert.equal(autorunJsRes.status, 200);
@@ -237,6 +237,9 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
     assert.ok(autorunJs.includes('disableNativeIfNeeded') && autorunJs.includes('appendBodyFallback'));
     assert.ok(autorunJs.includes('function onNewMessageComposeHandler(event)'));
     assert.ok(autorunJs.includes('/api/outlook-addin/compose-signature'));
+    assert.ok(autorunJs.includes("'_t=' + Date.now()"));
+    assert.ok(autorunJs.includes("reportDiag('signature_applied'"));
+    assert.ok(autorunJs.includes('<!--zedtwo-sig-start-->'));
 
     const iconRes = await fetch(`${base}/outlook-addin/icon-80.png`);
     assert.equal(iconRes.status, 200);
@@ -264,9 +267,12 @@ test('HTTP API supports survey ratings updating Insights, tracked link clicks, a
       }),
     });
     assert.equal(composeSigRes.status, 200);
+    assert.ok((composeSigRes.headers.get('cache-control') || '').includes('no-store'));
     const composeSig = await composeSigRes.json();
     assert.equal(composeSig.insert, true);
     assert.equal(composeSig.disableNative, true);
+    assert.ok(typeof composeSig.ruleEditedAt === 'string' && composeSig.ruleEditedAt.length > 0);
+    assert.ok(composeSig.html.includes('<!--zedtwo-sig-start-->') && composeSig.html.includes('<!--zedtwo-sig-end-->'));
     assert.ok(composeSig.html.includes('zedtwo-signature') && composeSig.html.includes('David Johnson'));
     const tenantsAfterIos = await fetch(`${base}/api/tenants`, {
       headers: { Cookie: authCookie },
@@ -724,8 +730,10 @@ test('PUT /api/rules/:id immediately reflects updated signature HTML across rule
       body: JSON.stringify({ fromEmail: testUser.email, toEmails: ['ext@partner.org'], isReply: false }),
     });
     assert.equal(composeRes.status, 200);
+    assert.ok((composeRes.headers.get('cache-control') || '').includes('no-store'));
     const composed = await composeRes.json();
     assert.equal(composed.insert, true);
+    assert.ok(typeof composed.ruleEditedAt === 'string' && composed.ruleEditedAt.length > 0);
     assert.ok(composed.html.includes(`Updated V2 — ${testUser.firstName}`));
     assert.ok(composed.html.includes('Quarterly Header'));
 

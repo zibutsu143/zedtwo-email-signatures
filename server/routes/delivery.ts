@@ -456,8 +456,10 @@ deliveryRouter.post('/api/outlook-addin/compose-signature', async (req, res) => 
     stage: 'compose_signature',
     platform: body.clientPlatform || (/iphone|ipad|ios/i.test(ua) ? 'iOS-UA' : ''),
     userAgent: ua,
-    detail: `insert=${result.insert} rule=${result.ruleName || 'none'} matchedBy=${result.matchedBy} ver=${body.manifestVersion || ''}`,
+    detail: `insert=${result.insert} rule=${result.ruleName || 'none'} matchedBy=${result.matchedBy} ver=${body.manifestVersion || ''} rev=${result.ruleEditedAt || ''} len=${result.html.length}`,
   });
+  res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
   res.json(result);
 });
 

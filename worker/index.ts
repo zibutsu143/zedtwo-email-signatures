@@ -182,6 +182,7 @@ function appendQueryParams(basePath: string, params: Record<string, string>): st
 }
 
 const app = new Hono<{ Bindings: Bindings; Variables: AppVariables }>();
+app.use('/api/outlook-addin/*', cors({ origin: '*', credentials: false }));
 app.use('/api/*', cors({ origin: (origin) => origin || '*', credentials: true }));
 app.use('/api/*', async (c, next) => {
   await next();
@@ -2560,7 +2561,7 @@ app.post('/api/outlook-addin/compose-signature', async (c) => {
     stage: 'compose_signature',
     platform: body.clientPlatform || (/iphone|ipad|ios/i.test(ua) ? 'iOS-UA' : ''),
     userAgent: ua,
-    detail: `insert=${result.insert} rule=${result.ruleName || 'none'} matchedBy=${result.matchedBy} ver=${body.manifestVersion || ''}`,
+    detail: `insert=${result.insert} rule=${result.ruleName || 'none'} matchedBy=${result.matchedBy} ver=${body.manifestVersion || ''} rev=${result.ruleEditedAt || ''} len=${result.html.length}`,
   }).catch(() => {});
   try {
     c.executionCtx.waitUntil(writeTrace);
